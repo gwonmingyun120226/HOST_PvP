@@ -6,8 +6,9 @@
   "scripts": {
     "start": "node server.js",
     "online": "node online.js",
-    "prestart": "node --max-old-space-size=384 remaster-v16.cjs",
-    "preonline": "node --max-old-space-size=384 remaster-v16.cjs"
+    "prestart": "node prepare-v16.cjs",
+    "preonline": "node prepare-v16.cjs",
+    "postinstall": "node prepare-v16.cjs"
   },
   "engines": {
     "node": ">=20"
