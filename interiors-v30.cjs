@@ -16,7 +16,7 @@ function layoutV30(rings){
  const dirs=[[1,0],[-1,0],[0,1],[0,-1]],allowed=t=>t===0||t===3||t===4;
  function flood(r){let n=r.size,g=r.grid,x=Math.floor(r.lifts[0]),q=[6*n+x],seen=new Set(q);for(let i=0;i<q.length;i++){let c=q[i],xx=c%n,yy=Math.floor(c/n);for(let [dx,dy] of dirs){let a=xx+dx,b=yy+dy;if(!r.complex)a=(a+n)%n;if(a<0||a>=n||b<0||b>=13||!allowed(g[b][a]))continue;let k=b*n+a;if(!seen.has(k)){seen.add(k);q.push(k);}}}return seen;}
  function access(r,s,seen){let x=Math.floor(s.x),y=Math.floor(s.y);return dirs.some(([dx,dy])=>seen.has((y+dy)*r.size+x+dx));}
- for(let r of rings){let g=r.grid,n=r.size;r.interiorV30=[];let original=flood(r),protectedSpots=r.spots.filter(s=>access(r,s,original));
+ for(let r of rings){let g=r.grid,n=r.size;for(let a of r.rooms)if(a.kind==='lobby')g[a.y0===1?2:10][a.x0+4]=2;r.interiorV30=[];let original=flood(r),protectedSpots=r.spots.filter(s=>access(r,s,original));
  for(let [i,a] of r.rooms.entries()){
   if(a.kind==='medbay'||a.kind==='hall')continue;
   let up=a.y0===1,rot=up?0:Math.PI,theme=INTERIOR_THEMES_V30[a.kind]||['filing','crate'],spots=r.spots.filter(s=>s.r===a),old=(r.decor||[]).filter(o=>o.x>=a.x0&&o.x<a.x1&&o.y>=a.y0&&o.y<a.y1+1),back=up?1:11,inner=up?2:10,limit=r.complex?3:3;
