@@ -1,13 +1,13 @@
 {
   "name": "host-pvp",
-  "version": "0.14.1",
+  "version": "0.15.0",
   "private": true,
   "description": "HOST five-human browser PvP server",
   "scripts": {
     "start": "node server.js",
     "online": "node online.js",
-    "prestart": "node apply-v141.cjs",
-    "preonline": "node apply-v141.cjs"
+    "prestart": "node apply-v15.cjs",
+    "preonline": "node apply-v15.cjs"
   },
   "engines": {
     "node": ">=20"
