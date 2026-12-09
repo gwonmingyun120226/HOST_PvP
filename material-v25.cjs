@@ -43,6 +43,7 @@ function atlas(){
   }
   if(hi.some((v,j)=>v-lo[j]<12))throw Error('Material contrast '+k);stats.push({tile:k,resolution:S,range:lo.map((v,j)=>[v,hi[j]]),mean:sum.map(v=>Math.round(v/(S*S)))});
  }
+ for(let y=0;y<W;y++){let o=y*stride;raw[o]=1;for(let x=stride-1;x>3;x--)raw[o+x]=(raw[o+x]-raw[o+x-3])&255;}
  let h=Buffer.alloc(13);h.writeUInt32BE(W);h.writeUInt32BE(W,4);h[8]=8;h[9]=2;
  let png=Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',h),chunk('IDAT',zlib.deflateSync(raw,{level:4})),chunk('IEND',Buffer.alloc(0))]);
  if(png.readUInt32BE(16)!==4096||png.readUInt32BE(20)!==4096)throw Error('Atlas dimensions');return {png,stats};
@@ -53,7 +54,7 @@ let changed=0,oldTex=new Set();
 for(let m of meta.mats){if(palette[m.name]){let [col,rough]=palette[m.name];if(m.name==='bio_dark'&&m.col[0]>.025)col=[.034,.021,.022];if(m.name==='bio_fiber')col=m.col[0]<.11?[.11,.073,.055]:col;if(m.tex>=0)oldTex.add(m.tex);Object.assign(m,{col:[...col,1],rough,metal:0,tex:atlasIndex,normal:-1,etex:-1,emit:[0,0,0],strength:0});changed++;}else if(m.name==='bio_cloth'){m.rough=Math.max(.78,m.rough);m.metal=0;}}
 if(changed<6)throw Error('Missing creature materials');
 // Discard old unreferenced packed detail images without shifting any image IDs.
-for(let id of oldTex)if(id>=0&&!meta.mats.some(m=>[m.tex,m.normal,m.etex].includes(id)))meta.images[id]='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jZ1sAAAAASUVORK5CYII=';
+let tinyHeader=Buffer.alloc(13);tinyHeader.writeUInt32BE(1);tinyHeader.writeUInt32BE(1,4);tinyHeader[8]=8;tinyHeader[9]=2;let tiny=Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',tinyHeader),chunk('IDAT',zlib.deflateSync(Buffer.from([0,128,128,128]))),chunk('IEND',Buffer.alloc(0))]);for(let id of oldTex)if(id>=0&&!meta.mats.some(m=>[m.tex,m.normal,m.etex].includes(id)))meta.images[id]='data:image/png;base64,'+tiny.toString('base64');
 meta.materialV25={atlasIndex,resolution:4096,tileResolution:2048,channels:'R tint / G roughness / B height',tiles:['skin','keratin','membrane','enamel'],fabric:'existing CC0 technical fabric albedo normal ORM',geometrySHA256:digest};
 const h=Buffer.from(JSON.stringify(meta)),prefix=Buffer.alloc(4);prefix.writeUInt32LE(h.length);const out=Buffer.concat([prefix,h,geo]);if(crypto.createHash('sha256').update(out.subarray(4+h.length)).digest('hex')!==digest)throw Error('Geometry changed');
 html=html.slice(0,a)+zlib.gzipSync(out,{level:3}).toString('base64')+html.slice(b);
