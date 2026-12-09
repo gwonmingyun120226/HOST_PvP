@@ -12,6 +12,9 @@ function material(base,color,rough,metal=0){let id=meta.mats.length;meta.mats.pu
 // Distinct material slots keep fabric, reinforced panels and hardware visually legible.
 const suit=material(cloth,[.115,.139,.132],.86),yoke=material(cloth,[.057,.076,.077],.89),edge=material(cloth,[.163,.175,.144],.84),webbing=material(cloth,[.043,.053,.05],.90),patch=material(cloth,[.35,.265,.085],.83),hardware=material(shell,[.14,.16,.15],.51,.30);
 Object.assign(meta.mats[mat.bio_skin],{col:[.275,.248,.209,1],rough:.56});Object.assign(shell,{col:[.047,.065,.058,1],rough:.45});Object.assign(cloth,{col:[.084,.11,.105,1],rough:.86});
+const technicalFabric=JSON.parse(fs.readFileSync(path.join(__dirname,'technical-fabric-v22.json'),'utf8'));
+const texIds=technicalFabric.images.map(q=>{let b=Buffer.from(q.data,'base64');if(b.readUInt32BE(16)!==256||b.readUInt32BE(20)!==256)throw Error('Invalid technical fabric texture');let i=meta.images.length;meta.images.push('data:image/png;base64,'+q.data);return i;});
+for(let id of [mat.bio_cloth,suit,yoke,edge,webbing,patch])Object.assign(meta.mats[id],{tex:texIds[0],normal:texIds[1],etex:texIds[2],emit:[0,0,0],strength:0});
 function raw(p){let vb=Buffer.from(src.subarray(start+p[1][0],start+p[1][0]+p[1][1])),ib=Buffer.from(src.subarray(start+p[2][0],start+p[2][0]+p[2][1]));return [new Float32Array(vb.buffer,vb.byteOffset,vb.length/4),new Uint32Array(ib.buffer,ib.byteOffset,ib.length/4)];}
 let chunks=[],offset=0,models={},counts={},added={};
 function pack(m,v,i){let vb=Buffer.isBuffer(v)?v:Buffer.from(v.buffer,v.byteOffset,v.byteLength),ib=Buffer.isBuffer(i)?i:Buffer.from(i.buffer,i.byteOffset,i.byteLength),p=[offset,vb.length];offset+=vb.length;chunks.push(vb);let q=[offset,ib.length];offset+=ib.length;chunks.push(ib);return [m,p,q,ib.length/4];}
@@ -69,7 +72,7 @@ for(let [name,m] of Object.entries(meta.models)){
  models[name]={...m,parts,min,max};(counts['infected'+(st+1)]||=[])[lod]=total;(added['infected'+(st+1)]||=[])[lod]=extra;
 }
 for(let [name,c] of Object.entries(counts))if(c.some((v,i)=>i>0&&v>=c[i-1])||c[0]>145000)throw Error('Invalid LOD '+name+':'+c);
-meta.models=models;meta.infectedLOD=counts;meta.infectedArt={...meta.infectedArt,suit:'independent fitted protective jacket, layered pockets, collar, waist webbing and hardware',garmentTriangles:added};
+meta.models=models;meta.infectedLOD=counts;meta.infectedArt={...meta.infectedArt,suit:'independent fitted protective jacket, layered pockets, collar, waist webbing and hardware',garmentTriangles:added,fabricMaps:'Microsoft CC0 SheenCloth 256px tiled PBR'};
 const h=Buffer.from(JSON.stringify(meta)),pre=Buffer.alloc(4);pre.writeUInt32LE(h.length);html=html.slice(0,a)+zlib.gzipSync(Buffer.concat([pre,h,...chunks]),{level:3}).toString('base64')+html.slice(b);
 H('MEDICAL RECOVERY · V21','CONTAINMENT SUIT · V22');
 // Attack length, camera and mouth use the same extension. Preserve the dental socket binding.
@@ -79,6 +82,12 @@ H("r=.030+.025*ext,len=.035+.29*ext;","r=.030+.071*ext,len=.035+.43*ext;");
 H("String(ease((c.t-1.72)/.20))","String(c.t>=1.62?1:Math.max(.12*ease(c.t/.35),ease((c.t-1.35)/.08)))");
 H("c.t>=1.72?'#020303':'radial-gradient(ellipse,transparent 42%,#14080888 80%,#050000 100%)'","c.t>=1.62?'#000':c.t>=1.35?mouthCoverV22(c.t):'radial-gradient(ellipse,transparent 42%,#08070666 82%,#000 100%)'");
 H("function advanceScare(dt){","function mouthCoverV22(t){let u=ease((t-1.35)/.27),r=2+106*u;return 'radial-gradient(circle farthest-corner at 50% 50%, #000 0%, #000 '+r+'%, #17120d '+(r+1.8)+'%, #070605 '+(r+4)+'%, transparent '+(r+9)+'%)';}\nfunction advanceScare(dt){");
+
+H("if(hasNorm==1){vec3 dp1=dFdx(wp)","if(hasNorm==1&&bioKind!=5){vec3 dp1=dFdx(wp)");
+H("void main(){if(pickPass>0)","vec3 fabricNormal(vec3 N,vec2 uv){vec3 a=dFdx(wp),b=dFdy(wp);vec2 x=dFdx(uv),y=dFdy(uv);vec3 T=cross(b,N)*x.x+cross(N,a)*y.x,B=cross(b,N)*x.y+cross(N,a)*y.y;float l=max(dot(T,T),dot(B,B));vec3 q=texture(normTex,uv).xyz*2.-1.;return l>1e-12?normalize(mat3(T*inversesqrt(l),B*inversesqrt(l),N)*vec3(q.xy*.57,max(.05,q.z))):N;}void main(){if(pickPass>0)");
+H("float tiling=bioKind==5?1.8:1.4;detailSample=texture(baseTex,bp.yz*tiling).rgb*blend.x+texture(baseTex,bp.xz*tiling).rgb*blend.y+texture(baseTex,bp.xy*tiling).rgb*blend.z;b.rgb*=mix(.64,1.34,detailSample.r);detailRough=(detailSample.g-.52)*.38;","float tiling=bioKind==5?28.:1.4;vec2 u0=bp.yz*tiling,u1=bp.xz*tiling,u2=bp.xy*tiling;detailSample=texture(baseTex,u0).rgb*blend.x+texture(baseTex,u1).rgb*blend.y+texture(baseTex,u2).rgb*blend.z;if(bioKind==5){float lum=dot(detailSample,vec3(.2126,.7152,.0722));b.rgb*=mix(.64,1.36,lum);if(hasNorm==1)n=normalize(fabricNormal(n,u0)*blend.x+fabricNormal(n,u1)*blend.y+fabricNormal(n,u2)*blend.z);if(hasEmit==1){vec3 orm=texture(emTex,u0).rgb*blend.x+texture(emTex,u1).rgb*blend.y+texture(emTex,u2).rgb*blend.z;detailRough=(orm.g-.6)*.25;b.rgb*=mix(.82,1.,orm.r);}detailSample.b=.5;}else{b.rgb*=mix(.64,1.34,detailSample.r);detailRough=(detailSample.g-.52)*.38;}");
+H("hh=weave*.00055+folds*.0015+med*.001;","hh=weave*.00014+folds*.00085+med*.00055;");
+
 // Add subtle face fill and soft material response only to infected shading; environment unaffected.
 H("if(bioKind>0&&bioKind<6){col+=b.rgb*(.115+.13*pow(1.-ndv,2.));}","if(bioKind>0&&bioKind<6){float rim=pow(1.-ndv,2.);col+=b.rgb*(.12+.10*rim);if(bioKind==1){float thin=pow(1.-ndv,3.);col+=b.rgb*vec3(.15,.065,.037)*thin;}}");
 if(!/version:21,build:'21\.0',maps:mapProof,infectedLOD:\{[^}]+\}/.test(server))throw Error('V21 health anchor');
