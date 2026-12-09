@@ -75,6 +75,7 @@ for(let [name,c] of Object.entries(counts))if(c.some((v,i)=>i>0&&v>=c[i-1])||c[0
 meta.models=models;meta.infectedLOD=counts;meta.infectedArt={...meta.infectedArt,suit:'independent fitted protective jacket, layered pockets, collar, waist webbing and hardware',garmentTriangles:added,fabricMaps:'Microsoft CC0 SheenCloth 256px tiled PBR'};
 const h=Buffer.from(JSON.stringify(meta)),pre=Buffer.alloc(4);pre.writeUInt32LE(h.length);html=html.slice(0,a)+zlib.gzipSync(Buffer.concat([pre,h,...chunks]),{level:3}).toString('base64')+html.slice(b);
 H('MEDICAL RECOVERY · V21','CONTAINMENT SUIT · V22');
+H('opacity:0;z-index:5;background:radial-gradient(ellipse,transparent 24%,#17040499 68%,#050000 100%);box-shadow:inset 0 0 80px #781313','opacity:0;z-index:9999;background:#000;box-shadow:none');
 // Attack length, camera and mouth use the same extension. Preserve the dental socket binding.
 H("len=.035+.29*extension","len=.035+.43*extension");
 H("let minimum=Math.max(bound+.16,tipZ+.17),distance=Math.max(minimum,c.startDistance+(minimum-c.startDistance)*ease((t-.04)/.80));","let contact=ease((t-1.22)/.28),minimum=Math.max(bound+.16,tipZ+(.17-.125*contact)),distance=Math.max(minimum,c.startDistance+(minimum-c.startDistance)*ease((t-.04)/.80));");
