@@ -33,7 +33,7 @@ let html=mapPatch(read('HOST_PvP.html')),world=mapPatch(read('world.js')),server
 html=exact(html,'HIGH BAY RESEARCH · V14','HIGH BAY RESEARCH · V14.1');
 html=exact(html,'네 개의 원형 연구 구역을 탐색하고','네 개의 연구·물류 구역을 탐색하고');
 html=exact(html,'</small></button><button id="lab">INFECTED INSPECTION','</small></button><button id="researchtest" disabled>2F RESEARCH EXPLORATION<small>불규칙한 연구시설 바로 탐색</small></button><button id="warehousetest" disabled>B1 HIGH BAY EXPLORATION<small>대형 물류창고 바로 탐색</small></button><button id="lab">INFECTED INSPECTION');
-html=exact(html,"$('free').onclick=()=>reset('free');","$('free').onclick=()=>reset('free');function previewDeck(f){if(net)return netSay('먼저 방에서 나가세요.');reset('free');p.f=f;p.x=f===1?18.5:43.5;p.y=6.5;p.a=f===1?0:.22;pitch=0;probeKey='';probeFace=0;probeReady=false;say(f===1?'2층 연구시설 · 분기 통로 탐색':'지하 물류창고 · 고적재 선반 구역');} $('researchtest').onclick=()=>previewDeck(1);$('warehousetest').onclick=()=>previewDeck(3);");
+html=exact(html,"$('free').onclick=()=>reset('free');","$('free').onclick=()=>reset('free');function previewDeck(f){if(net)return netSay('먼저 방에서 나가세요.');reset('free');p.f=f;p.x=f===1?17.5:43.5;p.y=6.5;p.a=f===1?-.65:.22;pitch=0;probeKey='';probeFace=0;probeReady=false;say(f===1?'2층 연구시설 · 분기 통로 탐색':'지하 물류창고 · 고적재 선반 구역');} $('researchtest').onclick=()=>previewDeck(1);$('warehousetest').onclick=()=>previewDeck(3);");
 html=exact(html,"$('hunter').disabled=false;})().catch", "$('hunter').disabled=$('researchtest').disabled=$('warehousetest').disabled=false;})().catch");
 html=exact(html,"gpu['rackV'+variant]=Object.entries(groups).flatMap(([k,a])=>makeMesh(a.v,a.ix,mats[k]));","gpu['rackV'+variant]=Object.entries(groups).flatMap(([k,a])=>makeMesh(a.v,a.ix,mats[k]));for(let k of ['rail','carton','carton2','tape']){asset.mats[mats[k]].emit=k==='rail'?[.025,.008,.001]:[.014,.010,.006];asset.mats[mats[k]].strength=.65;}");
 html=exact(html,"if(r.warehouse){for(let [i,x] of [38,48,58,68,75].entries())", "if(r.warehouse){for(let [j,x] of [41.8,71.2].entries()){let k=makeSign('D-ENTRY'+(j+1),'HIGH BAY / LOGISTICS','D');add(k,x,-1.05,Math.PI/2,1.35,.21,1,2.22);add(k,x,1.05,-Math.PI/2,1.35,.21,1,2.22);}for(let [i,x] of [38,48,58,68,75].entries())");
@@ -53,6 +53,7 @@ for(let f of [1,3]){
  for(let a of r.rooms.filter(a=>a.kind==='hall'))if(reach.has((a.y0+1)*n+a.doorX))throw Error('Vault reachable while locked');
  if(f===3&&(!r.racks.length||r.lifts.some(x=>x<r.warehouse[0]||x>=r.warehouse[1])))throw Error('Missing warehouse arrival');
 }
+for(let [f,x] of [[1,17.5],[3,43.5]])for(let dx of [-.19,.19])for(let dy of [-.19,.19])if(w.solid(f,x+dx,6.5+dy))throw Error('Preview spawn obstructed: '+f);
 const sceneCode=html.slice(html.indexOf('function buildComplexShell'),html.indexOf('function buildScene'));
 const vctx={asset:{models:{}},Math,makeSign:(a)=>a};vm.createContext(vctx);vm.runInContext(sceneCode+';globalThis.shell=buildComplexShell;globalThis.props=buildDeckProps;',vctx);
 let placed=[];vctx.shell(w.rings[3],(...a)=>placed.push(a));vctx.props(w.rings[3],(...a)=>placed.push(a));
