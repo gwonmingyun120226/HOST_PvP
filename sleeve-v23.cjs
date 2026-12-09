@@ -44,6 +44,8 @@ function sleeve(st,lod){const f=fits[st],{bottom,top,ring}=f,batches=new Map();
  const tube=(m,lo,hi,ta,tb,R,C,ex=0)=>emit(m,(u,t)=>p(mix(lo,hi,u),mix(ta,tb,t),ex),R,C,out);
  let R=[42,24,14,9][lod],C=[72,44,28,20][lod];
  tube(suit,bottom,top,0,TAU,R,C,.006);
+ emit(suit,(u,t)=>{let [cx,cz]=ring(top),r=.012*u;return [cx+r*Math.cos(t*TAU),top,cz+r*Math.sin(t*TAU)];},2,C,()=>[0,1,0]);
+ emit(webbing,(u,t)=>p(bottom,t*TAU,mix(-.007,.014,u)),3,C,()=>[0,-1,0]);
  // Rounded closed shoulder dome and raised shoulder seam, reinforced upper-arm panel and sleeve cuff.
  const shoulderY=top-.09;
  tube(yoke,shoulderY-.016,shoulderY+.024,0,TAU,5,C,.012);
