@@ -7,3 +7,5 @@ if(!head().includes('SCULPTED HOST · V19')){
  if(!head().includes('CREATURE ART · V18'))run('prepare-v18.cjs');
  run('sculpt-v19.cjs');
 }else console.log('HOST V19 prebuilt assets ready');
+
+if(!fs.existsSync(path.join(__dirname,'sculpt','stage-5.png'))||!fs.existsSync(path.join(__dirname,'sculpt','index.html')))run('studio-v19.cjs');
