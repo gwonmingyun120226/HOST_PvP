@@ -34,8 +34,9 @@ function lodV28(d,previous,quality,force){
  let l=previous;while(l<3&&d>limits[l]+pad[l])l++;while(l>0&&d<limits[l-1]-pad[l-1])l--;return l;
 }
 function perfStepV28(s,raw,active,now){
- if(!active||!Number.isFinite(raw)||raw<=0||raw>.25){s.slow=0;s.fast=0;return;}
+ if(!Number.isFinite(raw)||raw<=0||raw>.25){s.slow=0;s.fast=0;return;}
  s.ms+= (raw*1000-s.ms)*.075;
+ if(!active){s.slow=0;s.fast=0;return;}
  if(now-s.changed<1800)return;
  if(s.ms>23.5){s.slow+=raw;s.fast=0;if(s.slow>.85){s.level=Math.min(4,s.level+1);s.changed=now;s.slow=0;}}
  else if(s.ms<17.4){s.fast+=raw;s.slow=0;if(s.fast>3.2){s.level=Math.max(0,s.level-1);s.changed=now;s.fast=0;}}
