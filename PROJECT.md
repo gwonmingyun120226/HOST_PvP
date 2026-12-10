@@ -89,3 +89,6 @@ Diffuse irradiance approximated from the existing environment probe, red warning
 
 ## V35.7 Layering and decals
 18 deterministic procedural RGBA decal textures (warning, serial labels, oil, scratches, tape, soot), thin wall overlays, layered main pipes and smaller conduits, wire bundles, clamps, bolts and junction housings. Geometry follows existing wall modules; decorative objects do not participate in interaction or collision. Distance-based detail culling; no large external assets. Stages 1–3 remain unchanged.
+
+## V35.8 Performance and atmosphere
+Adaptive effects before resolution reduction, conservative frustum culling for static architecture, reduced shadow/SSR/AO/GI/bloom sampling, throttled reflection probes, material classification cache, mild adaptive sharpening. Depth-clipped four-sample atmospheric single scattering, vignette, film grain and restrained depth-of-field. Prior stage effects retained with quality-dependent budgets. FPS improvement requires in-browser measurement; fog is an approximation, not shadowed full volumetric transport.
