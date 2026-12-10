@@ -71,3 +71,6 @@ Common WebGL surface weathering, roughness variation, overhead service trays and
 
 ## V35.1 Architecture
 Batched chamfered modular wall panels, functional service equipment, ventilation louvers, pipe flanges, exposed coolant lines, viewport frames, crew notes and tool boards, distance-limited detail geometry and subtle animated screen-space motes. Cosmetic geometry preserves existing map collision. Not a ray-traced renderer.
+
+## V35.2 Cinematic rendering
+Depth-texture SSAO, material-masked screen-space ray-marched reflections, tread microgeometry, bounded normal perturbation and approximate window light. Depth and mask framebuffers share a depth texture. Effects are disabled/reduced at low quality, blackout and adaptive performance levels. Not hardware ray tracing or physically simulated volumetrics.
