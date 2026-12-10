@@ -22,3 +22,6 @@ No gameplay changes intended; browser and warehouse/E-key behavior require direc
 - `src-v34/assets/warehouse-physics.js`: shared crate movement, gravity, hitboxes and targeting. Browser and Node load exactly the same implementation.
 - `src-v34/assets/interaction.js`: E-key dispatch, focus and interaction handlers.
 - Do not read the model archive when editing these modules. `npm test` and `npm run test:build` verify the packaging and multiplayer API; `node --test tests/warehouse.test.cjs` verifies crate logic.
+
+## 34.4 Warehouse physics
+Gravity 9.81, two damped bounces, shared authoritative hitboxes and first-impact sound. Warehouse test mode spawns facing a reachable raised crate. E remains interaction for survivors and attack for infected; both roles are blocked by the landed box. Model archive unchanged.
