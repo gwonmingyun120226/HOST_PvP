@@ -86,3 +86,6 @@ Rounded procedural box edges, multi-segment architectural panel bevels, rounded 
 
 ## V35.6 Indirect light and exposure
 Diffuse irradiance approximated from the existing environment probe, red warning-light floor bounce, depth-guided screen-space indirect color transport, center-weighted log-luminance metering with asynchronous GPU readback and asymmetric exposure adaptation (0.36 s bright, 2.1 s dark). Exposure is constrained and locked during scripted darkness and cinematics. Geometry, wetness and AO preserved. Approximate GI rather than full scene path tracing; metering operates on tone-mapped scene color.
+
+## V35.7 Layering and decals
+18 deterministic procedural RGBA decal textures (warning, serial labels, oil, scratches, tape, soot), thin wall overlays, layered main pipes and smaller conduits, wire bundles, clamps, bolts and junction housings. Geometry follows existing wall modules; decorative objects do not participate in interaction or collision. Distance-based detail culling; no large external assets. Stages 1–3 remain unchanged.
