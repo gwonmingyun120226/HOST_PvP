@@ -65,3 +65,6 @@ Story-only 16 episodes, 48 core records + 4 optional ORIGIN records, per-episode
 Story voice pack: Supertone Supertonic-3 synthetic voice styles, model license OpenRAIL-M (https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE). Generated Ogg/Opus audio only; fictional AI voices disclosed in UI. Infected speech processed with pitch shift, tremolo and delay. Browser speech fallback. Unique evidence-based puzzles, collision-safe camera dolly and FOV easing.
 
 Expanded campaign: 64 unique field operations with equipment-specific input sequences, in addition to 52 records and 16 evidence puzzles. Seven mandatory objectives per episode, saved independently. No artificial mandatory waiting. Actual playtime still needs full user playthrough.
+
+## 35.0 Environment
+Common WebGL surface weathering, roughness variation, overhead service trays and lighting. NASA/Goddard Space Flight Center Scientific Visualization Studio imagery: Blue Marble (Reto Stockli / NASA Earth Observatory), https://svs.gsfc.nasa.gov/2915 ; Deep Star Maps (Ernie Wright), https://svs.gsfc.nasa.gov/3895/ ; SDO/HMI Growing Sunspots (Tom Bridgman), https://svs.gsfc.nasa.gov/3897/ . Images are cached on demand by a fixed-source endpoint; procedural fallback remains available. No changes to model or voice archives.
