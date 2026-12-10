@@ -28,3 +28,6 @@ Gravity 9.81, two damped bounces, shared authoritative hitboxes and first-impact
 
 ## 34.5 Existing warehouse shelf carton physics
 Replace auxiliary room test boxes with the exact existing high-bay rack cartons. Shared shelf geometry defines the original carton positions, dimensions and labels. Near/changed racks render independently while distant untouched racks retain the original batched mesh. Only activated carton IDs and positions are replicated; static rack frames stay solid. E pulls an available carton into the player's side aisle, then gravity and damped impacts apply.
+
+## 34.6 Slide hop
+Space jumps for both human roles. Hold C, move forward and release C with Space within 0.20s to boost. E remains infected attack and survivor interaction. Shared movement module enforces gravity, stamina cost, grounded jumps and collision-safe horizontal motion. Server replicates jump height and boost. Existing maps and rack collisions remain solid even while airborne.

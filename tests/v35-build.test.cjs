@@ -52,3 +52,12 @@ test('actual server accepts E action on a reachable warehouse crate',()=>{
  assert.equal(found.b.age,0);assert.equal(ring.activeCratesV34.length,1);assert.equal(require('../.host-v34/server.js').snapshot(r,p).rackCratesV34[3].length,1);tickCratesV34(r.w.rings,crateEndV34(found.b)+.1);assert.equal(cratePoseV34(found.b).bottom,0);
  }finally{rooms.delete(r.code);}
 });
+
+test('server applies jump and slide hop for both roles; snapshot carries height',()=>{
+ const {create,join,act,tick,snapshot,rooms}=require('../.host-v34/server.js');const r=create();
+ try{const a=join(r,'survivor','jump test');for(let i=0;i<3;i++)join(r,'survivor','test '+i);const b=join(r,'hunter','hunter');
+ for(const p of [a,b]){p.keys={w:true,crouch:true};act(r,p,'crouch_on',0,null);}tick(r,.025);
+ for(const p of [a,b]){p.keys={w:true,crouch:false};act(r,p,'crouch_off',0,null);act(r,p,'jump',0,null);}tick(r,.025);
+ for(const p of [a,b]){assert.ok(p.jumpZ>0);assert.ok(p.slideHop>0);assert.ok(snapshot(r,p).me.jumpZ>0);}
+ }finally{rooms.delete(r.code);}
+});
