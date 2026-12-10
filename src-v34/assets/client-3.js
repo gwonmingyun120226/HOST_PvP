@@ -146,7 +146,7 @@ function buildDeckProps(r,add){for(let o of r.decor||[]){let B=asset.models[o.ki
 }
 let sceneBinsV34=[],sceneEpochV34=0;
 function indexSceneV34(){sceneEpochV34++;sceneBinsV34=scene.map((objects,f)=>{const bins=new Map(),n=rings[f].size;for(const o of objects){const k=Math.floor(wrap(o.x,n)/6);if(!bins.has(k))bins.set(k,[]);bins.get(k).push(o);}return bins;});}
-function nearbySceneV34(f,x,radius){const ring=rings[f],bins=sceneBinsV34[f];if(!bins)return scene[f].filter(o=>Math.abs(delta(o.x,x,ring.size))<radius);const result=[],n=Math.ceil(ring.size/6),seen=new Set(),start=Math.floor((x-radius)/6),end=Math.floor((x+radius)/6);for(let j=start;j<=end;j++){let k=(j%n+n)%n;if(seen.has(k))continue;seen.add(k);for(const o of bins.get(k)||[])if(Math.abs(delta(o.x,x,ring.size))<radius)result.push(o);}return result;}
+function nearbySceneV34(f,x,radius){const ring=rings[f],bins=sceneBinsV34[f];if(!bins)return scene[f].filter(o=>Math.abs(delta(o.x,x,ring.size))<radius);const result=[],n=Math.ceil(ring.size/6),seen=new Set(),start=Math.floor((x-radius)/6),end=Math.floor((x+radius)/6);for(let j=start;j<=end;j++){let k=(j%n+n)%n;if(seen.has(k))continue;seen.add(k);for(const o of bins.get(k)||[])if(Math.abs(delta(o.x,x,ring.size))<(o.archDetailV35?Math.min(radius,quality===2?8:perfV28.level>=3?11:17):radius))result.push(o);}return result;}
 function buildScene(){scene=rings.map((r,f)=>{let out=[];const add=(k,x,z,rot=0,sx=.5,sy=.5,sz=.5,y=0,extra={})=>{if(gpu[k])out.push({k,x,z,rot,sc:[sx,sy,sz],y,...extra});};if(r.complex){buildComplexShell(r,add);buildDeckProps(r,add);}else for(let x=0;x<r.size;x+=3){for(let side of [-1,1]){add('floorstripe',x,side*.44,0,3,.013,.026,.017);add('floorstripe',x+.25,side*1.25,0,.55,.011,.032,.018);}add('corr_core',x,0,0,.5,.5,1.5/2.35);for(let s of [-1,1]){let room=r.rooms.find(a=>(a.y0===1?-1:1)===s&&x+1.5>=a.x0&&x+1.5<a.x1),door=room&&room.doorX===x+1;let type=door?'wall_door':room?'wall_panel':'wall_window';add(type,s<0?x:x+3,0,s<0?0:Math.PI,.5,.5,1.5/2.35);}}
  const furniture={lobby:['reception','sofa','table_low','plant','wallscreen'],medbay:['bed','ivstand','medcab','gurney'],control:['console','screens','chair','serverrack'],office:['desk','chair','filing','deskset'],cafeteria:['table','chair_dine','counter','vending'],storage:['shelf','crate','cratestack'],locker:['lockerrow','bench_seat','lockerrow'],observe:['sofa','table_low','planter'],comms:['console','serverrack','screens'],lab:['bench','hood','glassware','cryotube'],surgery:['optable','surglamp','gurney','medcab'],server:['serverrack','serverrack','console'],cold:['freezer','tankSmall','shelf'],hall:['bench','cryotube','medcab'],decon:['gurney','medcab','lockerrow'],specimen:['tankSmall','cryotube','bench'],containment:['cell','cryotube','console'],power:['generator','transformer','panel'],workshop:['workbench','toolwall','crate'],cooling:['pump','pipeV','panel'],shelter:['bunk','sofa','medcab'],cargo:['crate','cratestack','shelf'],logistics:['shelf','crate','workbench'],dock:['console','crate','liftdoor']};
  for(let a of r.rooms){let s=a.y0===1?-1:1;let idx=r.rooms.indexOf(a),code=r.n+String(27+idx%12).padStart(2,'0')+(s<0?'N':'S');let sign=makeSign(code,english[a.kind]||a.kind,r.n);add(sign,a.doorX+.5,s*1.23,s<0?0:Math.PI,1.60,.25,1,1.48);if(a.kind!=='hall'){
@@ -166,7 +166,7 @@ function buildScene(){scene=rings.map((r,f)=>{let out=[];const add=(k,x,z,rot=0,
  if(!r.complex)for(let y=0;y<13;y++)for(let x=0;x<r.size;){if(r.grid[y][x]===1){x++;continue;}let start=x;while(x<r.size&&r.grid[y][x]!==1&&x-start<2)x++;add('buildingfloor',(start+x)/2,y-6,0,x-start+.025,.12,1.025,-.075);}
  for(let x of r.lifts){add('liftpod',x,0,0,.62,.60,.62,0,{liftPod:true,liftX:x});}
  // Functional overhead cable trays and coolant lines; cosmetic only, never change collision.
- for(let x=1.5;x<r.size-1;x+=3){if(r.grid[6]?.[Math.floor(x)]===1||r.lifts.some(l=>Math.abs(delta(l,x,r.size))<2.4))continue;const H=r.complex&&r.warehouse&&x>=r.warehouse[0]&&x<r.warehouse[1]?3.35:1.94;for(const side of [-1,1]){add('shaftbox',x,side*1.10,0,2.96,.065,.105,H-.12,{cosmeticV34:true});add('shaftbox',x,side*1.26,0,2.96,.045,.052,H-.19,{cosmeticV34:true});if(Math.floor(x/3)%3===0){add('shaftbox',x,side*1.17,0,.09,.17,.25,H-.13,{cosmeticV34:true});}}if(Math.floor(x/3)%4===0){add('shaftbox',x,0,0,.18,.12,1.95,H-.12,{cosmeticV34:true});}}out.forEach((o,i)=>o.recordIndexV34=i);indexRackDetailsV34(out,f);return out;});indexSceneV34();}
+ for(let x=1.5;x<r.size-1;x+=3){if(r.grid[6]?.[Math.floor(x)]===1||r.lifts.some(l=>Math.abs(delta(l,x,r.size))<2.4))continue;const H=r.complex&&r.warehouse&&x>=r.warehouse[0]&&x<r.warehouse[1]?3.35:1.94;for(const side of [-1,1]){add('shaftbox',x,side*1.10,0,2.96,.065,.105,H-.12,{cosmeticV34:true});add('shaftbox',x,side*1.26,0,2.96,.045,.052,H-.19,{cosmeticV34:true});if(Math.floor(x/3)%3===0){add('shaftbox',x,side*1.17,0,.09,.17,.25,H-.13,{cosmeticV34:true});}}if(Math.floor(x/3)%4===0){add('shaftbox',x,0,0,.18,.12,1.95,H-.12,{cosmeticV34:true});}}architectureSceneV35(r,add);out.forEach((o,i)=>o.recordIndexV34=i);indexRackDetailsV34(out,f);return out;});indexSceneV34();}
 const norm=v=>{let l=Math.hypot(...v)||1;return v.map(a=>a/l);},cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],dot=(a,b)=>a.reduce((t,x,i)=>t+x*b[i],0);function multiply(a,b){let o=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++)for(let k=0;k<4;k++)o[c*4+r]+=a[k*4+r]*b[c*4+k];return o;}
 function view(eye,front,up=[0,1,0]){let z=front.map(v=>-v),x=norm(cross(up,z)),y=cross(z,x);return new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-dot(x,eye),-dot(y,eye),-dot(z,eye),1]);}
 function perspective(aspect){let t=1/Math.tan(Math.PI/3.2/2),n=.035,f=450;return new Float32Array([t/aspect,0,0,0,0,t,0,0,0,0,(f+n)/(n-f),-1,0,0,2*f*n/(n-f),0]);}
@@ -213,7 +213,7 @@ function rigV26(motion,pose,scale,cycle){
 }
 function swingPoseV33(x,z,rot,px,pz,u){let a=-1.78*u,c=Math.cos(a),s=Math.sin(a),dx=x-px,dz=z-pz;return [px+c*dx+s*dz,pz-s*dx+c*dz,rot+a];}
 let lastPropPitchV34=NaN;
-function drawPart(o,part){o=propTransformV34(o);if(o.crateV34){let b=o.crateV34,q=cratePoseV34(b),sign=Math.cos(b.rot);o={...o,x:q.x-sign*b.cx*b.sc,z:q.y-6.5-sign*b.cz*b.sc,y:q.bottom-b.cy*b.sc};}let m=asset.mats[part.mat];gl.uniform4fv(U.creatureMotion,o.motion||[0,0,0,0]);gl.uniform4fv(U.bodyPose,o.pose||[0,0,0,0]);let rigEnabled=!!(o.motion?.[0]>0&&/^infected[1-5](L[1-3])?$/.test(o.k)&&!scare);i1("rigActiveV26",rigEnabled?1:0);if(rigEnabled){let st=o.motion[0]-1,cycle=mode==="lab"?.66+st*.045:.82+st*.07;if(!o.rigV26)o.rigV26=rigV26(o.motion,o.pose||[0,0,0,0],o.sc,cycle).matrices;if(lastRigV28!==o.rigV26){gl.uniformMatrix4fv(U["rigBonesV26[0]"],false,o.rigV26);lastRigV28=o.rigV26;}}if(o.motion?.[0]>0&&asset.mouthSockets){let j=asset.mouthSockets[Math.max(0,Math.min(4,Math.round(o.motion[0])-1))];v3('jawUpper',j[0]);v3('jawLower',j[1]);}let x=o.x,z=o.z,rot=o.rot;if(o.k==='secondaryMouthV21'){let dx=delta(p.x,x,rings[p.f].size),dz=p.y-6.5-z,co=Math.cos(rot),si=Math.sin(rot);v3('mouthTarget',[co*dx-si*dz,crouchY-o.y,si*dx+co*dz]);}if(o.doorRoom){let q=o.doorRoom,u=ease(q.anim??(q.open?1:0));x-=1.04*Math.cos(rot)*u;z+=1.04*Math.sin(rot)*u;}if(o.drawerSpot){let arr=o.drawerSpot.anims||[o.drawerSpot.anim||0,0,0];let id=(o.drawerSlot??0);let u=ease(arr[id]||0)*drawerTravelV34(id);x+=Math.sin(rot)*u;z+=Math.cos(rot)*u;}if(o.swingSpotV33){let sp=o.swingSpotV33,[hx,hz]=o.hingeV33,px=sp.x+hx*Math.cos(rot)+hz*Math.sin(rot),pz=sp.y-6.5-hx*Math.sin(rot)+hz*Math.cos(rot);[x,z,rot]=swingPoseV33(x,z,rot,px,pz,ease(sp.anims?.[o.swingSlotV33]||0));}v3('origin',[x,o.y,z]);v3('scale',o.sc);const rx=o.rxV34||0;if(rx!==lastPropPitchV34){f1('rxV34',rx);lastPropPitchV34=rx;}if(rx)v3('pivotV34',o.pivotV34);f1('ry',rot-(o.cabSpot?cabOpening(o.cabSpot)*1.65:0));i1('meshMode',o.flat||0);i1('exterior',o.exterior?1:0);i1('surfaceKind',/^rack_(carton|pallet)/.test(m.name)?2:/^(buildingfloor|k_deck|k_grate)$/.test(m.name)?3:/^(buildingwall|buildingceil|shaft_steel|rack_upright|rack_rail|k_(wall|trim|frame|pipe|ceil|gunmetal)|drawer)/.test(m.name)?1:0);gl.uniform4fv(U.base,o.panelLamp?(o.panelRoom.broken?[.56,.35,.065,1]:o.panelRoom.open?[.08,.76,.35,1]:[.80,.12,.055,1]):m.col);let glowV33=o.eggOnV33&&PROP_EGGS_V33[o.k]?.[3]===2&&/screen|glow|led|light|emit/i.test(m.name);v3('emit',o.alertLight?[1.6*o.alertLight,.012,.006]:glowV33?[.06,.42,.26]:m.emit);f1('power',o.alertLight?2.4:glowV33?1.8:m.strength);let glossy=/^k_(deck|trim|frame|wall|pipe|ceil|grate|chrome|gunmetal)$/.test(m.name);f1('rough',glossy?Math.max(.18,m.rough*.68):m.rough);f1('metal',glossy?Math.max(.72,m.metal):m.metal);i1('unlit',m.unlit?1:0);i1('isGlow',m.name==='k_glow'?1:0);i1('infected',o.infected?1:0);i1('bioKind',m.name.startsWith('bio_')?({bio_skin:1,bio_shell:2,bio_fiber:3,bio_bone:4,bio_cloth:5,bio_eye:6,bio_dark:7}[m.name]||0):0);for(let [k,index,unit] of [['hasBase',m.tex,0],['hasNorm',m.normal,1],['hasEmit',m.etex,2]]){i1(k,index>=0?1:0);if(index>=0){gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,textures[index]);}}gl.bindVertexArray(part.vao);gl.drawElements(gl.TRIANGLES,part.count,part.indexType||gl.UNSIGNED_INT,0);perfV28.draws++;perfV28.triangles+=part.count/3;}
+function drawPart(o,part){o=propTransformV34(o);if(o.crateV34){let b=o.crateV34,q=cratePoseV34(b),sign=Math.cos(b.rot);o={...o,x:q.x-sign*b.cx*b.sc,z:q.y-6.5-sign*b.cz*b.sc,y:q.bottom-b.cy*b.sc};}let m=asset.mats[part.mat];gl.uniform4fv(U.creatureMotion,o.motion||[0,0,0,0]);gl.uniform4fv(U.bodyPose,o.pose||[0,0,0,0]);let rigEnabled=!!(o.motion?.[0]>0&&/^infected[1-5](L[1-3])?$/.test(o.k)&&!scare);i1("rigActiveV26",rigEnabled?1:0);if(rigEnabled){let st=o.motion[0]-1,cycle=mode==="lab"?.66+st*.045:.82+st*.07;if(!o.rigV26)o.rigV26=rigV26(o.motion,o.pose||[0,0,0,0],o.sc,cycle).matrices;if(lastRigV28!==o.rigV26){gl.uniformMatrix4fv(U["rigBonesV26[0]"],false,o.rigV26);lastRigV28=o.rigV26;}}if(o.motion?.[0]>0&&asset.mouthSockets){let j=asset.mouthSockets[Math.max(0,Math.min(4,Math.round(o.motion[0])-1))];v3('jawUpper',j[0]);v3('jawLower',j[1]);}let x=o.x,z=o.z,rot=o.rot;if(o.k==='secondaryMouthV21'){let dx=delta(p.x,x,rings[p.f].size),dz=p.y-6.5-z,co=Math.cos(rot),si=Math.sin(rot);v3('mouthTarget',[co*dx-si*dz,crouchY-o.y,si*dx+co*dz]);}if(o.doorRoom){let q=o.doorRoom,u=ease(q.anim??(q.open?1:0));x-=1.04*Math.cos(rot)*u;z+=1.04*Math.sin(rot)*u;}if(o.drawerSpot){let arr=o.drawerSpot.anims||[o.drawerSpot.anim||0,0,0];let id=(o.drawerSlot??0);let u=ease(arr[id]||0)*drawerTravelV34(id);x+=Math.sin(rot)*u;z+=Math.cos(rot)*u;}if(o.swingSpotV33){let sp=o.swingSpotV33,[hx,hz]=o.hingeV33,px=sp.x+hx*Math.cos(rot)+hz*Math.sin(rot),pz=sp.y-6.5-hx*Math.sin(rot)+hz*Math.cos(rot);[x,z,rot]=swingPoseV33(x,z,rot,px,pz,ease(sp.anims?.[o.swingSlotV33]||0));}v3('origin',[x,o.y,z]);v3('scale',o.sc);const rx=o.rxV34||0;if(rx!==lastPropPitchV34){f1('rxV34',rx);lastPropPitchV34=rx;}if(rx)v3('pivotV34',o.pivotV34);f1('ry',rot-(o.cabSpot?cabOpening(o.cabSpot)*1.65:0));i1('meshMode',o.flat||0);i1('exterior',o.exterior?1:0);i1('surfaceKind',/^rack_(carton|pallet)/.test(m.name)?2:/^(buildingfloor|k_deck|k_grate)$/.test(m.name)?3:/^(buildingwall|buildingceil|shaft_steel|rack_upright|rack_rail|k_(wall|trim|frame|pipe|ceil|gunmetal)|drawer|arch35_(paint|edge|steel|blue|copper))/.test(m.name)?1:0);gl.uniform4fv(U.base,o.panelLamp?(o.panelRoom.broken?[.56,.35,.065,1]:o.panelRoom.open?[.08,.76,.35,1]:[.80,.12,.055,1]):m.col);let glowV33=o.eggOnV33&&PROP_EGGS_V33[o.k]?.[3]===2&&/screen|glow|led|light|emit/i.test(m.name);v3('emit',o.alertLight?[1.6*o.alertLight,.012,.006]:glowV33?[.06,.42,.26]:m.emit);f1('power',o.alertLight?2.4:glowV33?1.8:m.strength);let glossy=/^k_(deck|trim|frame|wall|pipe|ceil|grate|chrome|gunmetal)$/.test(m.name);f1('rough',glossy?Math.max(.18,m.rough*.68):m.rough);f1('metal',glossy?Math.max(.72,m.metal):m.metal);i1('unlit',m.unlit?1:0);i1('isGlow',m.name==='k_glow'?1:0);i1('infected',o.infected?1:0);i1('bioKind',m.name.startsWith('bio_')?({bio_skin:1,bio_shell:2,bio_fiber:3,bio_bone:4,bio_cloth:5,bio_eye:6,bio_dark:7}[m.name]||0):0);for(let [k,index,unit] of [['hasBase',m.tex,0],['hasNorm',m.normal,1],['hasEmit',m.etex,2]]){i1(k,index>=0?1:0);if(index>=0){gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,textures[index]);}}gl.bindVertexArray(part.vao);gl.drawElements(gl.TRIANGLES,part.count,part.indexType||gl.UNSIGNED_INT,0);perfV28.draws++;perfV28.triangles+=part.count/3;}
 
 const english={lobby:'Crew Quarters',medbay:'Medical Bay',control:'Control Room',cafeteria:'Mess Hall',office:'Crew Office',locker:'Crew Lockers',storage:'Storage',lab:'Research Lab',surgery:'Surgery',server:'Server Room',cold:'Cold Storage',hall:'Vaccine Vault',decon:'Decontamination',containment:'Containment',power:'Power Plant',workshop:'Workshop',cooling:'Coolant Systems',shelter:'Safe Room',cargo:'Cargo Hold',logistics:'Logistics',comms:'Communications',dock:'Docking Bay',observe:'Observation Deck',specimen:'Specimen Storage'};
 const signCache={};
@@ -328,7 +328,100 @@ function drawStorageV30(a,spot,rot,add){
  spot.rot=rot;
 }
 
-function initExtras(){rackMesh();initInteriorV30();initPropVisualV34();
+
+/* V35.1 architectural kit. Each module batches all pieces of the same material into one mesh. */
+function initArchitectureV35(){
+ const mats={};
+ for(const [key,c,m,r,e] of [
+ ['paint',[.23,.28,.32],.48,.58],['edge',[.37,.43,.47],.76,.31],['dark',[.045,.057,.065],.16,.83],['steel',[.31,.35,.38],.88,.27],['rubber',[.026,.031,.034],.03,.94],['blue',[.055,.18,.26],.54,.42],['yellow',[.61,.32,.04],.27,.56],['copper',[.34,.16,.075],.74,.40],['paper',[.63,.59,.47],0,.94],['ink',[.05,.065,.069],0,.92],['led',[.30,.61,.77],.04,.26,[.23,.60,.94]],['amber',[.78,.25,.025],.03,.36,[.7,.17,.018]]
+ ]){const i=addMat('arch35_'+key,[...c,1]);Object.assign(asset.mats[i],{metal:m,rough:r,emit:e||[0,0,0],strength:e?1.4:1});mats[key]=i;}
+ function kit(name,fn){
+  const buffers={};function face(mat,ps,n){const q=buffers[mat]||(buffers[mat]={v:[],i:[]}),k=q.v.length/8;for(let j=0;j<ps.length;j++)q.v.push(...ps[j],...(Array.isArray(n[0])?n[j]:n),j%2,Math.floor(j/2)%2);for(let j=1;j<ps.length-1;j++)q.i.push(k,k+j,k+j+1);}
+  function bevel(mat,x,y,z,w,h,d,b=.013){
+   const X=w/2,Y=h/2,Z=d/2,cut=Math.min(b,X*.45,Y*.45,Z*.8),a=X-cut,c=Y-cut;
+   const ring=(zz,k)=>[[-a,-Y+k], [a,-Y+k],[X-k,-c],[X-k,c],[a,Y-k],[-a,Y-k],[-X+k,c],[-X+k,-c]].map(p=>[p[0]+x,p[1]+y,zz+z]);
+   const rs=[ring(-Z,cut),ring(-Z+cut,0),ring(Z-cut,0),ring(Z,cut)];
+   face(mat,rs[0].slice().reverse(),[0,0,-1]);face(mat,rs[3],[0,0,1]);
+   for(let l=0;l<3;l++)for(let j=0;j<8;j++){const k=(j+1)%8,P=[rs[l][j],rs[l][k],rs[l+1][k],rs[l+1][j]],u=P[1].map((v,i)=>v-P[0][i]),v=P[3].map((v,i)=>v-P[0][i]);face(mat,P,norm(cross(u,v)));}
+  }
+  function tube(mat,A,B,r,N=8){
+   const d=norm(B.map((v,i)=>v-A[i])),u=norm(cross(d,Math.abs(d[1])>.92?[1,0,0]:[0,1,0])),v=norm(cross(d,u)),pt=(p,t)=>p.map((v0,i)=>v0+r*(u[i]*Math.cos(t)+v[i]*Math.sin(t)));
+   for(let j=0;j<N;j++){let a=j*TAU/N,b=(j+1)*TAU/N,na=u.map((q,i)=>q*Math.cos(a)+v[i]*Math.sin(a)),nb=u.map((q,i)=>q*Math.cos(b)+v[i]*Math.sin(b));face(mat,[pt(A,a),pt(B,a),pt(B,b),pt(A,b)],[na,na,nb,nb]);}
+  }
+  function bolt(x,y,z,r=.019){tube('steel',[x,y,z],[x,y,z+.018],r,6);bevel('dark',x,y,z+.019,r*.9,.004,.003,.001);}
+  function panel(x,y,w,h,z=.042){bevel('dark',x,y,z-.018,w+.026,h+.026,.035,.012);bevel('paint',x,y,z,w,h,.053,.016);for(const dx of [-1,1])for(const dy of [-1,1])bolt(x+dx*(w/2-.055),y+dy*(h/2-.055),z+.032,.013);}
+  fn({bevel,tube,bolt,panel});
+  gpu[name]=Object.entries(buffers).flatMap(([k,q])=>makeMesh(q.v,q.i,mats[k]));
+ }
+ kit('arch35wall',({bevel:B,tube:T,bolt:V,panel:P})=>{
+  P(0,.53,.91,.91);P(0,1.40,.91,.71);
+  B('edge',0,.105,.071,.94,.075,.065);B('edge',0,1.845,.063,.94,.075,.062);
+  B('rubber',0,1.00,.073,.88,.026,.035);
+  for(const x of [-.35,.35])B('dark',x,.52,.078,.045,.65,.028);
+  B('edge',0,.68,.082,.40,.035,.033);B('ink',0,1.60,.077,.27,.055,.015);
+  for(let j=0;j<5;j++)B('paper',-.10+j*.05,1.60,.087,.015,.019,.004,.001);
+ });
+ kit('arch35service',({bevel:B,tube:T,bolt:V,panel:P})=>{
+  P(0,.48,.91,.86);P(0,1.43,.91,.75);
+  B('dark',0,1.34,.086,.78,.42,.06);B('edge',0,1.34,.12,.73,.37,.04);
+  for(let j=0;j<7;j++)B('rubber',0,1.19+j*.045,.146,.62,.018,.019,.004);
+  B('blue',-.12,.58,.116,.45,.39,.12);B('dark',-.12,.61,.185,.36,.22,.025);
+  B('led',-.17,.65,.201,.22,.073,.008);B('amber',.01,.55,.202,.035,.035,.009);
+  for(let j=0;j<3;j++)B('rubber',-.23+j*.085,.51,.204,.055,.025,.016);
+  for(let x of [-.30,.08]){T('steel',[x,.4,.12],[x,.32,.12],.037,10);T('blue',[x,.32,.12],[x,.22,.12],.022,10);T('blue',[x,.22,.12],[x-.05,.15,.12],.022,10);T('blue',[x-.05,.15,.12],[x-.05,.03,.12],.022,10);}
+  V(-.30,.75,.183);V(.05,.75,.183);
+ });
+ kit('arch35duct',({bevel:B,tube:T})=>{
+  B('dark',0,0,0,2.96,.10,.30);B('edge',0,-.05,0,2.90,.055,.26);
+  for(let x of [-1.42,1.42])B('steel',x,-.01,0,.085,.16,.34);
+  for(let z of [-.095,.095]){T('steel',[-1.48,-.16,z],[1.48,-.16,z],.035,10);for(let x of [-1.43,0,1.43])T('edge',[x-.035,-.16,z],[x+.035,-.16,z],.048,10);}
+  T('copper',[-1.48,-.23,0],[1.48,-.23,0],.017,8);
+  for(let x of [-1.44,1.44])B('dark',x,.05,0,.06,.16,.39);
+ });
+ kit('arch35ceiling',({bevel:B})=>{
+  B('edge',0,0,0,1.10,.065,1.20);B('dark',0,-.036,0,.99,.028,1.09);
+  for(let j=0;j<6;j++)B('steel',0,-.052,-.37+j*.15,.78,.035,.042);
+  for(let z of [-.47,.47])B('led',0,-.043,z,.68,.018,.045);
+ });
+ kit('arch35notes',({bevel:B})=>{
+  B('dark',0,0,0,.53,.42,.045);B('paper',-.11,.035,.035,.24,.29,.008);
+  B('paper',.13,-.035,.036,.17,.20,.008);B('yellow',-.11,.16,.044,.085,.026,.006);
+  for(let j=0;j<6;j++)B('ink',-.11,.115-j*.032,.042,.15-(j%3)*.018,.006,.002,.001);
+  for(let j=0;j<4;j++)B('ink',.13,.02-j*.035,.043,.11,.005,.002,.001);
+ });
+ kit('arch35tool',({bevel:B,tube:T})=>{
+  B('dark',0,0,0,.53,.39,.04);B('yellow',0,.16,.04,.46,.035,.022);
+  T('steel',[-.14,-.12,.05],[-.14,.11,.05],.021,10);
+  T('steel',[-.14,.11,.05],[-.19,.15,.05],.018,8);T('steel',[-.14,.11,.05],[-.09,.15,.05],.018,8);
+  T('rubber',[.03,-.14,.055],[.03,-.015,.055],.034,10);T('steel',[.03,-.015,.055],[.03,.14,.055],.012,8);
+  B('blue',.17,-.06,.052,.07,.15,.06);
+ });
+}
+function architectureSceneV35(r,add){
+ const n=r.size,walk=(x,y)=>y>=0&&y<13&&x>=0&&x<n&&r.grid[y]?.[x]===0,high=x=>r.complex&&r.warehouse&&x>=r.warehouse[0]&&x<r.warehouse[1],h=x=>high(x)?3.35:1.94;
+ const deco={cosmeticV34:true,archDetailV35:true};
+ if(r.complex){
+  for(let y=0;y<13;y++)for(let x=0;x<n;x++){if(!walk(x,y))continue;for(const [dx,dy] of [[-1,0],[1,0],[0,-1],[0,1]]){const xx=x+dx,yy=y+dy;if(xx>=0&&xx<n&&yy>=0&&yy<13&&r.grid[yy][xx]!==1)continue;
+    const cx=x+.5+dx*.5-dx*.067,z=y-6+dy*.5-dy*.067,rot=dx?(-dx*Math.PI/2):(dy>0?Math.PI:0),service=(x*17+y*11+dx*3+dy*7)%7===0;
+    add(service?'arch35service':'arch35wall',cx,z,rot,1,h(x)/1.94,1,0,deco);
+    if((x*11+y*7+dx)%19===0)add('arch35notes',cx-dx*.105,z-dy*.105,rot,.65,.65,.65,1.12,deco);
+    if((x*7+y*11+dy)%23===0)add('arch35tool',cx-dx*.11,z-dy*.11,rot,.7,.7,.7,.92,deco);
+  }}
+ }else{
+  for(let x=0;x<n;x+=3)for(const side of [-1,1]){
+   const a=r.rooms.find(a=>(a.y0===1?-1:1)===side&&x+1.5>=a.x0&&x+1.5<a.x1);
+   if(!a||a.doorX===x+1)continue;
+   for(let j=0;j<3;j++){const cx=x+j+.5;if(Math.abs(cx-a.doorX-.5)<.75)continue;
+    const rot=side<0?0:Math.PI,z=side*1.42;
+    add(j===1&&x%9===0?'arch35service':'arch35wall',cx,z,rot,1,.94,1,0,deco);
+    if(j===0&&x%12===0)add('arch35notes',cx,z-side*.13,rot,.64,.64,.64,1.15,deco);
+   }
+  }
+ }
+ for(let x=1.5;x<n-1;x+=3){if(!walk(Math.floor(x),6)||r.lifts.some(q=>Math.abs(delta(q,x,n))<2.5))continue;for(let side of [-1,1]){const y=6+side;if(!walk(Math.floor(x),y))continue;add('arch35duct',x,side*1.0,0,1,1,1,h(x)-.09,deco);}if(Math.floor(x/3)%2===0)add('arch35ceiling',x,0,0,1,1,1,h(x)-.06,deco);}
+}
+
+function initExtras(){initArchitectureV35();rackMesh();initInteriorV30();initPropVisualV34();
  for(let [name,c,metal,lit] of [['doorpanelcase29',[.095,.12,.14,1],.60,false],['doorpanelface29',[.22,.25,.26,1],.32,false],['doorpanellamp29',[.77,.095,.055,1],0,true],['doorpanelstripe29',[.63,.59,.42,1],.1,false]]){let id=addMat(name,c,-1,lit);asset.mats[id].metal=metal;asset.mats[id].rough=.47;gpu[name]=boxMesh(id);}
  makeSecondaryMouthV21();for(let [k,c,metal] of [['drawersteel',[.10,.13,.16,1],.55],['drawerfront',[.19,.24,.28,1],.48],['drawertray',[.085,.105,.12,1],.45],['drawerhandle',[.48,.50,.51,1],.8],['itemmetal',[.53,.56,.59,1],.65],['itemblue',[.08,.42,.66,1],.25],['itemamber',[.63,.33,.08,1],.2],['itemred',[.57,.09,.12,1],.25],['jawdark',[.09,.055,.05,1],.08],['jawbone',[.52,.40,.27,1],.04]]){let i=addMat(k,c);asset.mats[i].metal=metal;gpu[k]=k.startsWith('jaw')?taperedJaw(i):boxMesh(i);}let steel=addMat('shaft_steel',[.055,.075,.09,1]);asset.mats[steel].metal=.65;asset.mats[steel].rough=.38;gpu.shaftbox=boxMesh(steel);let mi=addMat('mouth_cavity',[.025,.016,.019,1]);let mr=addMat('mouth_rim',[.26,.19,.15,1]);gpu.mouthcavity=openMouthMesh(mi);gpu.mouthrim=mouthRimMesh(mr);for(let [key,c,metal] of [['buildingwall',[.16,.20,.24,1],.55],['buildingfloor',[.095,.12,.15,1],.70],['buildingceil',[.10,.13,.16,1],.5],['terminalcase',[.12,.18,.21,1],.5],['terminalface',[.08,.55,.48,1],.1],['liftred',[1,.025,.015,1],.1]]){let j=addMat(key,c);asset.mats[j].metal=metal;asset.mats[j].rough=.4;gpu[key]=boxMesh(j);}let light=addMat('shaft_light',[.61,.79,.92,1],-1,true);gpu.shaftlight=boxMesh(light);let yellow=addMat('shaft_yellow',[.75,.36,.025,1],-1,true);gpu.shaftyellow=boxMesh(yellow);let m=addMat('guide_yellow',[.97,.56,.018,1],-1,true);let vv=[],ii=[];for(let j=0;j<=12;j++){let x=j/12;vv.push(x,0,-.5,0,1,0,x,0,x,0,.5,0,1,0,x,1);if(j<12){let k=j*2;ii.push(k,k+3,k+2,k,k+1,k+3);}}gpu.floorstripe=makeMesh(vv,ii,m);}
 function makeSign(code,label,ring){let key='sign_'+code;if(signCache[key])return key;let c=document.createElement('canvas');c.width=1024;c.height=160;let ctx=c.getContext('2d');ctx.fillStyle={A:'#1d354b',B:'#6b4f17',C:'#5c1d1d',D:'#245540'}[ring];ctx.fillRect(0,0,1024,160);ctx.strokeStyle='#edf7ff';ctx.lineWidth=8;ctx.strokeRect(11,11,1002,138);ctx.fillStyle='#f0f6ff';ctx.font='600 64px Arial';ctx.textBaseline='middle';ctx.textAlign='center';ctx.fillText(code+'  '+label,512,82,960);let t=gl.createTexture();gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.generateMipmap(gl.TEXTURE_2D);let tex=textures.push(t)-1,m=addMat(key,[1,1,1,1],tex,true);gpu[key]=makeMesh([-.5,-.5,0,0,0,1,0,1, .5,-.5,0,0,0,1,1,1, .5,.5,0,0,0,1,1,0, -.5,.5,0,0,0,1,0,0],[0,1,2,0,2,3],m);signCache[key]=true;return key;}
