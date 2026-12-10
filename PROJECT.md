@@ -101,3 +101,6 @@ Integrates surface finish, micro-bevel/AO, indirect lighting/exposure, decals/gr
 
 ## V36.1 Loading optimization
 Preload content-hashed main archive, streamed gzip decoding, three concurrent full-resolution texture decoders with indexed GPU uploads, optional pack downloads overlapped with main archive preparation, progress and elapsed time display. All original archives and shader effects retained; no model quality reductions, no gameplay changes. All packs complete before offline modes unlock. Cold-cache time requires browser measurement.
+
+## V36.2 Surface clarity and anti-aliasing
+Shared native 2048×2048 two-channel procedural surface detail with mipmaps and anisotropy, higher-resolution vector decal rasterization, anisotropic filtering of original and imported textures, derivative-aware procedural scratch/seam/tread filtering and edge-adaptive spatial anti-aliasing integrated in the existing post pass. No external model archive changes, no additional network textures, previous loading structure retained. Not TAA, TSR or DLSS; original imported texture resolutions are unchanged. Browser GPU validation and measured FPS are required.
