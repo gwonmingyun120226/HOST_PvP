@@ -98,3 +98,6 @@ WebGL2 indexed instanced rendering for repeated opaque static architecture, shar
 
 ## V36 Final environment
 Integrates surface finish, micro-bevel/AO, indirect lighting/exposure, decals/greebles, atmosphere/lens effects. Balanced initial quality, frame-tail budget with slow recovery, bounded reflection updates, guarded instancing with scalar fallback, archive header checks and texture fallback. FPS and visual acceptance require real-device measurements; no fixed FPS guarantee.
+
+## V36.1 Loading optimization
+Preload content-hashed main archive, streamed gzip decoding, three concurrent full-resolution texture decoders with indexed GPU uploads, optional pack downloads overlapped with main archive preparation, progress and elapsed time display. All original archives and shader effects retained; no model quality reductions, no gameplay changes. All packs complete before offline modes unlock. Cold-cache time requires browser measurement.
