@@ -70,3 +70,10 @@ test('actual world movement vaults landed cartons but not the rack or walls',()=
  assert.equal(crateSupportV34(r,{x:b.tx,y:b.ty,jumpZ:.75}),b.h);
  }
 });
+
+test('lowered drawer extension, cosmetic effects, and extra furniture',()=>{
+ const {drawerTravelV34,propEffectKindV34}=require('../src-v34/assets/interior-effects.js');
+ assert.ok(drawerTravelV34(0)>drawerTravelV34(1)&&drawerTravelV34(1)>drawerTravelV34(2));
+ assert.equal(propEffectKindV34('filing'),'document');assert.equal(propEffectKindV34('transformer'),'electric');assert.equal(propEffectKindV34('chair'),'motion');
+ const w=require('../src-v34/world.js')();assert.ok(w.rings.some(r=>r.rooms.some((a,i)=>r.interiorV30.filter(o=>o.room===i).length>3)));
+});

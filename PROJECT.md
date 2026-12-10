@@ -31,3 +31,6 @@ Replace auxiliary room test boxes with the exact existing high-bay rack cartons.
 
 ## 34.6 Slide hop
 Space jumps for both human roles. Hold C, move forward and release C with Space within 0.20s to boost. E remains infected attack and survivor interaction. Shared movement module enforces gravity, stamina cost, grounded jumps and collision-safe horizontal motion. Server replicates jump height and boost. Existing maps and rack collisions remain solid even while airborne.
+
+## 34.7 Interior & vault
+Landed carton collision is height-aware, with stable support on the top surface. Walls and racks remain impassable. Searchable drawers are 72% of their former height, extend by slot and use matching item positions; cafeteria searchable storage is now low. Additional room furniture uses the existing connectivity guard. Documents, temporary electrical sparks, indicators, small clutter and object movement are cosmetic client-local effects.
