@@ -95,3 +95,6 @@ Adaptive effects before resolution reduction, conservative frustum culling for s
 
 ## V35.9 Instancing
 WebGL2 indexed instanced rendering for repeated opaque static architecture, shared reusable instance buffer, original dynamic/picking paths retained, lower-cost reflection probes and cold-region shader gating. F8 reports per-frame saved draw calls. Actual FPS requires browser testing.
+
+## V36 Final environment
+Integrates surface finish, micro-bevel/AO, indirect lighting/exposure, decals/greebles, atmosphere/lens effects. Balanced initial quality, frame-tail budget with slow recovery, bounded reflection updates, guarded instancing with scalar fallback, archive header checks and texture fallback. FPS and visual acceptance require real-device measurements; no fixed FPS guarantee.
