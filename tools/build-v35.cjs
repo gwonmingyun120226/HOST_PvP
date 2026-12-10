@@ -1,7 +1,7 @@
 'use strict';
 // Compatibility migration: keep V34 gameplay and protocol; change packaging only.
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),zlib=require('node:zlib'),vm=require('node:vm'),cp=require('node:child_process');
-const root=path.resolve(__dirname,'..'),dest=path.join(root,'.host-v35'),frozen=path.join(root,'src-v35');
+const root=path.resolve(__dirname,'..'),dest=path.join(root,'.host-v34'),frozen=path.join(root,'src-v34');
 const hash=b=>crypto.createHash('sha256').update(b).digest('hex');
 const mkdir=p=>fs.mkdirSync(p,{recursive:true});
 function write(p,data){mkdir(path.dirname(p));fs.writeFileSync(p,data);}
@@ -47,7 +47,7 @@ function migrate(html,server,world,source){
   server=exact(server,route,"if(serveStatic(req,res,url.pathname))return;");
   server=exact(server,'const server=http.createServer', "const serveStatic=require('./static-http.cjs').createStaticHandler(path.join(__dirname,'public'));\nconst server=http.createServer");
   // Keep network protocol 34 so existing V34 client checks remain valid.
-  server=exact(server,"version:34,build:'34.2'","version:34,build:'35.0-optimization',optimizationVersion:35");
+  server=exact(server,"version:34,build:'34.2'","version:34,build:'34.3-renewal',renewal:true");
   new vm.Script(server);new vm.Script(world);
   write(path.join(source,'index.html'),html);
   write(path.join(source,'server.js'),server);
@@ -96,22 +96,29 @@ function fingerprint(){
   }
   function add(p,name){h.update(name+'\0');h.update(crypto.createHash('sha256').update(fs.readFileSync(p)).digest());}
   add(__filename,'tools/build-v35.cjs');add(path.join(root,'engine/static-http.cjs'),'engine/static-http.cjs');
-  if(fs.existsSync(frozen))walk(frozen,'src-v35/');else {for(const name of rootInputs())add(path.join(root,name),name);walk(path.join(root,'legacy-v34'),'legacy-v34/');}
+  if(fs.existsSync(frozen))walk(frozen,'src-v34/');else {for(const name of rootInputs())add(path.join(root,name),name);walk(path.join(root,'legacy-v34'),'legacy-v34/');}
   return h.digest('hex');
 }
 function main(){
   const freeze=process.argv.includes('--freeze');
-  if(freeze&&fs.existsSync(frozen))throw Error('src-v35 already exists; refusing to overwrite editable sources');
+  if(freeze&&fs.existsSync(frozen))throw Error('src-v34 already exists; refusing to overwrite editable sources');
   const key=fingerprint(),stamp=path.join(dest,'build-info.json');
-  if(!freeze&&process.argv.includes('--if-needed')&&fs.existsSync(stamp)&&fs.existsSync(path.join(dest,'public','manifest.json'))&&fs.existsSync(path.join(dest,'server.js'))&&JSON.parse(fs.readFileSync(stamp,'utf8')).fingerprint===key){console.log('HOST V35 assets up to date');return;}
-  const temp=fs.mkdtempSync(path.join(root,'.host-v35-tmp-'));
+  if(!freeze&&process.argv.includes('--if-needed')&&fs.existsSync(stamp)&&fs.existsSync(path.join(dest,'public','manifest.json'))&&fs.existsSync(path.join(dest,'server.js'))&&JSON.parse(fs.readFileSync(stamp,'utf8')).fingerprint===key){console.log('HOST V34 Renewal assets up to date');return;}
+  const temp=fs.mkdtempSync(path.join(root,'.host-v34-tmp-'));
   try{
     let source=frozen,details={frozen:true};
     if(!fs.existsSync(frozen)){
       const legacy=path.join(temp,'legacy');mkdir(legacy);
       for(const name of rootInputs())fs.copyFileSync(path.join(root,name),path.join(legacy,name));
       for(const name of fs.readdirSync(path.join(root,'legacy-v34')))fs.copyFileSync(path.join(root,'legacy-v34',name),path.join(legacy,name));
-      const result=cp.spawnSync(process.execPath,['--max-old-space-size=384',path.join(legacy,'prepare-v34.cjs')],{cwd:legacy,stdio:'inherit'});
+      // One-time migration heap only; production never runs this chain after freezing.
+      const heap=Number(process.env.HOST_MIGRATION_HEAP_MB||1536);
+      if(!Number.isInteger(heap)||heap<512||heap>4096)throw Error('Invalid migration heap');
+      for(const name of fs.readdirSync(legacy).filter(n=>/^prepare-v\d+\.cjs$/.test(n))){
+        const file=path.join(legacy,name);
+        fs.writeFileSync(file,fs.readFileSync(file,'utf8').replaceAll('--max-old-space-size=384','--max-old-space-size='+heap));
+      }
+      const result=cp.spawnSync(process.execPath,['--max-old-space-size='+heap,path.join(legacy,'prepare-v34.cjs')],{cwd:legacy,stdio:'inherit'});
       if(result.status!==0)throw Error('V34 preparation failed: '+(result.error||result.signal||result.status));
       source=path.join(temp,'source');
       details=migrate(fs.readFileSync(path.join(legacy,'HOST_PvP.html'),'utf8'),fs.readFileSync(path.join(legacy,'server.js'),'utf8'),fs.readFileSync(path.join(legacy,'world.js'),'utf8'),source);
@@ -121,7 +128,7 @@ function main(){
     if(freeze)fs.cpSync(source,frozen,{recursive:true,errorOnExist:true,force:false});
     write(path.join(out,'build-info.json'),JSON.stringify({fingerprint:freeze?fingerprint():key,...details,...report},null,2));
     fs.rmSync(dest,{recursive:true,force:true});fs.renameSync(out,dest);
-    console.log('HOST V35 build:',JSON.stringify({...details,...report}));
+    console.log('HOST V34 Renewal build:',JSON.stringify({...details,...report}));
   }finally{fs.rmSync(temp,{recursive:true,force:true});}
 }
 if(require.main===module)main();

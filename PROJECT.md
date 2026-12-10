@@ -1,28 +1,19 @@
-# HOST V35 — Optimization migration
+# HOST V34 Renewal
+Game version and network protocol remain 34. Packaging is restructured while preserving V34 maps, gameplay, graphics and model bytes.
 
-Status: compatibility-first packaging branch, not production. Gameplay and network protocol remain V34. The original V34 source and patch scripts are retained until the migration has been verified.
+## Source of truth
+Once src-v34/ is committed, edit only its source files and engine/static-http.cjs. Legacy inputs remain for provenance, not for normal builds.
+- src-v34/index.html: UI shell
+- src-v34/assets/client-N.js: executable browser script groups
+- src-v34/assets/style-N.css: styles
+- src-v34/assets/model.bin: original compressed model archive (do not ingest into chat)
+- src-v34/server.js and world.js: authoritative gameplay and map rules
+- engine/static-http.cjs: content-hashed asset delivery, streaming, gzip and caching
+- .host-v34/: generated deployment output (do not edit)
+- tools/build-v35.cjs: migration and asset packaging (legacy filename retained)
 
-## Build and run
-- Node.js 20+: npm install, npm test, npm start.
-- npm run build: prepare V34 in an isolated temporary folder, split styles, executable scripts and model payload, then emit a fingerprinted .host-v35/ build.
-- npm run test:build: validate the generated files and HTTP routes (run after build).
-- npm run freeze:v35: after validation, create editable src-v35/ sources. Review and commit those files on this branch. Later builds prefer src-v35/ and do not run the legacy patch chain.
-- Never edit generated .host-v35/ files directly. Do not read the large original HOST_PvP.html or model.bin into a chat.
-
-## Source boundaries
-- src-v35/index.html: UI shell
-- src-v35/assets/style-N.css: styles
-- src-v35/assets/client-N.js: original client script groups, preserving classic script order
-- src-v35/assets/model.bin: exact decoded model archive, fetched by the existing async loader
-- src-v35/server.js, world.js: preserved server/game logic
-- engine/static-http.cjs: streaming, gzip negotiation, immutable content-hashed assets
-- tools/build-v35.cjs: migration, packaging and verification
-
-## Follow-up refactor
-After the real browser smoke test, extract shared physics/collision, warehouse crate behavior, E-key targeting, renderer, and multiplayer state into explicit modules. Do not split arbitrary top-level code into separate scripts without checking dependencies and initialization order. Maintain one authoritative collision implementation and test offline + 5-player online.
-The V35 packaging alone does not fix the warehouse/E-key bug, reduce GPU mesh size, or establish an FPS improvement.
-
-## Acceptance checks
-Build with the complete V34 inputs. Verify byte equality of decoded model archive. Verify script syntax, HTTP MIME types, gzip and cache policy. Compare map and rules, offline mode, multiplayer (4 survivors + 1 infected), movement, doors, elevators, warehouse crate falling/collision, and E/V targeting on both versions. Only merge to main after review; Render auto-deploys main.
-
-Health keeps version=34 (wire compatibility) and adds optimizationVersion=35. V35 is not a new gameplay protocol.
+## Commands
+Node 20+: npm install, npm start, npm test, npm run test:build.
+One-time migration: npm run freeze:v34 (larger build-only heap). Subsequent builds use src-v34 directly.
+Health: version 34, build 34.3-renewal, renewal true.
+No gameplay changes intended; browser and warehouse/E-key behavior require direct playtesting. Split physics and interaction further only with regression tests.

@@ -1,6 +1,6 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs'),zlib=require('node:zlib'),crypto=require('node:crypto');
-const build=path.resolve(__dirname,'../.host-v35');
+const build=path.resolve(__dirname,'../.host-v34');
 test('real build separates and fingerprints assets',()=>{
   const pub=path.join(build,'public'),manifest=JSON.parse(fs.readFileSync(path.join(pub,'manifest.json'),'utf8'));
   const html=fs.readFileSync(path.join(pub,'index.html'),'utf8');
@@ -23,7 +23,7 @@ test('real game server responds and room API still works',async t=>{
   t.after(()=>new Promise(resolve=>server.close(resolve)));
   const base='http://127.0.0.1:'+server.address().port;
   const health=await (await fetch(base+'/health')).json();
-  assert.equal(health.version,34);assert.equal(health.optimizationVersion,35);
+  assert.equal(health.version,34);assert.equal(health.renewal,true);
   const page=await fetch(base);assert.equal(page.status,200);await page.text();
   const post=async(route,body)=>{const r=await fetch(base+'/api/'+route,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});assert.equal(r.status,200);return r.json();};
   const created=await post('create',{role:'survivor',name:'test 1'});

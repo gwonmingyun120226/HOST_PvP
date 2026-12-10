@@ -1,4 +1,4 @@
 node_modules/
-.host-v35/
-.host-v35-tmp-*/
+.host-v34/
+.host-v34-tmp-*/
 .host-tools/
