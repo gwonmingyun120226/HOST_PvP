@@ -83,3 +83,6 @@ Spatial procedural roughness masks for dust, hand contact and floor wear; cold-r
 
 ## V35.5 Micro-bevel and AO
 Rounded procedural box edges, multi-segment architectural panel bevels, rounded pipe end transitions, recessed button and grating surrounds, two-scale screen-space ambient occlusion with one-sided depth normals. Retains closed hull slab geometry, existing collision bounds, light placements and V35.4 finish. Imported meshes not regenerated.
+
+## V35.6 Indirect light and exposure
+Diffuse irradiance approximated from the existing environment probe, red warning-light floor bounce, depth-guided screen-space indirect color transport, center-weighted log-luminance metering with asynchronous GPU readback and asymmetric exposure adaptation (0.36 s bright, 2.1 s dark). Exposure is constrained and locked during scripted darkness and cinematics. Geometry, wetness and AO preserved. Approximate GI rather than full scene path tracing; metering operates on tone-mapped scene color.
