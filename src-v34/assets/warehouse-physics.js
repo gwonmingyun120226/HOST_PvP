@@ -1,7 +1,7 @@
 'use strict';
 // Identical warehouse physics in the browser and authoritative Node server.
 function crateEndV34(b){return .18+Math.sqrt(2*b.raised/9.81);}
-function cratePoseV34(b){let age=Math.max(0,b.age),u=Math.min(1,age/.18),t=Math.max(0,age-.18);return {x:b.sx+(b.tx-b.sx)*u,y:b.sy+(b.ty-b.sy)*u,bottom:Math.max(0,b.raised-4.905*t*t)};}
+function cratePoseV34(b){let age=Math.max(0,b.age),u=Math.min(1,age/.18),t=Math.max(0,age-.18);return {x:b.sx+(b.tx-b.sx)*u,y:b.sy+(b.ty-b.sy)*u,bottom:age>=crateEndV34(b)?0:Math.max(0,b.raised-4.905*t*t)};}
 function crateWallV34(r,x,y){return (r.cratesV34||[]).some(b=>{if(b.age<0)return false;let q=cratePoseV34(b);const hit=(X,Y)=>{const dx=((x-X+r.size/2)%r.size+r.size)%r.size-r.size/2;return Math.abs(dx)<=b.w/2&&Math.abs(y-Y)<=b.d/2;};return hit(b.tx,b.ty)||(q.bottom<1.7&&hit(q.x,q.y));});}
 function crateOccupiedV34(b,players,f,pos=b){const minX=Math.min(b.sx,pos.tx)-b.w/2-.24,maxX=Math.max(b.sx,pos.tx)+b.w/2+.24,minY=Math.min(b.sy,pos.ty)-b.d/2-.24,maxY=Math.max(b.sy,pos.ty)+b.d/2+.24;return players.some(q=>q&&q.f===f&&!(q.life<=0)&&!q.escaped&&!q.out&&!q.hidden&&q.x>minX&&q.x<maxX&&q.y>minY&&q.y<maxY);}
 function startCrateV34(r,b,players,f){if(!b||b.age>=0)return false;let pos=(b.landings||[b]).find(q=>!crateOccupiedV34(b,players,f,q)&&!(r.cratesV34||[]).some(other=>other!==b&&other.age>=0&&Math.abs(other.tx-q.tx)<(other.w+b.w)/2&&Math.abs(other.ty-q.ty)<(other.d+b.d)/2));if(!pos)return false;b.tx=pos.tx;b.ty=pos.ty;b.age=0;return true;}
