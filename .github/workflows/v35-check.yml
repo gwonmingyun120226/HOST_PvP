@@ -27,6 +27,12 @@ jobs:
             python -m pip install --quiet numpy trimesh pillow
             python tools/import-lab.py
           fi
+      - name: Generate Korean story voice pack
+        run: |
+          if [ ! -f src-v34/assets/story-voice.bin ]; then
+            python -m pip install --quiet supertonic
+            python tools/generate-story-voice.py
+          fi
       - run: npm test
       - name: Build or freeze editable V34 source
         run: |
