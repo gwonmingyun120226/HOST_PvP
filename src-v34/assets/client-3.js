@@ -387,7 +387,7 @@ function initArchitectureV35(){
   B('dark',0,0,0,2.96,.10,.30);B('edge',0,-.05,0,2.90,.055,.26);
   for(let x of [-1.42,1.42])B('steel',x,-.01,0,.085,.16,.34);
   for(let z of [-.095,.095]){T('steel',[-1.48,-.16,z],[1.48,-.16,z],.035,10);for(let x of [-1.43,0,1.43])T('edge',[x-.035,-.16,z],[x+.035,-.16,z],.048,10);}
-  T('copper',[-1.48,-.23,0],[1.48,-.23,0],.017,8);
+  T('copper',[-1.48,-.23,0],[1.48,-.23,0],.017,8);for(let j=0;j<4;j++){const z=-.19+j*.018;T(j===1?'wireblue':j===2?'wirered':'wireblack',[-1.48,-.12,z],[1.48,-.12,z],.006,6);}for(let x of [-1.40,-.47,.47,1.40]){B('clamp',x,-.12,-.164,.033,.037,.10,.004);B('dark',x,-.095,-.164,.044,.015,.11,.003);}
   for(let x of [-1.44,1.44])B('dark',x,.05,0,.06,.16,.39);
  });
  kit('arch35ceiling',({bevel:B})=>{
@@ -450,7 +450,7 @@ function initLayersV357(){
  }
 }
 function layerPanelV357(add,x,z,rot,height,seed,service){
- const deco={cosmeticV34:true,archDetailV35:true,layerV357:true};let hash=(v)=>((Math.imul(v,1103515245)+12345)>>>0)/4294967296;
+ const deco={cosmeticV34:true,archDetailV35:true,layerV357:true};let hash=(v)=>{v=Math.imul(v^(v>>>16),0x45d9f3b);v=Math.imul(v^(v>>>16),0x45d9f3b);return ((v^(v>>>16))>>>0)/4294967296;};
  const pick=(i)=>hash(seed*71+i*137),offset=(t,d)=>[x+Math.cos(rot)*t+Math.sin(rot)*d,z-Math.sin(rot)*t+Math.cos(rot)*d];
  const decal=(kind,i,tx,y,w,h)=>{const p=offset(tx,.071);add('decal357_'+kind+Math.floor(pick(i)*3),p[0],p[1],rot,w,h,1,y,deco);};
  if(!service){if(pick(1)<.34)decal('warn',2,-.14,height*.74,.29,.145);else if(pick(3)<.22)decal('serial',4,.12,height*.73,.23,.115);if(pick(5)<.66)decal('scratch',6,(pick(7)-.5)*.38,height*(.16+.34*pick(8)),.34,.17);if(pick(9)<.32)decal('tape',10,.14,height*.67,.22,.11);if(pick(11)<.44)decal('oil',12,-.12,height*.23,.42,.21);if(pick(13)<.14)decal('soot',14,.12,height*.81,.40,.20);}
@@ -484,7 +484,7 @@ function expandRackObjectsV34(objects,ring,nearX,nearY,forPicking){
  return out;
 }
 function raySceneV35(objects,ring){const candidates=[];for(const o of objects){if(o.cosmeticV34||o.exterior||o.liftPod||o.infected||o.doorRoom||o.crateV34||o.motion||o.drawerSpot||o.cabSpot||!asset.models[o.k])continue;const m=asset.models[o.k];if(/^(room_|wall_|corr_|wheel_|hub|building|floor|lift|sign_|arch35)/.test(o.k))continue;const dx=delta(o.x,p.x,ring.size),dz=o.z-(p.y-6.5),d=Math.hypot(dx,dz);if(d>6.5)continue;const w=(m.max[0]-m.min[0])*o.sc[0],h=(m.max[1]-m.min[1])*o.sc[1],dep=(m.max[2]-m.min[2])*o.sc[2];if(w<.1||h<.18||dep<.1||w>4||dep>4)continue;let co=Math.cos(o.rot),si=Math.sin(o.rot),xs=[],zs=[];for(const xx of [m.min[0],m.max[0]])for(const zz of [m.min[2],m.max[2]]){xs.push(o.x+co*xx*o.sc[0]+si*zz*o.sc[2]);zs.push(o.z-si*xx*o.sc[0]+co*zz*o.sc[2]);}let y0=o.y+m.min[1]*o.sc[1],y1=o.y+m.max[1]*o.sc[1];if(![...xs,...zs,y0,y1].every(Number.isFinite))continue;const inset=.025;candidates.push({d,lo:[Math.min(...xs)+inset,y0+inset,Math.min(...zs)+inset,0],hi:[Math.max(...xs)-inset,y1-inset,Math.max(...zs)-inset,0]});}candidates.sort((a,b)=>a.d-b.d);const selected=candidates.slice(0,quality===1&&perfV28.level===0?20:10),lo=new Float32Array(96),hi=new Float32Array(96);selected.forEach((q,i)=>{lo.set(q.lo,i*4);hi.set(q.hi,i*4);});i1('rayCountV35',selected.length);gl.uniform4fv(U['rayMinV35[0]'],lo);gl.uniform4fv(U['rayMaxV35[0]'],hi);}
-function renderObjects(objects){let glass=[];gl.disable(gl.BLEND);gl.depthMask(true);for(let o of objects)if(!o.doorRoom||!o.doorRoom.broken)for(let part of detailMeshV34(o)){if(asset.mats[part.mat].col[3]<.8)glass.push([o,part]);else drawPart(o,part);}gl.enable(gl.BLEND);gl.colorMask(true,true,true,false);gl.depthMask(false);for(let [o,part] of glass)drawPart(o,part);gl.depthMask(true);gl.colorMask(true,true,true,true);gl.disable(gl.BLEND);}
+function renderObjects(objects){let glass=[];gl.disable(gl.BLEND);gl.depthMask(true);for(let o of objects)if(!o.doorRoom||!o.doorRoom.broken)for(let part of detailMeshV34(o)){if(asset.mats[part.mat].col[3]<.8)glass.push([o,part]);else drawPart(o,part);}gl.enable(gl.BLEND);gl.colorMask(true,true,true,false);gl.depthMask(false);glass.sort((a,b)=>{const distance=o=>Math.hypot(delta(o.x,p.x,rings[p.f].size),o.z-(p.y-6.5),o.y-crouchY);return distance(b[0])-distance(a[0]);});for(let [o,part] of glass)drawPart(o,part);gl.depthMask(true);gl.colorMask(true,true,true,true);gl.disable(gl.BLEND);}
 function setCamera(eye,f,up,proj){gl.uniformMatrix4fv(U.VP,false,multiply(proj,view(eye,f,up)));v3('cam',eye);v3('forward',f);}
 const skyV=`#version 300 es
 out vec2 uv;void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);uv=p;gl_Position=vec4(p*2.-1.,0.,1.);}`;
