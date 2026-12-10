@@ -90,3 +90,7 @@ test('built page loads detailed prop geometry before effects and preserves picka
  const fs=require('node:fs'),path=require('node:path'),src=fs.readFileSync(path.join(__dirname,'../src-v34/index.html'),'utf8'),client=fs.readFileSync(path.join(__dirname,'../src-v34/assets/client-3.js'),'utf8');
  assert.ok(src.indexOf('/assets/prop-meshes.js')<src.indexOf('/assets/interior-effects.js'));assert.ok(client.includes('pickSpot:s,pickItem:true'));assert.ok(client.includes('o.cosmeticV34'));assert.ok(client.includes('pickupKeyV34'));
 });
+
+test('render pipeline uses asynchronous GPU focus and spatial scene lookup',()=>{
+ const fs=require('node:fs'),c=fs.readFileSync('src-v34/assets/client-3.js','utf8');assert.ok(c.includes('gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0)'));assert.ok(c.includes('gl.getBufferSubData(gl.PIXEL_PACK_BUFFER'));assert.ok(!c.includes('gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)'));assert.ok(c.includes('nearbySceneV34(p.f,p.x,30)'));assert.ok(c.includes('expandStoragePropsV34(objects,now)'));
+});

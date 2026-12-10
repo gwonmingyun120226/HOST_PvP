@@ -40,3 +40,6 @@ Equal original 0.26 drawer travel for all drawers; low height retained. Shared d
 
 ## 34.9 Prop detail
 Reusable triangulated meshes with per-surface material, normalized normals/UV, bevels, hollow cup/tray, curled paper, metal staples, indicator lenses and tapered sparks. Actual pickup items use dedicated meshes and retain their original focus/ID. Cosmetic accessories do not block E targeting. No model archive replacement.
+
+## 34.10 Search and smooth
+Deterministic per-location documents, open decorative cargo crates with packing and contents, shelf/locker/medical search trays, item reveal motion. Cosmetic contents are not additional objective pickups. Async pixel pack/fence focus, scene spatial bins, spaced reflection faces, cached HUD inventory and post uniforms. Physical rack carton E/drop unchanged.

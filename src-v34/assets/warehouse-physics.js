@@ -45,10 +45,10 @@ function tickCratesV34(rings,dt,onLand){for(let [f,r] of rings.entries())for(let
 function crateAimV34(r,p,pitch=null,only=null){
  let best=null,score=Infinity;
  if(!r||!p||!Number.isFinite(p.a))return null;
- for(let b of r.cratesV34||[]){
-  if(b.age>=0||only&&b!==only||b.rackIndex!==undefined&&!crateLandingsV34(b,p).length)continue;
+ for(let b of only?[only]:(r.cratesV34||[])){
+  if(b.age>=0||only&&b!==only)continue;
   const dx=((b.sx-p.x+r.size/2)%r.size+r.size)%r.size-r.size/2,dy=b.sy-p.y,d=Math.hypot(dx,dy);
-  if(d>(b.rackIndex!==undefined?2.35:2.15)||d<.05)continue;
+  if(d>(b.rackIndex!==undefined?2.35:2.15)||d<.05)continue;if(b.rackIndex!==undefined&&!crateLandingsV34(b,p).length)continue;
   const a=Math.atan2(dy,dx)-p.a,ang=Math.abs(Math.atan2(Math.sin(a),Math.cos(a)));
   if(d>.7&&ang>(only?1.15:d<1.0?1.05:.90))continue;
   const room=r.rooms.find(q=>b.sx>=q.x0&&b.sx<q.x1&&b.sy>=q.y0&&b.sy<q.y1+1);

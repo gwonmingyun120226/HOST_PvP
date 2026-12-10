@@ -1,0 +1,4 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict'),{recordV34,revealPoseV34,storageOpenV34}=require('../src-v34/assets/prop-records.js');
+test('every document location has a stable distinct record',()=>{const ids=new Set();for(let f=0;f<4;f++)for(let i=0;i<100;i++){const r=recordV34('filing',f,i*.51,2.4,i);assert.deepEqual(r,recordV34('filing',f,i*.51,2.4,i));assert.ok(!ids.has(r.join('\n')));ids.add(r.join('\n'));}assert.equal(ids.size,400);assert.ok(recordV34('cratestack',3,45,2.5));});
+test('item reveal and storage animation settle without residual offset',()=>{assert.equal(revealPoseV34(0).scale,.68);assert.ok(revealPoseV34(.5).rise>.06);assert.ok(Math.abs(revealPoseV34(1).rise)<1e-8);assert.equal(revealPoseV34(1).scale,1);assert.equal(storageOpenV34(true,0),0);assert.equal(storageOpenV34(true,1),1);assert.equal(storageOpenV34(false,1),0);});

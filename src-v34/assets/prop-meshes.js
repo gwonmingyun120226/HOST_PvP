@@ -74,6 +74,13 @@ function propGeometryV34(){
  begin('pickupInjectorV34');lathe([[0,-.49,'steel'],[.14,-.49,'steel'],[.14,-.31,'dark'],[.34,-.30,'dark'],[.34,.22,'amber'],[.22,.30,'steel'],[.13,.39,'steel'],[0,.49,'steel']],14,'z');bevel('steel',0,0,-.37,.72,.13,.09,.02);bevel('dark',0,0,-.46,.42,.17,.09,.02);
  begin('pickupDeviceV34');bevel('dark',0,0,-.06,.68,.54,.78,.09);bevel('steel',0,.05,.30,.45,.35,.30,.06);bevel('blue',0,.30,-.03,.34,.09,.38,.035);bevel('rubber',0,-.26,-.20,.45,.22,.34,.045);
  begin('pickupCrossbowV34');bevel('dark',0,.03,0,.22,.36,.94,.05);bevel('rubber',0,-.15,.14,.15,.25,.48,.04);tube('steel',[[-.48,.04,-.21],[-.25,.04,-.37],[0,.04,-.42],[.25,.04,-.37],[.48,.04,-.21]],[.035,.075,.075,.075,.035],6);tube('rim',[[-.48,.04,-.21],[0,.04,.09],[.48,.04,-.21]],[.013,.013,.013],4);
+ begin('inspectCrateBodyV34');
+ bevel('amber',0,-.44,0,.98,.12,.98,.035,'dark');
+ for(const side of [-1,1]){bevel('amber',side*.45,.005,0,.10,.81,.98,.02);bevel('amber',0,.005,side*.45,.82,.81,.10,.02);for(const z of [-.28,.28])bevel('dark',side*.51,0,z,.018,.80,.075,.008);for(const x of [-.28,.28])bevel('dark',x,0,side*.51,.075,.80,.018,.008);}
+ bevel('steel',0,.04,.51,.24,.105,.035,.013);bevel('dark',0,.04,.535,.15,.045,.014,.006);
+ begin('inspectCrateLidV34');bevel('amber',0,0,0,1.03,.15,1.03,.03,'amber');for(const x of [-.31,.31])bevel('dark',x,.095,0,.08,.045,.98,.012);bevel('paper',0,.086,.12,.30,.022,.29,.006);
+ begin('inspectPackingV34');for(let j=0;j<5;j++)bevel(j%2?'edge':'paper',Math.sin(j*2.4)*.29,-.20+(j%2)*.06,Math.cos(j*2.4)*.28,.32,.15,.25,.035);
+ begin('inspectTokenV34');lathe([[0,-.14,'amber'],[.43,-.14,'amber'],[.50,-.06,'steel'],[.50,.06,'steel'],[.43,.14,'amber'],[0,.14,'amber']],24);bevel('dark',0,.153,0,.38,.018,.07,.007);
  return data;
 }
 if(typeof module==='object'&&module.exports)module.exports={propGeometryV34,PROP_MATERIALS_V34};
