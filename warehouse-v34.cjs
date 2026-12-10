@@ -13,29 +13,24 @@ function layoutCratesV34(rings){
   if(f!==3)continue;
   const m=INTERIOR_SPECS_V30.crate;
   if(!m)throw Error('Missing crate model');
-  const reserved=new Set();
-  const sc=m.sc*Math.min(1,.56/m.w,.56/m.d,.43/m.h);
-  const w=m.w*sc/m.sc,d=m.d*sc/m.sc,h=m.h*sc/m.sc;
+  const n=r.size,g=r.grid,dirs=[[1,0],[-1,0],[0,1],[0,-1]],reserved=new Set();
+  const sc=m.sc*Math.min(1,.56/m.w,.56/m.d,.43/m.h),w=m.w*sc/m.sc,d=m.d*sc/m.sc,h=m.h*sc/m.sc;
+  function flood(extra){const root=6*n+Math.floor(r.lifts[0]),q=[root],seen=new Set(q);for(let i=0;i<q.length;i++){let k=q[i],x=k%n,y=Math.floor(k/n);for(let [dx,dy] of dirs){let X=x+dx,Y=y+dy,id=Y*n+X;if(X<0||X>=n||Y<0||Y>=13||seen.has(id)||reserved.has(id)||extra.has(id)||![0,3,4].includes(g[Y]?.[X]))continue;seen.add(id);q.push(id);}}return seen;}
+  function access(s,seen){let x=Math.floor(s.x),y=Math.floor(s.y);return dirs.some(([dx,dy])=>seen.has((y+dy)*n+x+dx));}
+  function safe(ids,before){let blocked=new Set(ids),after=flood(blocked);return ids.every(id=>before.has(id))&&[...before].every(id=>blocked.has(id)||after.has(id))&&r.spots.every(s=>!access(s,before)||access(s,after));}
   for(let [ri,a] of r.rooms.entries()){
    if(!['storage','cargo','logistics'].includes(a.kind))continue;
-   const supports=r.interiorV30.filter(o=>o.room===ri&&['crate','cratestack'].includes(o.kind)).sort((u,v)=>(u.kind==='crate'?0:1)-(v.kind==='crate'?0:1));
-   let found=false;
-   for(let o of supports){
-    const spec=INTERIOR_SPECS_V30[o.kind],sx=o.cells.reduce((s,c)=>s+c[0]+.5,0)/o.cells.length,sy=o.cells[0][1]+.5;
-    if(spec.h>1.25||spec.w<w*.9||spec.d<d*.9)continue;
-    for(let [dx,dy] of [[0,a.y0===1?1:-1],[1,0],[-1,0]]){
-     const tx=sx+dx,ty=sy+dy,cx=Math.floor(tx),cy=Math.floor(ty),id=cy*r.size+cx;
-     if(cx<=a.x0||cx>=a.x1-1||cy<=a.y0||cy>=a.y1||r.grid[cy]?.[cx]!==0||reserved.has(id)||Math.abs(tx-a.doorX-.5)<1.25)continue;
-     if(Math.abs(tx-(cx+.5))>.01)continue;
-     if(r.spots.some(s=>s.r===a&&Math.hypot(s.x-tx,s.y-ty)<1.2))continue;
-     // Preserve alternate paths and avoid reserving the sole access to any currently reachable tile.
-     function reachable(block){const q=[[a.doorX,a.doorY]],seen=new Set([a.doorY*r.size+a.doorX]);for(let i=0;i<q.length;i++){let [x,y]=q[i];for(let [u,v] of [[1,0],[-1,0],[0,1],[0,-1]]){let X=x+u,Y=y+v,k=Y*r.size+X;if(X<a.x0||X>=a.x1||Y<a.y0||Y>a.y1||seen.has(k)||reserved.has(k)||k===block||![0,3,4].includes(r.grid[Y]?.[X]))continue;seen.add(k);q.push([X,Y]);}}return seen;}
-     let before=reachable(-1),after=reachable(id);if(!before.has(id)||[...before].some(k=>k!==id&&!after.has(k)))continue;
-     r.cratesV34.push({i:r.cratesV34.length,sx,sy,tx,ty,w,d,h,sc,cx:m.cx,cy:m.cy,cz:m.cz,rot:o.rot,raised:spec.h+.015,age:-1});
-     reserved.add(id);found=true;break;
-    }
-    if(found)break;
-   }
+   let before=flood(new Set()),candidates=[];
+   const inside=(x,y)=>x>a.x0&&x<a.x1-1&&y>=a.y0&&y<=a.y1&&g[y]?.[x]===0&&!reserved.has(y*n+x)&&Math.abs(x-a.doorX)>=2;
+   const clear=(x,y)=>!r.spots.some(s=>s.r===a&&Math.hypot(s.x-x-.5,s.y-y-.5)<.9);
+   const supports=r.interiorV30.filter(o=>o.room===ri&&['crate','cratestack'].includes(o.kind));
+   for(let o of supports){let spec=INTERIOR_SPECS_V30[o.kind];if(spec.h>1.25||spec.w<w*.9||spec.d<d*.9)continue;let sx=o.cells.reduce((sum,c)=>sum+c[0]+.5,0)/o.cells.length,sy=o.cells[0][1]+.5;for(let [dx,dy] of dirs){let tx=sx+dx,ty=sy+dy,x=Math.floor(tx),y=Math.floor(ty);if(!inside(x,y)||!clear(x,y)||Math.abs(tx-x-.5)>.01)continue;candidates.push({sx,sy,tx,ty,raised:spec.h+.015,rot:o.rot,ids:[y*n+x],base:false});}}
+   // Fallback: create a dedicated two-crate stack and adjacent landing tile, rather than requiring a pre-existing crate in the narrow storage layout.
+   for(let y=a.y0;y<=a.y1;y++)for(let x=a.x0+1;x<a.x1-1;x++){if(!inside(x,y)||!clear(x,y))continue;for(let [dx,dy] of dirs){let X=x+dx,Y=y+dy;if(!inside(X,Y)||!clear(X,Y))continue;candidates.push({sx:x+.5,sy:y+.5,tx:X+.5,ty:Y+.5,raised:h+.015,rot:a.y0===1?0:Math.PI,ids:[y*n+x,Y*n+X],base:true});}}
+   const c=candidates.find(c=>safe(c.ids,before));if(!c)continue;
+   const {ids,...pos}=c;r.cratesV34.push({i:r.cratesV34.length,...pos,w,d,h,sc,cx:m.cx,cy:m.cy,cz:m.cz,age:-1});
+   for(let id of ids)reserved.add(id);
+   if(c.base)g[Math.floor(c.sy)][Math.floor(c.sx)]=2;
   }
  }
 }
@@ -52,7 +47,7 @@ for(const change of [H,W]){
  change('if(y<0||y>=13||liftWallV33(r,x,y))','if(y<0||y>=13||liftWallV33(r,x,y)||crateWallV34(r,x,y))');
 }
 H('for(let o of r.interiorV30||[])if(o.room===idx)add(o.kind,o.x,o.z,o.rot,o.sc,o.sc,o.sc,o.y);',
- 'for(let o of r.interiorV30||[])if(o.room===idx)add(o.kind,o.x,o.z,o.rot,o.sc,o.sc,o.sc,o.y);for(let b of r.cratesV34||[])if(b.sx>=a.x0&&b.sx<a.x1&&b.sy>=a.y0&&b.sy<a.y1+1)add("crate",b.sx,b.sy-6.5,b.rot,b.sc,b.sc,b.sc,b.raised,{crateV34:b});');
+ 'for(let o of r.interiorV30||[])if(o.room===idx)add(o.kind,o.x,o.z,o.rot,o.sc,o.sc,o.sc,o.y);for(let b of r.cratesV34||[])if(b.sx>=a.x0&&b.sx<a.x1&&b.sy>=a.y0&&b.sy<a.y1+1){if(b.base){let sign=Math.cos(b.rot);add("crate",b.sx-sign*b.cx*b.sc,b.sy-6.5-sign*b.cz*b.sc,b.rot,b.sc,b.sc,b.sc,-b.cy*b.sc);}add("crate",b.sx,b.sy-6.5,b.rot,b.sc,b.sc,b.sc,b.raised,{crateV34:b});}');
 H('function drawPart(o,part){','function drawPart(o,part){if(o.crateV34){let b=o.crateV34,q=cratePoseV34(b),sign=Math.cos(b.rot);o={...o,x:q.x-sign*b.cx*b.sc,z:q.y-6.5-sign*b.cz*b.sc,y:q.bottom-b.cy*b.sc};}');
 H('function focusRef(o,ring){','function focusRef(o,ring){if(o.crateV34){let b=o.crateV34;return b.age<0?{type:"crate34",ref:b,i:b.i,x:b.sx,y:b.sy,key:"crate34:"+b.i}:null;}');
 H("if(t.type==='prop'){interactPropV33(t);return;}","if(t.type==='crate34'){if(startCrateV34(rings[p.f],t.ref,[p,m,...squad],p.f)){say('상자를 밀어 떨어뜨렸습니다.');noiseSfx(.16,.035,100,900);doorVersion++;}else say('상자가 떨어질 위치에서 물러나세요.');return;}if(t.type==='prop'){interactPropV33(t);return;}");
@@ -64,6 +59,9 @@ S('function act(r,p,k,sel,focus){', [crateEndV34,cratePoseV34,crateOccupiedV34,s
 S("if(p.lift)return;if(p.role==='hunter'){", "if(p.lift)return;if(k==='e'&&focus?.type==='crate34'&&p.role==='survivor'){if(p.cab||p.hidden||p.stun>0||focus.f!==p.f||!Number.isInteger(focus.i))return;let b=ring.cratesV34?.[focus.i];if(!b||b.age>=0)return;let dx=delta(b.sx,p.x,ring.size),dy=b.sy-p.y,d=Math.hypot(dx,dy);if(d>2.15||d>.7&&Math.abs(delta(Math.atan2(dy,dx),p.a,Math.PI*2))>1.15)return;for(let l=.2;l<d-.75;l+=.12){let gx=Math.floor(r.w.wrap(p.x+dx*l/d,ring.size)),gy=Math.floor(p.y+dy*l/d);if([1,3,4].includes(ring.grid[gy]?.[gx]))return;}if(startCrateV34(ring,b,r.players,p.f))message(p,'상자를 밀어 떨어뜨렸습니다.');else message(p,'상자가 떨어질 위치에서 물러나세요.');return;}if(p.role==='hunter'){");
 S("function tick(r,dt){if(r.status!=='playing')return;","function tick(r,dt){if(r.status!=='playing')return;tickCratesV34(r.w.rings,dt);");
 S('doors:r.w.rings.map(r=>r.rooms.map(a=>[a.open,a.broken]))','cratesV34:r.w.rings.map(r=>(r.cratesV34||[]).map(b=>b.age)),doors:r.w.rings.map(r=>r.rooms.map(a=>[a.open,a.broken]))');
+H('function target(){','let pendingEV34=null;function pressEV34(){if(cabState||mode==="hunter"||target()){interact();return;}pendingEV34={f:p.f,a:p.a,pitch,time:performance.now()};}function flushEV34(){let q=pendingEV34;pendingEV34=null;if(!q||!running||scare||liftRide||!p||q.f!==p.f||performance.now()-q.time>1000||Math.abs(delta(p.a,q.a,TAU))>.065||Math.abs(pitch-q.pitch)>.065)return;interact();}function target(){');
+H("case 'KeyE':interact();break;","case 'KeyE':e.preventDefault();pressEV34();break;");
+H('render3D();ui();','render3D();flushEV34();ui();');
 H('d.version!==33','d.version!==34');H('V33 서버가 아닙니다.','V34 서버가 아닙니다.');H('FACILITY INTERACTION · V33','WAREHOUSE PHYSICS · V34');
 S("version:33,build:'33.0'","version:34,build:'34.0'");S('liftCollision:true','liftCollision:true,warehousePhysics:34');
 for(let m of html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g))if(!m[0].startsWith('<script id="model-data"'))new vm.Script(m[1]);new vm.Script(world);new vm.Script(server);
