@@ -24,6 +24,18 @@ jobs:
             npm run freeze:v34
           fi
       - run: npm run test:build
+      - name: WebGL prop smoke test
+        timeout-minutes: 5
+        run: |
+          npm install --no-save --package-lock=false --ignore-scripts playwright-core
+          CHROME_BIN=$(command -v google-chrome || command -v chromium) node tests/prop-browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: prop-browser-check
+          path: browser-check/
+          if-no-files-found: ignore
+          retention-days: 7
       - uses: actions/upload-artifact@v4
         with:
           name: host-v34-renewal-source

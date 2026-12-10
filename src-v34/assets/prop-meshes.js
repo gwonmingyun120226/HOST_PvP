@@ -54,7 +54,7 @@ function propGeometryV34(){
  begin('propCupV34');
  // Closed ceramic body and inner cavity. Coffee is below the rim; handle is a curved tube.
  lathe([[0,-.48,'ceramic'],[.29,-.48,'ceramic'],[.34,-.43,'ceramic'],[.43,.32,'ceramic'],[.445,.43,'glaze'],[.405,.48,'glaze'],[.355,.43,'ceramic'],[.31,-.30,'ceramic'],[0,-.30,'ceramic']],24);
- lathe([[0,.22,'coffee'],[.345,.22,'coffee']],24);
+ lathe([[.345,.22,'coffee'],[0,.22,'coffee']],24);
  const handle=Array.from({length:13},(_,i)=>{let a=-Math.PI/2+i*Math.PI/12;return [.41+.25*Math.cos(a),.02+.31*Math.sin(a),0];});tube('glaze',handle,handle.map(()=>.065),8);
  for(const [name,mat] of [['propLedV34','green'],['propRedV34','red']]){
   begin(name);lathe([[0,-.45,'dark'],[.48,-.45,'dark'],[.48,-.24,'steel'],[.42,-.12,'steel'],[.36,-.04,mat],[.35,.22,mat],[.29,.39,mat],[.16,.48,mat],[0,.50,mat]],16,'z');
@@ -73,6 +73,7 @@ function propGeometryV34(){
  begin('pickupCapsuleV34');lathe([[0,-.5,'steel'],[.40,-.5,'steel'],[.46,-.40,'steel'],[.46,-.25,'blue'],[.43,.26,'blue'],[.46,.28,'steel'],[.46,.40,'steel'],[.35,.48,'steel'],[0,.48,'steel']],16,'z');bevel('green',0,.44,0,.22,.06,.28,.01);
  begin('pickupInjectorV34');lathe([[0,-.49,'steel'],[.14,-.49,'steel'],[.14,-.31,'dark'],[.34,-.30,'dark'],[.34,.22,'amber'],[.22,.30,'steel'],[.13,.39,'steel'],[0,.49,'steel']],14,'z');bevel('steel',0,0,-.37,.72,.13,.09,.02);bevel('dark',0,0,-.46,.42,.17,.09,.02);
  begin('pickupDeviceV34');bevel('dark',0,0,-.06,.68,.54,.78,.09);bevel('steel',0,.05,.30,.45,.35,.30,.06);bevel('blue',0,.30,-.03,.34,.09,.38,.035);bevel('rubber',0,-.26,-.20,.45,.22,.34,.045);
+ begin('pickupCrossbowV34');bevel('dark',0,.03,0,.22,.36,.94,.05);bevel('rubber',0,-.15,.14,.15,.25,.48,.04);tube('steel',[[-.48,.04,-.21],[-.25,.04,-.37],[0,.04,-.42],[.25,.04,-.37],[.48,.04,-.21]],[.035,.075,.075,.075,.035],6);tube('rim',[[-.48,.04,-.21],[0,.04,.09],[.48,.04,-.21]],[.013,.013,.013],4);
  return data;
 }
 if(typeof module==='object'&&module.exports)module.exports={propGeometryV34,PROP_MATERIALS_V34};
