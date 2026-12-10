@@ -9,7 +9,7 @@ const STORAGE_ART_V34={
  medcab:{type:'med',front:.275,width:.67},
  freezer:{type:'freezer',front:.41,width:1.06}
 };
-const STORAGE_ART_NAMES_V34=Object.keys(STORAGE_ART_V34),STORAGE_GPU_KEYS_V34={};
+const STORAGE_ART_NAMES_V34=Object.keys(STORAGE_ART_V34),STORAGE_GPU_KEYS_V34={},STORAGE_BOUNDS_V34={};
 function storageComponentsV34(v,ix){
  const n=v.length/8,parent=Array.from({length:n},(_,i)=>i),root=i=>{while(parent[i]!==i){parent[i]=parent[parent[i]];i=parent[i];}return i;},join=(a,b)=>{a=root(a);b=root(b);if(a!==b)parent[a]=b;},positions=new Map();
  for(let j=0;j<n;j++){let k=[0,1,2].map(i=>Math.round(v[j*8+i]*1e5)).join(',');if(positions.has(k))join(j,positions.get(k));else positions.set(k,j);}
@@ -63,7 +63,7 @@ function initStorageArtV34(meta,buf,start){
   const parts=model.parts.map(([mat,v,idx])=>({mat,material:meta.mats[mat].name,v:new Float32Array(buf.slice(start+v[0],start+v[0]+v[1])),ix:new Uint32Array(buf.slice(start+idx[0],start+idx[0]+idx[1]))}));
   const split=splitStorageMeshV34(name,parts),upload=groups=>Object.entries(groups).flatMap(([mat,g])=>g.ix.length?makeMesh(g.v,g.ix,Number(mat)):[]);
   gpu['storage34_'+name+'_body']=upload(split.body);
-  STORAGE_GPU_KEYS_V34[name]=[];for(const [i,g] of Object.entries(split.parts)){const k='storage34_'+name+'_'+i;gpu[k]=upload(g);if(gpu[k].length)STORAGE_GPU_KEYS_V34[name].push(k);}
+  STORAGE_GPU_KEYS_V34[name]=[];for(const [i,g] of Object.entries(split.parts)){const k='storage34_'+name+'_'+i;gpu[k]=upload(g);if(gpu[k].length){STORAGE_GPU_KEYS_V34[name].push(k);const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];for(const part of Object.values(g))for(let j=0;j<part.v.length;j+=8)for(let axis=0;axis<3;axis++){min[axis]=Math.min(min[axis],part.v[j+axis]);max[axis]=Math.max(max[axis],part.v[j+axis]);}STORAGE_BOUNDS_V34[k]={min,max};}}
  }
 }
 function storageSelectedV34(o,player,angle,lookPitch){
@@ -79,8 +79,8 @@ function storageHingePoseV34(o,px,pz,angle){
  return {x:o.x+x*c+z*s-x*C-z*S,z:o.z-x*s+z*c+x*S-z*C,rot};
 }
 function articulatedStorageV34(o,now){
- const cfg=STORAGE_ART_V34[o.k],body='storage34_'+o.k+'_body';if(!cfg||!o.partStatesV34||!gpu[body]?.length)return null;
- const open=Object.entries(o.partStatesV34).map(([i,s])=>[Number(i),partProgressV34(s,now*1000)]).filter(([,u])=>u>.001);if(!open.length)return null;
+ const cfg=STORAGE_ART_V34[o.k],body='storage34_'+o.k+'_body';if(!cfg||!gpu[body]?.length||(!o.partStatesV34&&!LAB_FACADE_KEYS_V34.has(o.k)))return null;
+ const open=Object.entries(o.partStatesV34||{}).map(([i,s])=>[Number(i),partProgressV34(s,now*1000)]).filter(([,u])=>u>.001);if(!open.length&&!LAB_FACADE_KEYS_V34.has(o.k))return null;
  const progress=new Map(open),co=Math.cos(o.rot),si=Math.sin(o.rot),parts=[{...o,k:body,propParentV34:o}];let slot=0;
  const put=(k,x,y,z,sx,sy,sz,rot=0)=>parts.push({k,x:o.x+x*co+z*si,z:o.z-x*si+z*co,y:o.y+y,rot:o.rot+rot,sc:[sx,sy,sz],propParentV34:o,propPartV34:slot});
  const partKeys=STORAGE_GPU_KEYS_V34[o.k]||[];

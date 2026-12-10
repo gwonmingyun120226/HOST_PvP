@@ -10,7 +10,7 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
   await page.goto(url,{waitUntil:'domcontentloaded',timeout:90000});
   await page.waitForFunction(()=>!document.getElementById('free').disabled,{timeout:120000});
   const results=await page.evaluate(()=>{
-   reset('free');running=true;
+   reset('free');running=true;console.log('LAB_RUNTIME',Object.keys(LAB_IMPORTED_V34),[...LAB_FACADE_KEYS_V34]);if(Object.keys(LAB_IMPORTED_V34).length<7)throw Error('Lab asset pack not loaded');
    function visit(kind){for(let f=0;f<scene.length;f++){const o=scene[f].find(q=>q.k===kind);if(!o)continue;const dx=Math.sin(o.rot),dy=Math.cos(o.rot);for(const d of [.85,1.1,1.45,1.8]){const x=o.x+dx*d,y=o.z+6.5+dy*d;if(solid(f,x,y))continue;p.f=f;p.x=x;p.y=y;p.a=Math.atan2(o.z+6.5-y,o.x-x);pitch=-.08;return o;}}throw Error('No accessible '+kind);}
    const f=visit('filing');interactPropV33({ref:f});f.visualStartV34=performance.now()-650;f.partStatesV34[f.activePartV34].at=performance.now()-650;
    let props=expandStoragePropsV34([f],performance.now()/1000);

@@ -52,3 +52,6 @@ Bounded, reusable active current arcs, flowing pulses, rotating vent fans, cryo 
 
 ## 34.13 Facility detail & seating
 Optional separate CC0 furniture pack and server-authoritative survivor-only seats. E sit/stand, Space stands, original model fallback, no invulnerability. Source geometry and textures retained but normalized to original bounds; interactive drawers and warehouse unchanged.
+
+## 34.14 Research detail
+Separate CC0 research pack, imported meshes near player and original static silhouettes at distance. Articulated storage retains original moving parts and receives clipped imported front geometry, while glass specimen chambers keep their original animated shell and gain imported equipment. Source metadata records failures. No changes to model.bin or furniture pack.

@@ -1,0 +1,77 @@
+{
+  "bench": {
+    "site": "kernel",
+    "id": "lab-infrastructure/wall-lab-bench",
+    "page": "https://kernelcad.com/catalog/lab-infrastructure/wall-lab-bench/"
+  },
+  "hood": {
+    "site": "mint",
+    "id": "laboratory-fume-hood",
+    "page": "https://mint.gg/free-3d-models/laboratory-fume-hood"
+  },
+  "generator": {
+    "site": "poly",
+    "id": "portable_generator",
+    "page": "https://polyhaven.com/a/portable_generator"
+  },
+  "transformer": {
+    "site": "kernel",
+    "id": "industrial-plant/industrial-transformer",
+    "page": "https://kernelcad.com/catalog/industrial-plant/industrial-transformer/"
+  },
+  "pump": {
+    "site": "mint",
+    "id": "centrifugal-water-pump",
+    "page": "https://mint.gg/free-3d-models/centrifugal-water-pump"
+  },
+  "cell": {
+    "site": "kernel",
+    "id": "industrial-plant/machine-guard-enclosure",
+    "page": "https://kernelcad.com/catalog/industrial-plant/machine-guard-enclosure/"
+  },
+  "labMicroscopeV34": {
+    "site": "mint",
+    "id": "industrial-microscope",
+    "page": "https://mint.gg/free-3d-models/industrial-microscope"
+  },
+  "labVialV34": {
+    "site": "mint",
+    "id": "conical-centrifuge-tube",
+    "page": "https://mint.gg/free-3d-models/conical-centrifuge-tube"
+  },
+  "labIncubatorV34": {
+    "site": "mint",
+    "id": "laboratory-incubator",
+    "page": "https://mint.gg/free-3d-models/laboratory-incubator"
+  },
+  "labTankV34": {
+    "site": "inner",
+    "id": "200-l-dosing-tank-with-pump-on-the-lid-3f5548d6",
+    "page": "https://www.innerscene.com/tools/library/3d-parts/200-l-dosing-tank-with-pump-on-the-lid-3f5548d6"
+  },
+  "labFilingV34": {
+    "site": "mint",
+    "id": "office-filing-cabinet",
+    "page": "https://mint.gg/free-3d-models/office-filing-cabinet"
+  },
+  "labMedcabV34": {
+    "site": "mint",
+    "id": "metal-medicine-cabinet",
+    "page": "https://mint.gg/free-3d-models/metal-medicine-cabinet"
+  },
+  "labFreezerV34": {
+    "site": "inner",
+    "id": "lab-fridge-b1cc2532",
+    "page": "https://www.innerscene.com/tools/library/3d-parts/lab-fridge-b1cc2532"
+  },
+  "labDrawerV34": {
+    "site": "poly",
+    "id": "vintage_wooden_drawer_01",
+    "page": "https://polyhaven.com/a/vintage_wooden_drawer_01"
+  },
+  "labRecordV34": {
+    "site": "poly",
+    "id": "binder_notebook",
+    "page": "https://polyhaven.com/a/binder_notebook"
+  }
+}

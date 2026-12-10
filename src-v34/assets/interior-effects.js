@@ -37,10 +37,13 @@ function propVisualObjectsV34(objects,now){
  if(panel&&(performance.now()>Number(panel.dataset.until)||scare||medWake||liftRide||!running))panel.style.display='none';
  const out=[];
  for(const o of objects){
-  if(!o||o.crateV34||!asset.models[o.k]||(!o.visualStartV34&&!PROP_CLUTTER_V34.has(o.k)))continue;const ddx=delta(o.x,p.x,rings[p.f].size),ddy=o.z-(p.y-6.5),d2=ddx*ddx+ddy*ddy;if(d2>100)continue;
+  if(!o||o.crateV34||!asset.models[o.k]||(!o.visualStartV34&&!PROP_CLUTTER_V34.has(o.k)&&!['cryotube','tankSmall','medcab','freezer','filing','cell'].includes(o.k)))continue;const ddx=delta(o.x,p.x,rings[p.f].size),ddy=o.z-(p.y-6.5),d2=ddx*ddx+ddy*ddy;if(d2>100)continue;
   const B=asset.models[o.k],height=(B.max[1]-B.min[1])*o.sc[1],top=o.y+B.max[1]*o.sc[1],depth=(B.max[2]-B.min[2])*o.sc[2],front=B.max[2]*o.sc[2],age=now-(o.visualStartV34||-1000)/1000;
   const q=(k,x,y,z,w,h,d,rot=0)=>out.push({k,x:o.x+x*Math.cos(o.rot)+z*Math.sin(o.rot),z:o.z-x*Math.sin(o.rot)+z*Math.cos(o.rot),y,rot:o.rot+rot,sc:[w,h,d],cosmeticV34:true});
-  if(d2<49&&PROP_CLUTTER_V34.has(o.k)){q(gpu.externalNotebookV34?'externalNotebookV34':'propPaperV34',-.15,top+.014,0,.19,.030,.25,.1);q('propCupV34',.14,top+.043,-.03,.075,.085,.075);}
+  if(d2<49&&o.k==='bench'&&gpu.labMicroscopeV34){q('labMicroscopeV34',-.18,top+.11,-.06,.16,.22,.14,.24);if(gpu.labVialV34)q('labVialV34',.17,top+.043,.08,.035,.086,.035);}
+  if(d2<49&&['cryotube','tankSmall'].includes(o.k)&&gpu.labTankV34)q('labTankV34',0,o.y+height*.11,front*.66,Math.min(.34,depth*.65),height*.22,depth*.58);
+  if(d2<49&&o.k==='cell'&&gpu.labIncubatorV34)q('labIncubatorV34',0,top+.075,0,.24,.15,.20);
+  if(d2<49&&PROP_CLUTTER_V34.has(o.k)){q(gpu.labRecordV34?'labRecordV34':gpu.externalNotebookV34?'externalNotebookV34':'propPaperV34',-.15,top+.014,0,.19,.030,.25,.1);q('propCupV34',.14,top+.043,-.03,.075,.085,.075);}
   if(o.visualStartV34&&PROP_DOCS_V34[o.k]&&!STORAGE_ART_V34[o.k]){
    const u=ease(Math.min(1,Math.max(0,age*3.5))),open=o.eggOnV33?u:1-u;
    if(open>.015){const filing=o.k==='filing',y=filing?o.y+height*.68:top+.02,z=filing?front-.10+.30*open:front*.45;

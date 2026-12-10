@@ -21,6 +21,12 @@ jobs:
             python -m pip install --quiet numpy trimesh pillow
             python tools/import-furniture.py
           fi
+      - name: Import CC0 laboratory models
+        run: |
+          if [ ! -f src-v34/assets/lab-models.bin ]; then
+            python -m pip install --quiet numpy trimesh pillow
+            python tools/import-lab.py
+          fi
       - run: npm test
       - name: Build or freeze editable V34 source
         run: |
