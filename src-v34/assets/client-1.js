@@ -1,0 +1,1 @@
+window.addEventListener('error',e=>{const n=document.getElementById('notice');if(n)n.textContent='실행 오류: '+e.message;});
