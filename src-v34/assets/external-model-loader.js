@@ -1,10 +1,10 @@
 'use strict';
 // Optional, separately cached CC0 pack; the original archive remains the fallback.
 const LAB_HIGH_V34=new Set(),LAB_IMPORTED_V34={};
-async function initExternalModelsV34(nodeId='external-models'){
+async function initExternalModelsV34(nodeId='external-models',prefetched=null){
  const node=document.getElementById(nodeId);if(!node)return;try{
- const res=await fetch(node.dataset.src);if(!res.ok)return;
- const raw=await res.arrayBuffer(),buf=await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(),n=new DataView(buf).getUint32(0,true),meta=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,n))),start=4+n;
+ let raw=prefetched?await prefetched:null;if(!raw){const res=await fetch(node.dataset.src);if(!res.ok)return;raw=await res.arrayBuffer();}
+ const buf=await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(),n=new DataView(buf).getUint32(0,true),meta=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,n))),start=4+n;
  const images=[];for(const src of meta.images){let im=new Image();im.src=src;await im.decode();let tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,im);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.generateMipmap(gl.TEXTURE_2D);images.push(textures.push(tex)-1);perfV28.textureBytes+=Math.ceil(im.width*im.height*16/3);}
  for(const [key,model] of Object.entries(meta.models)){
   const lab=nodeId==='lab-models',B=asset.models[key]||{min:[-.5,-.5,-.5],max:[.5,.5,.5]},parts=[],sourceParts=[];
