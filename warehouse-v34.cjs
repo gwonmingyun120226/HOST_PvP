@@ -61,7 +61,7 @@ S("function tick(r,dt){if(r.status!=='playing')return;","function tick(r,dt){if(
 S('doors:r.w.rings.map(r=>r.rooms.map(a=>[a.open,a.broken]))','cratesV34:r.w.rings.map(r=>(r.cratesV34||[]).map(b=>b.age)),doors:r.w.rings.map(r=>r.rooms.map(a=>[a.open,a.broken]))');
 H('function target(){','let pendingEV34=null;function pressEV34(){if(cabState||mode==="hunter"||target()){interact();return;}pendingEV34={f:p.f,a:p.a,pitch,time:performance.now()};}function flushEV34(){let q=pendingEV34;pendingEV34=null;if(!q||!running||scare||liftRide||!p||q.f!==p.f||performance.now()-q.time>1000||Math.abs(delta(p.a,q.a,TAU))>.065||Math.abs(pitch-q.pitch)>.065)return;interact();}function target(){');
 H("case 'KeyE':interact();break;","case 'KeyE':e.preventDefault();pressEV34();break;");
-H('render3D();ui();','render3D();flushEV34();ui();');
+H('render3D();if(now-perfV28.hudAt>=33','render3D();flushEV34();if(now-perfV28.hudAt>=33');
 H('d.version!==33','d.version!==34');H('V33 서버가 아닙니다.','V34 서버가 아닙니다.');H('FACILITY INTERACTION · V33','WAREHOUSE PHYSICS · V34');
 S("version:33,build:'33.0'","version:34,build:'34.0'");S('liftCollision:true','liftCollision:true,warehousePhysics:34');
 for(let m of html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g))if(!m[0].startsWith('<script id="model-data"'))new vm.Script(m[1]);new vm.Script(world);new vm.Script(server);
