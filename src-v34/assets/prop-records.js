@@ -35,7 +35,7 @@ function recordV34(kind,f,x,z,index=0){
  const id=String.fromCharCode(65+f)+'-'+Math.round(x*1000).toString(36).toUpperCase()+'-'+Math.round((z+6.5)*1000).toString(36).toUpperCase()+'-'+index.toString(36).toUpperCase();
  let hash=2166136261;for(const ch of id+kind)hash=Math.imul(hash^ch.charCodeAt(0),16777619)>>>0;
  const pick=(n,k)=>((hash>>>k)%n),unit=String.fromCharCode(65+f),seq=String(1+hash%96).padStart(2,'0'),minute=String(hash%60).padStart(2,'0');
- return [titles[pick(titles.length,0)],'HOST 시설 내부 기록 / '+id,'구역 '+unit+' · 좌표 '+x.toFixed(2)+' / '+(z+6.5).toFixed(2)+' · 담당 '+unit+'-'+seq,'기록 시각 '+String(1+(hash>>>8)%22).padStart(2,'0')+':'+minute,lines[pick(lines.length,5)],'추가 확인: '+['다음 담당자 확인 대기.','기록 원본을 현 위치에 보관.','인수인계 전까지 상태 유지.','확인 결과는 해당 구역 기록에 별도 기재.'][pick(4,12)]];
+ return [titles[pick(titles.length,0)],'HOST 시설 내부 기록 / '+id,'구역 '+unit+' · 좌표 '+x.toFixed(2)+' / '+(z+6.5).toFixed(2)+' · 담당 '+unit+'-'+seq,'기록 시각 '+String(1+(hash>>>8)%22).padStart(2,'0')+':'+minute,lines[pick(lines.length,5)],'추가 확인: '+['다음 담당자 확인 대기.','기록 원본을 현 위치에 보관.','인수인계 전까지 상태 유지.','확인 결과는 해당 구역 기록에 별도 기재.'][pick(4,12)],'현장 표식 '+unit+'-'+Math.floor(x).toString().padStart(3,'0')+' / '+['점검표','봉인','명찰','작업번호'][pick(4,18)]+' '+String(100+(hash%900))+' 대조 필요.'];
 }
 function revealPoseV34(progress){let t=Math.max(0,Math.min(1,progress)),u=t*t*(3-2*t);return {rise:Math.sin(Math.PI*t)*.065,turn:(1-u)*.34,scale:.68+.32*u};}
 function storageOpenV34(on,age){let t=Math.max(0,Math.min(1,age/.46)),u=t*t*(3-2*t);return on?u:1-u;}

@@ -23,12 +23,12 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
    props=propVisualObjectsV34([transformer],performance.now()/1000);
    const sparks=props.filter(o=>o.k==='propSparkV34'||o.k==='propBlueV34').length;
    render3D();
-   const meshParts=Object.fromEntries(['propPaperV34','propCupV34','propTrayV34','propSparkV34','pickupKeyV34'].map(k=>[k,gpu[k]?.length||0]));
-   return {docs,tray,documentVisible,sparks,meshParts,glError:gl.getError()};
+   const box=visit('cratestack');interactPropV33({ref:box});box.visualStartV34=performance.now()-650;const open=expandStoragePropsV34([box],performance.now()/1000);const storage={body:open.some(o=>o.k==='inspectCrateBodyV34'),lid:open.some(o=>o.k==='inspectCrateLidV34'),contents:open.some(o=>o.k==='inspectPackingV34'),record:recordV34(box.k,p.f,box.x,box.z,box.recordIndexV34).join('')!==recordV34(f.k,0,f.x,f.z,f.recordIndexV34).join('')};render3D();const meshParts=Object.fromEntries(['propPaperV34','propCupV34','propTrayV34','propSparkV34','pickupKeyV34'].map(k=>[k,gpu[k]?.length||0]));
+   return {docs,tray,documentVisible,sparks,storage,meshParts,asyncPick:!!focusReadBufferV34,glError:gl.getError()};
   });
   console.log('WEBGL PROP SMOKE',JSON.stringify(results));
-  assert.ok(results.docs>=2&&results.tray&&results.documentVisible);assert.ok(results.sparks>0);assert.ok(Object.values(results.meshParts).every(n=>n>=1));assert.equal(results.glError,0);assert.deepEqual(errors,[]);
-  console.log('Browser smoke passed');
+  assert.ok(results.docs>=2&&results.tray&&results.documentVisible);assert.ok(results.sparks>0);assert.ok(Object.values(results.meshParts).every(n=>n>=1));assert.ok(Object.values(results.storage).every(Boolean));assert.ok(results.asyncPick);assert.equal(results.glError,0);assert.deepEqual(errors,[]);
+  const stats=await page.evaluate(async()=>{quality=2;const intervals=[];let prev=performance.now();for(let j=0;j<12;j++)await new Promise(resolve=>requestAnimationFrame(now=>{intervals.push(now-prev);prev=now;resolve();}));return {samples:intervals.length,medianMs:intervals.sort((a,b)=>a-b)[Math.floor(intervals.length/2)],draws:perfV28.draws,glError:gl.getError()};});console.log('FRAME SAMPLE (software GPU, not real hardware FPS)',JSON.stringify(stats));assert.equal(stats.glError,0);console.log('Browser smoke passed');
   // A screenshot is diagnostic only; software WebGL may be too slow to capture it.
   await page.evaluate(()=>{started=false;running=false;});
   try{fs.mkdirSync('browser-check',{recursive:true});await page.screenshot({path:'browser-check/prop-detail.png',timeout:10000});}catch(e){console.warn('Optional screenshot unavailable:',e.message);}
