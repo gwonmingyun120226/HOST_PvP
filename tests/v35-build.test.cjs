@@ -61,3 +61,12 @@ test('server applies jump and slide hop for both roles; snapshot carries height'
  for(const p of [a,b]){assert.ok(p.jumpZ>0);assert.ok(p.slideHop>0);assert.ok(snapshot(r,p).me.jumpZ>0);}
  }finally{rooms.delete(r.code);}
 });
+
+test('actual world movement vaults landed cartons but not the rack or walls',()=>{
+ const world=require('../src-v34/world.js'),{startCrateV34,tickCratesV34,crateEndV34,crateSupportV34}=require('../src-v34/assets/warehouse-physics.js');
+ for(const hunter of [false,true]){const w=world(),r=w.rings[3],b=r.cratesV34.find(b=>b.landings.length&&b.h>=.56);assert.ok(b);assert.ok(startCrateV34(r,b,[],3));tickCratesV34(w.rings,crateEndV34(b)+1);
+ assert.equal(w.solid(3,b.tx,b.ty,hunter,0),true);assert.equal(w.solid(3,b.tx,b.ty,hunter,.75),false);
+ assert.equal(w.solid(3,b.rackX,b.rackY,hunter,.75),true);assert.equal(w.solid(3,b.tx,-.1,hunter,.75),true);
+ assert.equal(crateSupportV34(r,{x:b.tx,y:b.ty,jumpZ:.75}),b.h);
+ }
+});

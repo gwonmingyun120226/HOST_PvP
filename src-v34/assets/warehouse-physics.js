@@ -18,7 +18,13 @@ function cratePoseV34(b){
  return {x:b.sx+(b.tx-b.sx)*u,y:b.sy+(b.ty-b.sy)*u,bottom};
 }
 function activeCratesV34(r){return r.activeCratesV34||r.cratesV34||[];}
-function crateWallV34(r,x,y){return activeCratesV34(r).some(b=>{if(b.age<0)return false;let q=cratePoseV34(b);const hit=(X,Y)=>{const dx=((x-X+r.size/2)%r.size+r.size)%r.size-r.size/2;return Math.abs(dx)<=b.w/2&&Math.abs(y-Y)<=b.d/2;};return hit(b.tx,b.ty)||(q.bottom<1.7&&hit(q.x,q.y));});}
+function crateFootprintV34(r,b,x,y,X,Y,rad=0){const dx=((x-X+r.size/2)%r.size+r.size)%r.size-r.size/2;return Math.abs(dx)<=b.w/2+rad&&Math.abs(y-Y)<=b.d/2+rad;}
+function crateWallV34(r,x,y,height=0){return activeCratesV34(r).some(b=>{
+ if(b.age<0)return false;
+ if(b.age>=crateEndV34(b))return height+.0001<b.h&&crateFootprintV34(r,b,x,y,b.tx,b.ty);
+ let q=cratePoseV34(b);return crateFootprintV34(r,b,x,y,b.tx,b.ty)||(q.bottom<1.7&&crateFootprintV34(r,b,x,y,q.x,q.y));
+});}
+function crateSupportV34(r,p){let top=0;for(const b of activeCratesV34(r))if(b.age>=crateEndV34(b)&&(p.jumpZ||0)+.0001>=b.h&&crateFootprintV34(r,b,p.x,p.y,b.tx,b.ty,.19))top=Math.max(top,b.h);return top;}
 function crateOccupiedV34(b,players,f,pos=b){const minX=Math.min(b.sx,pos.tx)-b.w/2-.24,maxX=Math.max(b.sx,pos.tx)+b.w/2+.24,minY=Math.min(b.sy,pos.ty)-b.d/2-.24,maxY=Math.max(b.sy,pos.ty)+b.d/2+.24;return players.some(q=>q&&q.f===f&&!(q.life<=0)&&!q.escaped&&!q.out&&!q.hidden&&q.x>minX&&q.x<maxX&&q.y>minY&&q.y<maxY);}
 function crateLandingsV34(b,actor){
  const list=(b.landings||[b]).slice();
@@ -103,4 +109,4 @@ function layoutRackCratesV34(rings){
   }
  }
 }
-if(typeof module==='object'&&module.exports)module.exports={layoutRackCratesV34,rackCartonSpecsV34,crateLandingsV34,activeCratesV34,crateImpactV34,crateTestViewV34,crateEndV34,cratePoseV34,crateWallV34,crateOccupiedV34,startCrateV34,tickCratesV34,crateAimV34};
+if(typeof module==='object'&&module.exports)module.exports={crateSupportV34,layoutRackCratesV34,rackCartonSpecsV34,crateLandingsV34,activeCratesV34,crateImpactV34,crateTestViewV34,crateEndV34,cratePoseV34,crateWallV34,crateOccupiedV34,startCrateV34,tickCratesV34,crateAimV34};

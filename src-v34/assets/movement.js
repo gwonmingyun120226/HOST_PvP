@@ -5,12 +5,12 @@ function resetHopV34(p){p.jumpZ=0;p.slideHop=0;p.hopV34={vz:0,charge:false,crouc
 function hopStateV34(p){if(!p.hopV34)resetHopV34(p);return p.hopV34;}
 function hopEventV34(p,kind){
  const h=hopStateV34(p);
- if(kind==='crouch_on'){h.crouch=true;if(p.jumpZ<=.001)h.charge=true;}
+ if(kind==='crouch_on'){h.crouch=true;if(h.vz===0)h.charge=true;}
  else if(kind==='crouch_off'){if(h.crouch&&h.charge)h.release=HOP_RELEASE_V34;h.crouch=false;}
  else if(kind==='jump')h.request=HOP_BUFFER_V34;
 }
 function stepHopV34(p,dt,input,baseSpeed,hunter=false,stage=0){
- const h=hopStateV34(p),wasAir=p.jumpZ>0||h.vz>0;
+ const h=hopStateV34(p),support=Math.max(0,Number(input.support)||0),wasAir=p.jumpZ>support+.0001||h.vz>0;
  dt=Math.max(0,Math.min(.15,dt));
  if(!!input.crouch!==h.crouch)hopEventV34(p,input.crouch?'crouch_on':'crouch_off');
  if(h.crouch&&!wasAir)h.charge=true;
@@ -19,16 +19,16 @@ function stepHopV34(p,dt,input,baseSpeed,hunter=false,stage=0){
  let jumped=false,boosted=false,landed=false;
  if(h.request>0&&!wasAir&&(!h.crouch||!h.charge||h.request<=dt)){
   const canBoost=!h.crouch&&h.charge&&h.release>0&&f>0&&p.stam>=HOP_COST_V34;
-  h.vz=hunter?(stage>=3?2.5:2.85):3.25;
-  if(canBoost){h.vz=hunter?2.85:3.45;h.boost=.60;h.dx=dx;h.dy=dy;p.stam-=HOP_COST_V34;boosted=true;}
+  h.vz=hunter?3.80:3.95;
+  if(canBoost){h.vz=hunter?4.0:4.15;h.boost=.60;h.dx=dx;h.dy=dy;p.stam-=HOP_COST_V34;boosted=true;}
   h.charge=false;h.release=0;h.request=0;jumped=true;
  }
  if(h.request>0)h.request=Math.max(0,h.request-dt);
  h.release=Math.max(0,h.release-dt);if(!h.crouch&&h.release===0)h.charge=false;
- if(p.jumpZ>0||h.vz>0){
+ if(wasAir||h.vz>0){
   const z=p.jumpZ+h.vz*dt-.5*HOP_GRAVITY_V34*dt*dt;
-  h.vz-=HOP_GRAVITY_V34*dt;p.jumpZ=Math.max(0,z);
-  if(z<=0&&h.vz<0){p.jumpZ=0;h.vz=0;landed=true;}
+  h.vz-=HOP_GRAVITY_V34*dt;p.jumpZ=Math.max(support,z);
+  if(z<=support&&h.vz<0){p.jumpZ=support;h.vz=0;landed=true;}
  }
  const weight=Math.min(1,h.boost/.60);p.slideHop=weight;
  const cap=hunter?7.2:6.4,boostSpeed=Math.max(baseSpeed,cap*(.66+.34*weight));

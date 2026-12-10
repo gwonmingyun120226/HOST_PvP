@@ -122,15 +122,15 @@ function layoutV30(rings){
  for(let r of rings){let g=r.grid,n=r.size;for(let a of r.rooms)if(a.kind==='lobby')g[a.y0===1?2:10][a.x0+4]=2;r.interiorV30=[];let original=flood(r),protectedSpots=r.spots.filter(s=>access(r,s,original));
  for(let [i,a] of r.rooms.entries()){
   if(a.kind==='medbay'||a.kind==='hall')continue;
-  let up=a.y0===1,rot=up?0:Math.PI,theme=INTERIOR_THEMES_V30[a.kind]||['filing','crate'],spots=r.spots.filter(s=>s.r===a),old=(r.decor||[]).filter(o=>o.x>=a.x0&&o.x<a.x1&&o.y>=a.y0&&o.y<a.y1+1),back=up?1:11,inner=up?2:10,limit=r.complex?3:3;
+  let up=a.y0===1,rot=up?0:Math.PI,theme=INTERIOR_THEMES_V30[a.kind]||['filing','crate'],spots=r.spots.filter(s=>s.r===a),old=(r.decor||[]).filter(o=>o.x>=a.x0&&o.x<a.x1&&o.y>=a.y0&&o.y<a.y1+1),back=up?1:11,inner=up?2:10,limit=Math.min(7,Math.max(4,Math.floor((a.x1-a.x0)*.65)));
   let placed=0,used=new Set(old.map(o=>o.kind));
-  let order=theme.filter(k=>!used.has(k)).concat(theme.filter(k=>used.has(k)));
+  let order=theme.filter(k=>!used.has(k)).concat(theme.filter(k=>used.has(k)),theme.filter(k=>!['cryotube','tankSmall','generator','optable','reception'].includes(k)));
   // Group equipment along the rear and side walls; reserve the door-side aisle and existing interactive storage.
   for(let kind of order){if(placed>=limit)break;let m=INTERIOR_SPECS_V30[kind],candidates=[];
-   for(let y of (r.complex?[back,inner]:[back]))for(let x=a.x0+(r.complex?1:0);x+m.cells<=a.x1-(r.complex?1:0);x++){
+   for(let y of [back,inner])for(let x=a.x0+(r.complex?1:0);x+m.cells<=a.x1-(r.complex?1:0);x++){
     let cells=Array.from({length:m.cells},(_,j)=>x+j),cx=x+m.cells/2;
     if(cells.some(c=>g[y][c]!==0)||Math.abs(cx-a.doorX-.5)<(r.complex?1.3:.8))continue;
-    if(spots.some(s=>Math.abs(s.y-(y+.5))<.8&&Math.abs(s.x-cx)<m.cells/2+.52))continue;
+    if(spots.some(s=>Math.abs(s.x-cx)<m.cells/2+.52&&(Math.abs(s.y-(y+.5))<.8||Math.abs(s.y+(up?1:-1)-(y+.5))<.8)))continue;
     if(old.some(o=>Math.abs(o.y-(y+.5))<.8&&Math.abs(o.x-cx)<m.cells/2+.55))continue;
     let preference=(placed%2===0?cx-a.x0:a.x1-cx);if(i%2)preference=a.x1-a.x0-preference;
     candidates.push({x,y,cells,cx,score:(y===back?0:20)+preference});
@@ -169,8 +169,8 @@ function liftOpeningV33(l,f,ai=false){
  return 0;
 }
 function liftEdgeV33(r,x,y,dx,dy){for(let t of [.25,.5,.75,1])for(let ox of [-.19,.19])for(let oy of [-.19,.19])if(liftWallV33(r,x+t*dx+ox,y+t*dy+oy))return false;return true;}
-function solid(f,x,y,monster=false){let r=rings[f];if(y<0||y>=13||liftWallV33(r,x,y)||crateWallV34(r,x,y))return true;let gx=Math.floor(wrap(x,r.size)),gy=Math.floor(y),t=r.grid[gy][gx];if(!r.complex&&(t===1||t===4)){let a=r.rooms.find(a=>a.doorY===gy&&gx>=a.x0&&gx<a.x1);if(a){let inside=a.y0===1?y<4.80:y>8.20;if(inside&&wrap(x,r.size)>a.x0+.15&&wrap(x,r.size)<a.x1-.15)t=0;}}if(t!==0&&!(monster&&t===4&&stage>=1))return true;if(monster&&stage<4&&r.rooms.some(a=>(a.safe||a.kind==='hall')&&x>=a.x0&&x<a.x1&&y>=a.y0&&y<a.y1+1))return true;return false;}
-function move(o,dx,dy,monster=false){if(Math.max(Math.abs(dx),Math.abs(dy))>.035){let steps=Math.ceil(Math.max(Math.abs(dx),Math.abs(dy))/.035);for(let j=0;j<steps;j++)move(o,dx/steps,dy/steps,monster);return;}let n=rings[o.f].size,rad=.19;const ok=(x,y)=>!solid(o.f,x-rad,y-rad,monster)&&!solid(o.f,x+rad,y-rad,monster)&&!solid(o.f,x-rad,y+rad,monster)&&!solid(o.f,x+rad,y+rad,monster);let x=wrap(o.x+dx,n);if(ok(x,o.y))o.x=x;if(ok(o.x,o.y+dy))o.y+=dy;}
+function solid(f,x,y,monster=false,height=0){let r=rings[f];if(y<0||y>=13||liftWallV33(r,x,y)||crateWallV34(r,x,y,height))return true;let gx=Math.floor(wrap(x,r.size)),gy=Math.floor(y),t=r.grid[gy][gx];if(!r.complex&&(t===1||t===4)){let a=r.rooms.find(a=>a.doorY===gy&&gx>=a.x0&&gx<a.x1);if(a){let inside=a.y0===1?y<4.80:y>8.20;if(inside&&wrap(x,r.size)>a.x0+.15&&wrap(x,r.size)<a.x1-.15)t=0;}}if(t!==0&&!(monster&&t===4&&stage>=1))return true;if(monster&&stage<4&&r.rooms.some(a=>(a.safe||a.kind==='hall')&&x>=a.x0&&x<a.x1&&y>=a.y0&&y<a.y1+1))return true;return false;}
+function move(o,dx,dy,monster=false){if(Math.max(Math.abs(dx),Math.abs(dy))>.035){let steps=Math.ceil(Math.max(Math.abs(dx),Math.abs(dy))/.035);for(let j=0;j<steps;j++)move(o,dx/steps,dy/steps,monster);return;}let n=rings[o.f].size,rad=.19;const h=o.jumpZ||0,ok=(x,y)=>!solid(o.f,x-rad,y-rad,monster,h)&&!solid(o.f,x+rad,y-rad,monster,h)&&!solid(o.f,x-rad,y+rad,monster,h)&&!solid(o.f,x+rad,y+rad,monster,h);let x=wrap(o.x+dx,n);if(ok(x,o.y))o.x=x;if(ok(o.x,o.y+dy))o.y+=dy;}
 function roomAt(o){return rings[o.f].rooms.find(r=>o.x>=r.x0&&o.x<r.x1&&o.y>=r.y0&&o.y<r.y1+1);}
 function nearestLift(o){const r=rings[o.f];return r.lifts.map(x=>({x,d:dist(o.x,o.y,x,6.5,r.size)})).sort((a,b)=>a.d-b.d)[0];}
 function clearLine(f,x,y,xx,yy){let n=rings[f].size,dx=delta(xx,x,n),dy=yy-y,l=Math.hypot(dx,dy);for(let t=.04;t<l-.04;t+=.04)if(liftWallV33(rings[f],wrap(x+dx*t/l,n),y+dy*t/l))return false;for(let t=.2;t<l-.12;t+=.2)if(solid(f,wrap(x+dx*t/l,n),y+dy*t/l))return false;return true;}
