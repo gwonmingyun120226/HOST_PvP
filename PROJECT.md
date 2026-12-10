@@ -68,3 +68,6 @@ Expanded campaign: 64 unique field operations with equipment-specific input sequ
 
 ## 35.0 Environment
 Common WebGL surface weathering, roughness variation, overhead service trays and lighting. NASA/Goddard Space Flight Center Scientific Visualization Studio imagery: Blue Marble (Reto Stockli / NASA Earth Observatory), https://svs.gsfc.nasa.gov/2915 ; Deep Star Maps (Ernie Wright), https://svs.gsfc.nasa.gov/3895/ ; SDO/HMI Growing Sunspots (Tom Bridgman), https://svs.gsfc.nasa.gov/3897/ . Images are cached on demand by a fixed-source endpoint; procedural fallback remains available. No changes to model or voice archives.
+
+## V35.1 Architecture
+Batched chamfered modular wall panels, functional service equipment, ventilation louvers, pipe flanges, exposed coolant lines, viewport frames, crew notes and tool boards, distance-limited detail geometry and subtle animated screen-space motes. Cosmetic geometry preserves existing map collision. Not a ray-traced renderer.
