@@ -222,7 +222,15 @@ const english={lobby:'Crew Quarters',medbay:'Medical Bay',control:'Control Room'
 const signCache={};
 function makeMesh(verts,inds,mat){let vao=gl.createVertexArray();gl.bindVertexArray(vao);let vb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(verts),gl.STATIC_DRAW);for(let j=0;j<3;j++){gl.enableVertexAttribArray(j);gl.vertexAttribPointer(j,j===2?2:3,gl.FLOAT,false,32,j===0?0:j===1?12:24);}let ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint32Array(inds),gl.STATIC_DRAW);gl.bindVertexArray(null);return [{vao,mat,count:inds.length}];}
 function addMat(name,col,tex=-1,unlit=false){let i=asset.mats.length;asset.mats.push({name,col,tex,normal:-1,etex:-1,rough:.5,metal:0,emit:[0,0,0],strength:1,unlit});return i;}
-function boxMesh(mat){let v=[],idx=[];for(let [n,a,b] of [[[1,0,0],[0,1,0],[0,0,1]],[[-1,0,0],[0,1,0],[0,0,-1]],[[0,1,0],[0,0,1],[1,0,0]],[[0,-1,0],[0,0,1],[-1,0,0]],[[0,0,1],[1,0,0],[0,1,0]],[[0,0,-1],[1,0,0],[0,-1,0]]]){let start=v.length/8;for(let [u,w] of [[-1,-1],[1,-1],[1,1],[-1,1]]){let p=n.map((x,i)=>(x+a[i]*u+b[i]*w)*.5);v.push(...p,...n,(u+1)/2,(w+1)/2);}idx.push(start,start+1,start+2,start,start+2,start+3);}return makeMesh(v,idx,mat);}
+function boxMesh(mat){
+ const v=[],idx=[],r=.035,c=.5-r;
+ const face=(ps,ns,uvs)=>{const k=v.length/8;for(let j=0;j<ps.length;j++)v.push(...ps[j],...ns[j],...(uvs?uvs[j]:[.5,.5]));for(let j=1;j<ps.length-1;j++)idx.push(k,k+j,k+j+1);};
+ const basis=[[[1,0,0],[0,1,0],[0,0,1]],[[-1,0,0],[0,1,0],[0,0,-1]],[[0,1,0],[0,0,1],[1,0,0]],[[0,-1,0],[0,0,1],[-1,0,0]],[[0,0,1],[1,0,0],[0,1,0]],[[0,0,-1],[1,0,0],[0,-1,0]]];
+ for(const [n,a,b] of basis){const corners=[[-1,-1],[1,-1],[1,1],[-1,1]];face(corners.map(([u,w])=>n.map((x,i)=>x*.5+a[i]*u*c+b[i]*w*c)),corners.map(()=>n),corners.map(([u,w])=>[.5+u*c,.5+w*c]));}
+ for(let axis=0;axis<3;axis++){const j=(axis+1)%3,k=(axis+2)%3;for(const sj of [-1,1])for(const sk of [-1,1])for(let t=0;t<3;t++){const angles=[t*Math.PI/6,(t+1)*Math.PI/6];const pts=[],ns=[];for(const [u,a] of [[-1,angles[0]],[1,angles[0]],[1,angles[1]],[-1,angles[1]]]){let n=[0,0,0],p=[0,0,0];n[j]=sj*Math.cos(a);n[k]=sk*Math.sin(a);p[axis]=u*c;p[j]=sj*c+r*n[j];p[k]=sk*c+r*n[k];pts.push(p);ns.push(n);}face(pts,ns);}}
+ for(const x of [-1,1])for(const y of [-1,1])for(const z of [-1,1]){const q=[x,y,z],p=q.map(a=>a*c),N=[[x,0,0],[0,y,0],[0,0,z]],m=norm(q);for(let j=0;j<3;j++){const a=N[j],b=N[(j+1)%3],ab=norm(a.map((u,i)=>u+b[i]));for(const ns of [[a,ab,m],[ab,b,m]])face(ns.map(n=>p.map((u,i)=>u+r*n[i])),ns);}}
+ return makeMesh(v,idx,mat);
+}
 function taperedJaw(mat){let vv=[],ii=[],N=24,R=12;for(let j=0;j<=R;j++){let t=j/R,rr=.5*(.20+.80*Math.sin(Math.PI*(.12+.78*t)))*(1-.57*t);for(let i=0;i<=N;i++){let a=i/N*TAU,c=Math.cos(a),d=Math.sin(a);vv.push(rr*c,rr*d,t-.5,c,d,.22,i/N,t);if(j<R&&i<N){let k=j*(N+1)+i;ii.push(k,k+1,k+N+1,k+1,k+N+2,k+N+1);}}}return makeMesh(vv,ii,mat);}
 function openMouthMesh(mat){let v=[],ii=[],N=48,M=14;for(let j=0;j<=M;j++){let t=j/M,rr=.15+.35*Math.pow(t,.72),z=t-.5;for(let i=0;i<=N;i++){let a=i/N*TAU,c=Math.cos(a),s=Math.sin(a);v.push(rr*c,rr*s,z,c,s,-.32,i/N,t);if(j<M&&i<N){let k=j*(N+1)+i;ii.push(k,k+1,k+N+1,k+1,k+N+2,k+N+1);}}}return makeMesh(v,ii,mat);}function mouthRimMesh(mat){let v=[],ii=[],N=48,M=12;for(let i=0;i<=N;i++){let a=i/N*TAU;for(let j=0;j<=M;j++){let b=j/M*TAU,rr=.445+(.055+.012*Math.sin(a*13))*Math.cos(b)+.012*Math.cos(a*9);v.push(rr*Math.cos(a),rr*Math.sin(a),(.055+.009*Math.cos(a*11))*Math.sin(b),Math.cos(a)*Math.cos(b),Math.sin(a)*Math.cos(b),Math.sin(b),i/N,j/M);if(i<N&&j<M){let k=i*(M+1)+j;ii.push(k,k+1,k+M+1,k+1,k+M+2,k+M+1);}}}return makeMesh(v,ii,mat);}function rackMesh(){const mats={steel:addMat('rack_upright',[.12,.24,.34,1]),rail:addMat('rack_rail',[.75,.26,.055,1]),carton:addMat('rack_carton',[.48,.34,.19,1]),carton2:addMat('rack_carton2',[.32,.24,.16,1]),tape:addMat('rack_tape',[.68,.56,.37,1]),pallet:addMat('rack_pallet',[.22,.16,.10,1]),label:addMat('rack_label',[.75,.73,.63,1]),ink:addMat('rack_label_ink',[.09,.11,.12,1])};asset.mats[mats.steel].metal=.68;asset.mats[mats.steel].rough=.46;asset.mats[mats.rail].metal=.52;asset.mats[mats.rail].rough=.52;for(let k of ['carton','carton2','pallet'])asset.mats[mats[k]].rough=.88;
  for(let variant=0;variant<4;variant++){
@@ -343,13 +351,13 @@ function initArchitectureV35(){
   function bevel(mat,x,y,z,w,h,d,b=.013){
    const X=w/2,Y=h/2,Z=d/2,cut=Math.min(b,X*.45,Y*.45,Z*.8),a=X-cut,c=Y-cut;
    const ring=(zz,k)=>[[-a,-Y+k], [a,-Y+k],[X-k,-c],[X-k,c],[a,Y-k],[-a,Y-k],[-X+k,c],[-X+k,-c]].map(p=>[p[0]+x,p[1]+y,zz+z]);
-   const rs=[ring(-Z,cut),ring(-Z+cut,0),ring(Z-cut,0),ring(Z,cut)];
-   face(mat,rs[0].slice().reverse(),[0,0,-1]);face(mat,rs[3],[0,0,1]);
-   for(let l=0;l<3;l++)for(let j=0;j<8;j++){const k=(j+1)%8,P=[rs[l][j],rs[l][k],rs[l+1][k],rs[l+1][j]],u=P[1].map((v,i)=>v-P[0][i]),v=P[3].map((v,i)=>v-P[0][i]);face(mat,P,norm(cross(u,v)));}
+   const rs=[ring(-Z,cut),ring(-Z+cut*.30,cut*.32),ring(-Z+cut,0),ring(Z-cut,0),ring(Z-cut*.30,cut*.32),ring(Z,cut)];
+   face(mat,rs[0].slice().reverse(),[0,0,-1]);face(mat,rs[5],[0,0,1]);
+   for(let l=0;l<5;l++)for(let j=0;j<8;j++){const k=(j+1)%8,P=[rs[l][j],rs[l][k],rs[l+1][k],rs[l+1][j]],u=P[1].map((v,i)=>v-P[0][i]),v=P[3].map((v,i)=>v-P[0][i]);face(mat,P,norm(cross(u,v)));}
   }
   function tube(mat,A,B,r,N=8){
    const d=norm(B.map((v,i)=>v-A[i])),u=norm(cross(d,Math.abs(d[1])>.92?[1,0,0]:[0,1,0])),v=norm(cross(d,u)),pt=(p,t)=>p.map((v0,i)=>v0+r*(u[i]*Math.cos(t)+v[i]*Math.sin(t)));
-   for(let j=0;j<N;j++){let a=j*TAU/N,b=(j+1)*TAU/N,na=u.map((q,i)=>q*Math.cos(a)+v[i]*Math.sin(a)),nb=u.map((q,i)=>q*Math.cos(b)+v[i]*Math.sin(b));face(mat,[pt(A,a),pt(B,a),pt(B,b),pt(A,b)],[na,na,nb,nb]);}
+   const len=Math.hypot(...B.map((q,i)=>q-A[i])),e=Math.min(r*.18,len*.18),stations=[[0,r-e,-1],[e,r,0],[len-e,r,0],[len,r-e,1]];for(let l=0;l<3;l++)for(let j=0;j<N;j++){const a=j*TAU/N,b=(j+1)*TAU/N,ps=[],ns=[];for(const [st,t] of [[stations[l],a],[stations[l+1],a],[stations[l+1],b],[stations[l],b]]){const [h,rr,ax]=st,nn=u.map((q,i)=>q*Math.cos(t)+v[i]*Math.sin(t));ps.push(A.map((q,i)=>q+d[i]*h+nn[i]*rr));ns.push(norm(nn.map((q,i)=>q+d[i]*ax*.70)));}face(mat,ps,ns);}
   }
   function bolt(x,y,z,r=.019){tube('steel',[x,y,z],[x,y,z+.018],r,6);bevel('steel',x,y,z+.015,r*1.65,r*1.65,.012,.003);bevel('dark',x,y,z+.019,r*.9,.004,.003,.001);}
   function panel(x,y,w,h,z=.042){bevel('dark',x,y,z-.018,w+.026,h+.026,.035,.012);bevel('paint',x,y,z,w,h,.053,.016);for(const dx of [-1,1])for(const dy of [-1,1])bolt(x+dx*(w/2-.055),y+dy*(h/2-.055),z+.032,.013);}
@@ -357,7 +365,7 @@ function initArchitectureV35(){
   gpu[name]=Object.entries(buffers).flatMap(([k,q])=>makeMesh(q.v,q.i,mats[k]));
  }
  kit('arch35wall',({bevel:B,tube:T,bolt:V,panel:P})=>{
-  P(0,.53,.91,.91);P(0,1.40,.91,.71);
+  P(0,.53,.91,.91);P(0,1.40,.91,.71);B('dark',0,1.015,.036,.94,.036,.025,.004);
   B('edge',0,.105,.071,.94,.075,.065);B('edge',0,1.845,.063,.94,.075,.062);
   B('rubber',0,1.00,.073,.88,.026,.035);
   for(const x of [-.35,.35])B('dark',x,.52,.078,.045,.65,.028);
@@ -368,9 +376,9 @@ function initArchitectureV35(){
   P(0,.48,.91,.86);P(0,1.43,.91,.75);
   B('dark',0,1.34,.086,.78,.42,.06);B('edge',0,1.34,.12,.73,.37,.04);
   for(let j=0;j<7;j++)B('rubber',0,1.19+j*.045,.146,.62,.018,.019,.004);
-  B('blue',-.12,.58,.116,.45,.39,.12);B('dark',-.12,.61,.185,.36,.22,.025);
+  B('dark',-.12,.58,.096,.49,.43,.045,.008);B('blue',-.12,.58,.116,.45,.39,.12);B('dark',-.12,.61,.185,.36,.22,.025);
   B('led',-.17,.65,.201,.22,.073,.008);B('amber',.01,.55,.202,.035,.035,.009);
-  for(let j=0;j<3;j++)B('rubber',-.23+j*.085,.51,.204,.055,.025,.016);
+  for(let j=0;j<3;j++){B('dark',-.23+j*.085,.51,.198,.070,.040,.012,.004);B('rubber',-.23+j*.085,.51,.204,.055,.025,.016);}
   for(let x of [-.30,.08]){T('steel',[x,.4,.12],[x,.32,.12],.037,10);T('blue',[x,.32,.12],[x,.22,.12],.022,10);T('blue',[x,.22,.12],[x-.05,.15,.12],.022,10);T('blue',[x-.05,.15,.12],[x-.05,.03,.12],.022,10);}
   V(-.30,.75,.183);V(.05,.75,.183);
  });
@@ -383,7 +391,7 @@ function initArchitectureV35(){
  });
  kit('arch35ceiling',({bevel:B})=>{
   B('edge',0,0,0,1.10,.065,1.20);B('dark',0,-.036,0,.99,.028,1.09);
-  for(let j=0;j<6;j++)B('steel',0,-.052,-.37+j*.15,.78,.035,.042);
+  for(let j=0;j<6;j++){B('dark',0,-.043,-.37+j*.15,.84,.015,.072,.003);B('steel',0,-.052,-.37+j*.15,.78,.035,.042);}
   for(let z of [-.47,.47])B('led',0,-.043,z,.68,.018,.045);
  });
  kit('arch35viewport',({bevel:B,bolt:V})=>{for(let x of [-1.39,1.39]){B('edge',x,.98,.035,.10,1.80,.085);B('rubber',x*.95,.98,.081,.048,1.64,.025);for(let y of [.25,.65,1.1,1.65])V(x,y,.085,.014);}for(let y of [.13,1.83]){B('edge',0,y,.035,2.80,.10,.085);B('rubber',0,y<1?y+.07:y-.07,.078,2.62,.037,.022);}});
