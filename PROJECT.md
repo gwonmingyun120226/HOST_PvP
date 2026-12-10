@@ -80,3 +80,6 @@ GPU fragment-shader ray/AABB visibility for nearby furniture and equipment, scre
 
 ## V35.4 Surface finish
 Spatial procedural roughness masks for dust, hand contact and floor wear; cold-room-local condensation and coolant film; antialiased droplet micro-normal detail; dielectric water coat BRDF (F0 approximately 0.0204) and wet reflection masking. Existing geometry, light placements, game logic and assets unchanged. Low quality reduces wet effects. Wet regions are procedural, not fluid simulation.
+
+## V35.5 Micro-bevel and AO
+Rounded procedural box edges, multi-segment architectural panel bevels, rounded pipe end transitions, recessed button and grating surrounds, two-scale screen-space ambient occlusion with one-sided depth normals. Retains closed hull slab geometry, existing collision bounds, light placements and V35.4 finish. Imported meshes not regenerated.
