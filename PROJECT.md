@@ -49,3 +49,6 @@ Grid remains reserved for navigation; exact rotated model footprint drives playe
 
 ## 34.12 Living equipment
 Bounded, reusable active current arcs, flowing pulses, rotating vent fans, cryo bubbles and scanning bands, and animated laboratory vials. Each original drawer/door leaf opens separately; objective drawer mask is authoritative and supports old snapshots. Decorative equipment and storage are local cosmetic effects. Original model archive unchanged.
+
+## 34.13 Facility detail & seating
+Optional separate CC0 furniture pack and server-authoritative survivor-only seats. E sit/stand, Space stands, original model fallback, no invulnerability. Source geometry and textures retained but normalized to original bounds; interactive drawers and warehouse unchanged.

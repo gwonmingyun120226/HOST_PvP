@@ -15,6 +15,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Import optional CC0 furniture pack
+        run: |
+          if [ ! -f src-v34/assets/external-models.bin ]; then
+            python -m pip install --quiet numpy trimesh pillow
+            python tools/import-furniture.py
+          fi
       - run: npm test
       - name: Build or freeze editable V34 source
         run: |

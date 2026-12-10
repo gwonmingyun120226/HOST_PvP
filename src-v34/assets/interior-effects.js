@@ -40,7 +40,7 @@ function propVisualObjectsV34(objects,now){
   if(!o||o.crateV34||!asset.models[o.k]||(!o.visualStartV34&&!PROP_CLUTTER_V34.has(o.k)))continue;const ddx=delta(o.x,p.x,rings[p.f].size),ddy=o.z-(p.y-6.5),d2=ddx*ddx+ddy*ddy;if(d2>100)continue;
   const B=asset.models[o.k],height=(B.max[1]-B.min[1])*o.sc[1],top=o.y+B.max[1]*o.sc[1],depth=(B.max[2]-B.min[2])*o.sc[2],front=B.max[2]*o.sc[2],age=now-(o.visualStartV34||-1000)/1000;
   const q=(k,x,y,z,w,h,d,rot=0)=>out.push({k,x:o.x+x*Math.cos(o.rot)+z*Math.sin(o.rot),z:o.z-x*Math.sin(o.rot)+z*Math.cos(o.rot),y,rot:o.rot+rot,sc:[w,h,d],cosmeticV34:true});
-  if(d2<49&&PROP_CLUTTER_V34.has(o.k)){q('propPaperV34',-.15,top+.009,0,.19,.024,.25,.1);q('propCupV34',.14,top+.043,-.03,.075,.085,.075);}
+  if(d2<49&&PROP_CLUTTER_V34.has(o.k)){q(gpu.externalNotebookV34?'externalNotebookV34':'propPaperV34',-.15,top+.014,0,.19,.030,.25,.1);q('propCupV34',.14,top+.043,-.03,.075,.085,.075);}
   if(o.visualStartV34&&PROP_DOCS_V34[o.k]&&!STORAGE_ART_V34[o.k]){
    const u=ease(Math.min(1,Math.max(0,age*3.5))),open=o.eggOnV33?u:1-u;
    if(open>.015){const filing=o.k==='filing',y=filing?o.y+height*.68:top+.02,z=filing?front-.10+.30*open:front*.45;
