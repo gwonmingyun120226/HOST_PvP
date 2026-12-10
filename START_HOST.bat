@@ -13,5 +13,5 @@ echo HOST PvP server: http://localhost:8080/
 echo Other players on the same network use this computer's IPv4 address and port 8080.
 echo Keep this window open while playing. Ctrl+C stops the server.
 ipconfig | findstr /i "IPv4"
-node server.js
+call npm start
 pause
