@@ -84,7 +84,7 @@ function packageSource(source,out){
   return {indexBytes:Buffer.byteLength(html),assets:Object.entries(routes).filter(([u])=>u.startsWith('/assets/')).map(([url,v])=>({url,bytes:fs.statSync(path.join(pub,v.file)).size,wireBytes:fs.statSync(path.join(pub,v.gzip||v.file)).size}))};
 }
 function rootInputs(){
-  return fs.readdirSync(root,{withFileTypes:true}).filter(e=>e.isFile()&&(/\.(?:cjs|json)$/.test(e.name)||['HOST_PvP.html','server.js','world.js'].includes(e.name))).map(e=>e.name).sort();
+  return fs.readdirSync(root,{withFileTypes:true}).filter(e=>e.isFile()&&e.name!=='package-lock.json').map(e=>e.name).sort();
 }
 function fingerprint(){
   const h=crypto.createHash('sha256');
@@ -96,7 +96,7 @@ function fingerprint(){
   }
   function add(p,name){h.update(name+'\0');h.update(crypto.createHash('sha256').update(fs.readFileSync(p)).digest());}
   add(__filename,'tools/build-v35.cjs');add(path.join(root,'engine/static-http.cjs'),'engine/static-http.cjs');
-  if(fs.existsSync(frozen))walk(frozen,'src-v35/');else for(const name of rootInputs())add(path.join(root,name),name);
+  if(fs.existsSync(frozen))walk(frozen,'src-v35/');else {for(const name of rootInputs())add(path.join(root,name),name);walk(path.join(root,'legacy-v34'),'legacy-v34/');}
   return h.digest('hex');
 }
 function main(){
@@ -110,6 +110,7 @@ function main(){
     if(!fs.existsSync(frozen)){
       const legacy=path.join(temp,'legacy');mkdir(legacy);
       for(const name of rootInputs())fs.copyFileSync(path.join(root,name),path.join(legacy,name));
+      for(const name of fs.readdirSync(path.join(root,'legacy-v34')))fs.copyFileSync(path.join(root,'legacy-v34',name),path.join(legacy,name));
       const result=cp.spawnSync(process.execPath,['--max-old-space-size=384',path.join(legacy,'prepare-v34.cjs')],{cwd:legacy,stdio:'inherit'});
       if(result.status!==0)throw Error('V34 preparation failed: '+(result.error||result.signal||result.status));
       source=path.join(temp,'source');

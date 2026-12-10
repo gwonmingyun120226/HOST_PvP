@@ -1,5 +1,5 @@
 node_modules
-*.bat
-online.js
-README.txt
 .git
+.host-v35
+.host-v35-tmp-*
+.host-tools
