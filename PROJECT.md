@@ -77,3 +77,6 @@ Depth-texture SSAO, material-masked screen-space ray-marched reflections, tread 
 
 ## V35.3 Hybrid ray lighting
 GPU fragment-shader ray/AABB visibility for nearby furniture and equipment, screen-space diffuse color bounce, existing SSR and reflection probes, material response refinements. Ray budget adapts to performance. This is approximate GPU shader ray tracing against bounding boxes, not hardware RT or full mesh path tracing. Existing geometry and collision are preserved.
+
+## V35.4 Surface finish
+Spatial procedural roughness masks for dust, hand contact and floor wear; cold-room-local condensation and coolant film; antialiased droplet micro-normal detail; dielectric water coat BRDF (F0 approximately 0.0204) and wet reflection masking. Existing geometry, light placements, game logic and assets unchanged. Low quality reduces wet effects. Wet regions are procedural, not fluid simulation.
