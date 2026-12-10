@@ -63,3 +63,5 @@ Freezer controls share door hinge transform. Existing creature LOD geometry is t
 Story-only 16 episodes, 48 core records + 4 optional ORIGIN records, per-episode loops, persistent memory journal, cross-check puzzles, finale with existing vaccine gameplay and 4 branching endings. Real-time camera easing, fade/letterbox, bilingual subtitles and Korean browser speech when available. No model archive changes. Playtime target 120+ minutes, not yet measured.
 
 Story voice pack: Supertone Supertonic-3 synthetic voice styles, model license OpenRAIL-M (https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE). Generated Ogg/Opus audio only; fictional AI voices disclosed in UI. Infected speech processed with pitch shift, tremolo and delay. Browser speech fallback. Unique evidence-based puzzles, collision-safe camera dolly and FOV easing.
+
+Expanded campaign: 64 unique field operations with equipment-specific input sequences, in addition to 52 records and 16 evidence puzzles. Seven mandatory objectives per episode, saved independently. No artificial mandatory waiting. Actual playtime still needs full user playthrough.
