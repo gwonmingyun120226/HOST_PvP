@@ -17,7 +17,7 @@ function activatePropVisualV34(o,now){
  if(record){
   let panel=document.getElementById('propDocumentV34');
   if(!panel){panel=document.createElement('div');panel.id='propDocumentV34';Object.assign(panel.style,{position:'fixed',right:'5%',top:'19%',width:'min(320px,42vw)',padding:'18px',background:'#e1d9c4',color:'#272a2a',border:'2px solid #a09886',boxShadow:'0 12px 40px #0009',zIndex:'30',font:'14px/1.65 sans-serif',whiteSpace:'pre-line',pointerEvents:'none'});document.body.append(panel);}
-  panel.textContent=record.join('\n\n')+'\n\nE · 닫기';panel.style.display=o.eggOnV33?'block':'none';panel.dataset.until=String(now+8500);
+  panel.textContent=record.join('\n\n')+'\n\nE · 닫기';panel.style.display=(o.partStatesV34?o.selectedOpenV34:o.eggOnV33)?'block':'none';panel.dataset.until=String(now+8500);
  }
 }
 function initPropVisualV34(){
