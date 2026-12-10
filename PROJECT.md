@@ -34,3 +34,6 @@ Space jumps for both human roles. Hold C, move forward and release C with Space 
 
 ## 34.7 Interior & vault
 Landed carton collision is height-aware, with stable support on the top surface. Walls and racks remain impassable. Searchable drawers are 72% of their former height, extend by slot and use matching item positions; cafeteria searchable storage is now low. Additional room furniture uses the existing connectivity guard. Documents, temporary electrical sparks, indicators, small clutter and object movement are cosmetic client-local effects.
+
+## 34.8 Interior layout
+Equal original 0.26 drawer travel for all drawers; low height retained. Shared deterministic room planner puts main furniture against walls facing into rooms, pairs chairs and tables with anchors, and allows islands only for appropriate equipment or dining tables. Keeps fixed medical/vault fixtures, warehouse racks and protected routes.

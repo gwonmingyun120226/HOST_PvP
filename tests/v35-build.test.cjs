@@ -73,7 +73,15 @@ test('actual world movement vaults landed cartons but not the rack or walls',()=
 
 test('lowered drawer extension, cosmetic effects, and extra furniture',()=>{
  const {drawerTravelV34,propEffectKindV34}=require('../src-v34/assets/interior-effects.js');
- assert.ok(drawerTravelV34(0)>drawerTravelV34(1)&&drawerTravelV34(1)>drawerTravelV34(2));
+ assert.equal(drawerTravelV34(0),.26);assert.equal(drawerTravelV34(1),.26);assert.equal(drawerTravelV34(2),.26);
  assert.equal(propEffectKindV34('filing'),'document');assert.equal(propEffectKindV34('transformer'),'electric');assert.equal(propEffectKindV34('chair'),'motion');
  const w=require('../src-v34/world.js')();assert.ok(w.rings.some(r=>r.rooms.some((a,i)=>r.interiorV30.filter(o=>o.room===i).length>3)));
+});
+
+test('room layouts use wall-aligned furniture and purposeful paired/island groups',()=>{
+ const w=require('../src-v34/world.js')();
+ const allowed={server:['serverrack'],comms:['serverrack'],control:['serverrack'],power:['generator','transformer'],cooling:['pump','transformer'],lab:['bench','cryotube'],specimen:['cryotube','tankSmall'],surgery:['optable'],containment:['cell','cryotube','tankSmall'],cafeteria:['table']};
+ let total=0,wall=0,group=0;
+ for(const r of w.rings)for(const o of r.interiorV30){total++;const a=r.rooms[o.room];assert.ok(o.cells.every(([x,y])=>r.grid[y][x]===2));if(o.placement==='wall'){wall++;const [dx,dy]=o.wallDir;assert.ok(Math.abs(Math.sin(o.rot)-dx)<1e-8&&Math.abs(Math.cos(o.rot)-dy)<1e-8);if(r.complex)assert.ok(o.cells.every(([x,y])=>r.grid[y-dy][x-dx]===1));}else if(o.placement==='group'){group++;assert.ok(o.anchor&&o.anchor.room===o.room);}else{assert.equal(o.placement,'island');assert.ok(allowed[a.kind]?.includes(o.kind));}}
+ assert.ok(total>150);assert.ok(wall>total*.7);assert.ok(group>0);
 });

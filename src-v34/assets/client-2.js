@@ -117,37 +117,7 @@ function relocateV32(rings){
   }
  }
 }
-function layoutV30(rings){
- const dirs=[[1,0],[-1,0],[0,1],[0,-1]],allowed=t=>t===0||t===3||t===4;
- function flood(r){let n=r.size,g=r.grid,x=Math.floor(r.lifts[0]),q=[6*n+x],seen=new Set(q);for(let i=0;i<q.length;i++){let c=q[i],xx=c%n,yy=Math.floor(c/n);for(let [dx,dy] of dirs){let a=xx+dx,b=yy+dy;if(!r.complex)a=(a+n)%n;if(a<0||a>=n||b<0||b>=13||!allowed(g[b][a]))continue;let k=b*n+a;if(!seen.has(k)){seen.add(k);q.push(k);}}}return seen;}
- function access(r,s,seen){let x=Math.floor(s.x),y=Math.floor(s.y);return dirs.some(([dx,dy])=>seen.has((y+dy)*r.size+x+dx));}
- for(let r of rings){let g=r.grid,n=r.size;for(let a of r.rooms)if(a.kind==='lobby')g[a.y0===1?2:10][a.x0+4]=2;r.interiorV30=[];let original=flood(r),protectedSpots=r.spots.filter(s=>access(r,s,original));
- for(let [i,a] of r.rooms.entries()){
-  if(a.kind==='medbay'||a.kind==='hall')continue;
-  let up=a.y0===1,rot=up?0:Math.PI,theme=INTERIOR_THEMES_V30[a.kind]||['filing','crate'],spots=r.spots.filter(s=>s.r===a),old=(r.decor||[]).filter(o=>o.x>=a.x0&&o.x<a.x1&&o.y>=a.y0&&o.y<a.y1+1),back=up?1:11,inner=up?2:10,limit=Math.min(7,Math.max(4,Math.floor((a.x1-a.x0)*.65)));
-  let placed=0,used=new Set(old.map(o=>o.kind));
-  let order=theme.filter(k=>!used.has(k)).concat(theme.filter(k=>used.has(k)),theme.filter(k=>!['cryotube','tankSmall','generator','optable','reception'].includes(k)));
-  // Group equipment along the rear and side walls; reserve the door-side aisle and existing interactive storage.
-  for(let kind of order){if(placed>=limit)break;let m=INTERIOR_SPECS_V30[kind],candidates=[];
-   for(let y of [back,inner])for(let x=a.x0+(r.complex?1:0);x+m.cells<=a.x1-(r.complex?1:0);x++){
-    let cells=Array.from({length:m.cells},(_,j)=>x+j),cx=x+m.cells/2;
-    if(cells.some(c=>g[y][c]!==0)||Math.abs(cx-a.doorX-.5)<(r.complex?1.3:.8))continue;
-    if(spots.some(s=>Math.abs(s.x-cx)<m.cells/2+.52&&(Math.abs(s.y-(y+.5))<.8||Math.abs(s.y+(up?1:-1)-(y+.5))<.8)))continue;
-    if(old.some(o=>Math.abs(o.y-(y+.5))<.8&&Math.abs(o.x-cx)<m.cells/2+.55))continue;
-    let preference=(placed%2===0?cx-a.x0:a.x1-cx);if(i%2)preference=a.x1-a.x0-preference;
-    candidates.push({x,y,cells,cx,score:(y===back?0:20)+preference});
-   }
-   candidates.sort((a,b)=>a.score-b.score||a.x-b.x);
-   for(let c of candidates){for(let x of c.cells)g[c.y][x]=2;let next=flood(r),removed=new Set(c.cells.map(x=>c.y*n+x));
-    // Never disconnect a pre-existing reachable tile, including door approaches, alternate exits or lifts.
-    if([...original].some(k=>!removed.has(k)&&!next.has(k)&&g[Math.floor(k/n)][k%n]!==2)||protectedSpots.some(s=>!access(r,s,next))){for(let x of c.cells)g[c.y][x]=0;continue;}
-    let z=c.y+.5-6.5,sign=up?1:-1;r.interiorV30.push({kind,x:c.cx-sign*m.cx*m.sc,z:z-sign*m.cz*m.sc,rot,sc:m.sc,y:-m.cy*m.sc,cells:c.cells.map(x=>[x,c.y]),room:i});
-    original=next;placed++;used.add(kind);break;
-   }
-  }
- }
- }
-}
+function layoutV30(rings){layoutInteriorV34(rings,INTERIOR_THEMES_V30,INTERIOR_SPECS_V30);}
 function layoutCratesV34(rings){layoutRackCratesV34(rings);}
 function build(){rings=cfg.map((c,f)=>{if(f===1||f===3)return expandWarehouse(enhanceDeck(irregularDeck(c,f),f),f);const grid=Array.from({length:13},()=>Array(c.size).fill(1)),rooms=[],spots=[];for(let y=5;y<=7;y++)grid[y].fill(0);for(let i=0;i<12;i++){let x=6+i*(Math.floor((c.size-12)/36)*3),w=8,upper=(f===0?i%2!==0:i%2===0),y0=upper?1:8,y1=upper?4:11;const kind=c.kinds[i],r={kind,x0:x,x1:x+w,y0,y1,doorX:x+4,doorY:upper?4:8,f,safe:safeKinds.has(kind)};rooms.push(r);for(let yy=y0;yy<=y1;yy++)for(let xx=x;xx<x+w;xx++)grid[yy][xx]=0;for(let xx=x;xx<x+w;xx++)grid[r.doorY][xx]=1;grid[r.doorY][r.doorX]=kind==='hall'?3:0;grid[y0===1?2:10][x+1]=2;grid[y0===1?2:10][x+6]=2;spots.push({x:x+1.5,y:upper?2.5:10.5,r,item:null,kind:'cabinet',searched:false});spots.push({x:x+6.5,y:upper?2.5:10.5,r,item:null,kind:'drawer',searched:false,openLevel:0,anims:[0,0,0],itemSlot:0,maxDrawers:3});}for(let i=0;i<12;i++){let old=rooms[i],upper=old.y0!==1,x=old.x0,w=8,y0=upper?1:8,y1=upper?4:11;let kind=(f===0?['observe','office','locker','storage','office','cafeteria']:f===1?['lab','office','specimen','server','storage','lab']:f===2?['storage','workshop','cooling','power','locker','workshop']:['storage','logistics','cargo','office','comms','storage'])[i%6];let r={kind,x0:x,x1:x+w,y0,y1,doorX:x+4,doorY:upper?4:8,f,safe:false};rooms.push(r);for(let yy=y0;yy<=y1;yy++)for(let xx=x;xx<x+w;xx++)grid[yy][xx]=0;for(let xx=x;xx<x+w;xx++)grid[r.doorY][xx]=1;grid[r.doorY][r.doorX]=0;grid[upper?2:10][x+1]=2;grid[upper?2:10][x+6]=2;spots.push({x:x+1.5,y:upper?2.5:10.5,r,item:null,kind:'cabinet',searched:false},{x:x+6.5,y:upper?2.5:10.5,r,item:null,kind:'drawer',searched:false,openLevel:0,anims:[0,0,0],itemSlot:0,maxDrawers:3});}for(let a of rooms.filter(a=>a.kind==='office')){let x=a.x0+5.4,y=a.y0===1?1.75:11.25;spots.push({x,y,r:a,item:null,kind:'drawer',searched:false,openLevel:0,anims:[0,0,0],itemSlot:0,maxDrawers:3});grid[Math.floor(y)][Math.floor(x)]=2;}for(let a of rooms){a.open=a.kind==='hall'?false:(f===0&&a.x0===6);a.broken=false;a.anim=a.open?1:0;grid[a.doorY][a.doorX]=a.kind==='hall'?3:a.open?0:4;}return complexDeck({...c,grid,rooms,spots,lifts:[2.5,c.size/2+.5]},f);});let place=(id,f,k,slot=1)=>{let r=rings[f].rooms[k];rings[f].spots.find(s=>s.r===r&&s.kind===(slot?'drawer':'cabinet')).item=id;};place('key',0,2);place('crowbar',2,1);place('pistol',0,3);place('hammer',3,2);place('capsule',1,4);place('cure',1,6);place('stab',3,1);place('crossbow',0,5);place('tranq',2,4);for(let a of rings[0].rooms.filter(a=>a.kind==='medbay'))for(let x=a.x0+2;x<=a.x0+5;x++){rings[0].grid[1][x]=2;rings[0].grid[2][x]=2;}relocateV32(rings);layoutV30(rings);layoutCratesV34(rings);}
 let blackoutUntil=0,nextBlackout=55,blackoutOn=false,lightFlicker=.78,lightTarget=.78,nextFlicker=0;

@@ -1,6 +1,6 @@
 'use strict';
 // Cosmetic room interaction, no gameplay rewards or electrical damage.
-function drawerTravelV34(slot){return [.67,.55,.44][Math.max(0,Math.min(2,slot|0))];}
+function drawerTravelV34(slot){return .26;}
 const PROP_DOCS_V34={
  filing:['인사·격리 보고서','기록 번호 07 / 보안 등급 C','야간 근무 인원 전원 소집.','물류 구역의 이상 소음은 아직 확인되지 않았다.','다음 교대까지 출입 기록을 보존할 것.'],
  desk:['야간 근무 메모','교대 근무 기록','보조 전력이 불안정하다.','연구 구역에서 마지막 교신이 끊겼다.'],
