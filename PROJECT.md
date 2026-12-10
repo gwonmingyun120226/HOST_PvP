@@ -74,3 +74,6 @@ Batched chamfered modular wall panels, functional service equipment, ventilation
 
 ## V35.2 Cinematic rendering
 Depth-texture SSAO, material-masked screen-space ray-marched reflections, tread microgeometry, bounded normal perturbation and approximate window light. Depth and mask framebuffers share a depth texture. Effects are disabled/reduced at low quality, blackout and adaptive performance levels. Not hardware ray tracing or physically simulated volumetrics.
+
+## V35.3 Hybrid ray lighting
+GPU fragment-shader ray/AABB visibility for nearby furniture and equipment, screen-space diffuse color bounce, existing SSR and reflection probes, material response refinements. Ray budget adapts to performance. This is approximate GPU shader ray tracing against bounding boxes, not hardware RT or full mesh path tracing. Existing geometry and collision are preserved.
