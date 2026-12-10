@@ -37,11 +37,13 @@ function propVisualObjectsV34(objects,now){
  if(panel&&(performance.now()>Number(panel.dataset.until)||scare||medWake||liftRide||!running))panel.style.display='none';
  const out=[];
  for(const o of objects){
-  if(!o||o.crateV34||!asset.models[o.k]||(!o.visualStartV34&&!PROP_CLUTTER_V34.has(o.k)&&!['cryotube','tankSmall','medcab','freezer','filing','cell'].includes(o.k)))continue;const ddx=delta(o.x,p.x,rings[p.f].size),ddy=o.z-(p.y-6.5),d2=ddx*ddx+ddy*ddy;if(d2>100)continue;
+  if(!o||o.crateV34||!asset.models[o.k]||(!o.visualStartV34&&!PROP_CLUTTER_V34.has(o.k)&&!['cryotube','tankSmall','medcab','freezer','filing','cell','serverrack'].includes(o.k)))continue;const ddx=delta(o.x,p.x,rings[p.f].size),ddy=o.z-(p.y-6.5),d2=ddx*ddx+ddy*ddy;if(d2>100)continue;
   const B=asset.models[o.k],height=(B.max[1]-B.min[1])*o.sc[1],top=o.y+B.max[1]*o.sc[1],depth=(B.max[2]-B.min[2])*o.sc[2],front=B.max[2]*o.sc[2],age=now-(o.visualStartV34||-1000)/1000;
   const q=(k,x,y,z,w,h,d,rot=0)=>out.push({k,x:o.x+x*Math.cos(o.rot)+z*Math.sin(o.rot),z:o.z-x*Math.sin(o.rot)+z*Math.cos(o.rot),y,rot:o.rot+rot,sc:[w,h,d],cosmeticV34:true});
   if(d2<49&&o.k==='bench'&&gpu.labMicroscopeV34){q('labMicroscopeV34',-.18,top+.11,-.06,.16,.22,.14,.24);if(gpu.labVialV34)q('labVialV34',.17,top+.043,.08,.035,.086,.035);}
-  if(d2<49&&['cryotube','tankSmall'].includes(o.k)&&gpu.labTankV34)q('labTankV34',0,o.y+height*.11,front*.66,Math.min(.34,depth*.65),height*.22,depth*.58);
+  if(d2<49&&o.k==='serverrack')rackVisualV34(o,B,now,q);
+  if(d2<64&&o.k==='cryotube'&&gpu.specimenV35){const cx=(B.min[0]+B.max[0])*.5*o.sc[0],cz=(B.min[2]+B.max[2])*.5*o.sc[2],base=o.y+B.min[1]*o.sc[1],phase=now*.72+(o.recordIndexV34||0)*.41;q('specimenV35',cx,base+height*.50+Math.sin(phase)*.012,cz,depth*.51,height*.51,depth*.56,.18+Math.sin(phase*.7)*.025);}
+  if(d2<49&&o.k==='tankSmall'&&gpu.labTankV34)q('labTankV34',0,o.y+height*.11,front*.66,Math.min(.34,depth*.65),height*.22,depth*.58);
   if(d2<49&&o.k==='cell'&&gpu.labIncubatorV34)q('labIncubatorV34',0,top+.075,0,.24,.15,.20);
   if(d2<49&&PROP_CLUTTER_V34.has(o.k)){q(gpu.labRecordV34?'labRecordV34':gpu.externalNotebookV34?'externalNotebookV34':'propPaperV34',-.15,top+.014,0,.19,.030,.25,.1);q('propCupV34',.14,top+.043,-.03,.075,.085,.075);}
   if(o.visualStartV34&&PROP_DOCS_V34[o.k]&&!STORAGE_ART_V34[o.k]){
@@ -54,7 +56,7 @@ function propVisualObjectsV34(objects,now){
   }
   if(o.eggOnV33&&ACTIVE_EQUIPMENT_V34.has(o.k)&&d2<49){const width=(B.max[0]-B.min[0])*o.sc[0],cx=(B.min[0]+B.max[0])*.5*o.sc[0],cz=(B.min[2]+B.max[2])*.5*o.sc[2];for(const f of equipmentMotionV34(o.k,age,width,height,depth,front,cx,cz))q(f.k,f.x,o.y+B.min[1]*o.sc[1]+f.y,f.z,f.w,f.h,f.d,f.rot);}
   if(PROP_ELECTRIC_V34.has(o.k)&&o.visualStartV34){
-   q(o.eggOnV33?'propLedV34':'propRedV34',.065,o.y+height*.72,front+.018,.058,.058,.042);q('propSwitchV34',-.064,o.y+height*.72,front+.018,.075,.095,.042,o.eggOnV33?0:Math.PI);
+   if(o.k==='freezer'){for(const [k,x,w,h,d] of [[o.eggOnV33?'propLedV34':'propRedV34',.065,.058,.058,.042],['propSwitchV34',-.064,.075,.095,.042]]){const pose=freezerAttachmentV34(o,x,front+.018,now);out.push({k,...pose,y:o.y+height*.72,sc:[w,h,d],cosmeticV34:true});}}else if(o.k!=='serverrack'){q(o.eggOnV33?'propLedV34':'propRedV34',.065,o.y+height*.72,front+.018,.058,.058,.042);q('propSwitchV34',-.064,o.y+height*.72,front+.018,.075,.095,.042,o.eggOnV33?0:Math.PI);}
    if(['transformer','generator','panel','pump'].includes(o.k)&&age>=0&&age<.65){
     for(let j=0;j<7;j++){const t=j*2.399,life=.32+j%3*.12,fade=1-age/life;if(fade<=0)continue;
      const rad=.025+.52*age,dy=(.45+(j%4)*.30)*age-1.9*age*age;

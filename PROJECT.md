@@ -55,3 +55,6 @@ Optional separate CC0 furniture pack and server-authoritative survivor-only seat
 
 ## 34.14 Research detail
 Separate CC0 research pack, imported meshes near player and original static silhouettes at distance. Articulated storage retains original moving parts and receives clipped imported front geometry, while glass specimen chambers keep their original animated shell and gain imported equipment. Source metadata records failures. No changes to model.bin or furniture pack.
+
+## 34.15 Containment detail
+Freezer controls share door hinge transform. Existing creature LOD geometry is transformed once into a curled specimen, recolored, with translucent capsule shell and subtle float. Rack-specific cached labels and five diagnostic trace patterns. No binary asset changes; local cosmetic effects only.
