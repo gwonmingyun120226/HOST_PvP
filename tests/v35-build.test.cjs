@@ -94,3 +94,10 @@ test('built page loads detailed prop geometry before effects and preserves picka
 test('render pipeline uses asynchronous GPU focus and spatial scene lookup',()=>{
  const fs=require('node:fs'),c=fs.readFileSync('src-v34/assets/client-3.js','utf8');assert.ok(c.includes('gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0)'));assert.ok(c.includes('gl.getBufferSubData(gl.PIXEL_PACK_BUFFER'));assert.ok(!c.includes('gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)'));assert.ok(c.includes('nearbySceneV34(p.f,p.x,30)'));assert.ok(c.includes('expandStoragePropsV34(objects,now)'));
 });
+
+test('furniture collision follows its actual footprint, not entire navigation cells',()=>{
+ const w=require('../src-v34/world.js')(),{furnitureWallV34}=require('../src-v34/assets/furniture-collision.js');
+ let freed=0,blocked=0;
+ for(const r of w.rings)for(const o of r.interiorV30){const x=o.centerX,y=o.centerY,t=r.grid[Math.floor(y)][Math.floor(x)];assert.ok(furnitureWallV34(r,x,y,t));blocked++;for(const [a,b] of o.cells)for(const dx of [.04,.96])for(const dy of [.04,.96])if(!furnitureWallV34(r,a+dx,b+dy,2))freed++;}
+ assert.ok(blocked>200);assert.ok(freed>100);
+});
