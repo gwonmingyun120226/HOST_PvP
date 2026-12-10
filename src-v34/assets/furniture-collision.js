@@ -12,9 +12,11 @@ function buildFurnitureCollisionV34(rings,specs){
   for(const o of r.interiorV30||[]){const m=specs[o.kind];if(!m)continue;add(o.centerX,o.centerY,o.rot,Math.max(.06,m.w-.012),Math.max(.06,m.d-.012),o.cells,o.kind);}
   for(const s of r.spots||[]){if(s.kind!=='cabinet'&&s.kind!=='drawer')continue;const x=Math.floor(s.x),y=Math.floor(s.y);if(r.grid[y]?.[x]!==2)continue;
    const up=s.r?.y0===1,rot=up?0:Math.PI,kind=s.r?.kind||'office',work=['office','lab','specimen','workshop','cooling','power'].includes(kind),cargo=['cargo','storage','logistics','dock'].includes(kind);
-   const w=s.kind==='cabinet'?.50:work?.94:cargo?.80:kind==='cafeteria'?.70:.70,d=s.kind==='cabinet'?.41:cargo?.59:work?.58:.45;
+   const w=s.kind==='cabinet'?.50:work?.94:cargo?.80:kind==='cafeteria'?.70:.70,d=s.kind==='cabinet'?.307:cargo?.59:work?.58:.45;
    add(s.x,s.y,rot,w,d,[[x,y]],s.kind,s);
   }
+  // Fixed lobby table and chairs use the same dimensions as buildScene().
+  for(const a of r.rooms)if(a.kind==='lobby'){const up=a.y0===1,x=a.x0+4.5,y=6.5+(up?-3.9:3.9);add(x,y,0,1.32,.45,[[a.x0+4,up?2:10]],'table');for(const j of [-1,1])add(x+j*.9,y,j>0?-Math.PI/2:Math.PI/2,.228,.252,[],'chair_dine');}
   // Keep fixed beds, lift structures, and warehouse racks on their existing colliders.
   r.furnitureCollisionV34={bins,managed};
  }

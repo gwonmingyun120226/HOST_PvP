@@ -8,7 +8,7 @@ const STORAGE_ART_V34={
  medcab:{type:'med',front:.275,width:.67},
  freezer:{type:'freezer',front:.41,width:1.06}
 };
-const STORAGE_ART_NAMES_V34=Object.keys(STORAGE_ART_V34);
+const STORAGE_ART_NAMES_V34=Object.keys(STORAGE_ART_V34),STORAGE_GPU_KEYS_V34={};
 function storageComponentsV34(v,ix){
  const n=v.length/8,parent=Array.from({length:n},(_,i)=>i),root=i=>{while(parent[i]!==i){parent[i]=parent[parent[i]];i=parent[i];}return i;},join=(a,b)=>{a=root(a);b=root(b);if(a!==b)parent[a]=b;},positions=new Map();
  for(let j=0;j<n;j++){let k=[0,1,2].map(i=>Math.round(v[j*8+i]*1e5)).join(',');if(positions.has(k))join(j,positions.get(k));else positions.set(k,j);}
@@ -21,7 +21,7 @@ function storageClipV34(poly,axis,bound,sign){
 }
 // Split a triangle by a convex region, preserving source UVs, material, and normals.
 function storagePartitionV34(poly,planes){
- let inside=poly,out=[];for(const [axis,bound,sign] of planes){if(inside.length<3)break;const outside=storageClipV34(inside,axis,bound,-sign);if(outside.length>=3)out.push(outside);inside=storageClipV34(inside,axis,bound,sign);}
+ let inside=poly,out=[];for(const [axis,bound,sign] of planes){if(inside.length<3)break;if(inside.every(v=>Math.abs(v[axis]-bound)<1e-8))continue;const outside=storageClipV34(inside,axis,bound,-sign);if(outside.length>=3)out.push(outside);inside=storageClipV34(inside,axis,bound,sign);}
  return {inside:inside.length>=3?inside:[],outside:out};
 }
 function storagePartIndexV34(name,g,mat){
@@ -60,7 +60,7 @@ function initStorageArtV34(meta,buf,start){
   const parts=model.parts.map(([mat,v,idx])=>({mat,material:meta.mats[mat].name,v:new Float32Array(buf.slice(start+v[0],start+v[0]+v[1])),ix:new Uint32Array(buf.slice(start+idx[0],start+idx[0]+idx[1]))}));
   const split=splitStorageMeshV34(name,parts),upload=groups=>Object.entries(groups).flatMap(([mat,g])=>g.ix.length?makeMesh(g.v,g.ix,Number(mat)):[]);
   gpu['storage34_'+name+'_body']=upload(split.body);
-  for(const [i,g] of Object.entries(split.parts))gpu['storage34_'+name+'_'+i]=upload(g);
+  STORAGE_GPU_KEYS_V34[name]=[];for(const [i,g] of Object.entries(split.parts)){const k='storage34_'+name+'_'+i;gpu[k]=upload(g);if(gpu[k].length)STORAGE_GPU_KEYS_V34[name].push(k);}
  }
 }
 function storageSelectedV34(o,player,angle,lookPitch){
@@ -80,7 +80,7 @@ function articulatedStorageV34(o,now){
  const u=storageOpenV34(o.eggOnV33,now-o.visualStartV34/1000);if(u<.001)return null;
  const slot=o.activePartV34||0,co=Math.cos(o.rot),si=Math.sin(o.rot),parts=[{...o,k:body,propParentV34:o}];
  const put=(k,x,y,z,sx,sy,sz,rot=0)=>parts.push({k,x:o.x+x*co+z*si,z:o.z-x*si+z*co,y:o.y+y,rot:o.rot+rot,sc:[sx,sy,sz],propParentV34:o});
- const partKeys=Object.keys(gpu).filter(k=>k.startsWith('storage34_'+o.k+'_')&&k!==body);
+ const partKeys=STORAGE_GPU_KEYS_V34[o.k]||[];
  for(const k of partKeys){let i=Number(k.slice(k.lastIndexOf('_')+1)),q={...o,k,propParentV34:o};if(i===slot){
    if(cfg.type==='lid'){q.rxV34=-u*1.62;q.pivotV34=cfg.hinge;}
    else if(cfg.type==='drawer'){const d=.29*u;q.x+=si*d;q.z+=co*d;}
