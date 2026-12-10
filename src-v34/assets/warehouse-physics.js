@@ -17,43 +17,90 @@ function cratePoseV34(b){
  }
  return {x:b.sx+(b.tx-b.sx)*u,y:b.sy+(b.ty-b.sy)*u,bottom};
 }
-function crateWallV34(r,x,y){return (r.cratesV34||[]).some(b=>{if(b.age<0)return false;let q=cratePoseV34(b);const hit=(X,Y)=>{const dx=((x-X+r.size/2)%r.size+r.size)%r.size-r.size/2;return Math.abs(dx)<=b.w/2&&Math.abs(y-Y)<=b.d/2;};return hit(b.tx,b.ty)||(q.bottom<1.7&&hit(q.x,q.y));});}
+function activeCratesV34(r){return r.activeCratesV34||r.cratesV34||[];}
+function crateWallV34(r,x,y){return activeCratesV34(r).some(b=>{if(b.age<0)return false;let q=cratePoseV34(b);const hit=(X,Y)=>{const dx=((x-X+r.size/2)%r.size+r.size)%r.size-r.size/2;return Math.abs(dx)<=b.w/2&&Math.abs(y-Y)<=b.d/2;};return hit(b.tx,b.ty)||(q.bottom<1.7&&hit(q.x,q.y));});}
 function crateOccupiedV34(b,players,f,pos=b){const minX=Math.min(b.sx,pos.tx)-b.w/2-.24,maxX=Math.max(b.sx,pos.tx)+b.w/2+.24,minY=Math.min(b.sy,pos.ty)-b.d/2-.24,maxY=Math.max(b.sy,pos.ty)+b.d/2+.24;return players.some(q=>q&&q.f===f&&!(q.life<=0)&&!q.escaped&&!q.out&&!q.hidden&&q.x>minX&&q.x<maxX&&q.y>minY&&q.y<maxY);}
-function startCrateV34(r,b,players,f){if(!b||b.age>=0)return false;let landings=(b.landings||[b]).slice();const actor=players[0];if(actor&&actor.f===f)landings.sort((a,c)=>Math.hypot(c.tx-actor.x,c.ty-actor.y)-Math.hypot(a.tx-actor.x,a.ty-actor.y));let pos=landings.find(q=>!crateOccupiedV34(b,players,f,q)&&!(r.cratesV34||[]).some(other=>other!==b&&other.age>=0&&Math.abs(other.tx-q.tx)<(other.w+b.w)/2&&Math.abs(other.ty-q.ty)<(other.d+b.d)/2));if(!pos)return false;b.tx=pos.tx;b.ty=pos.ty;b.age=0;return true;}
-function tickCratesV34(rings,dt,onLand){for(let [f,r] of rings.entries())for(let b of r.cratesV34||[]){let end=crateEndV34(b);if(b.age<0||b.age>=end)continue;let previous=b.age;b.age=Math.min(end,b.age+Math.max(0,dt));if(previous<crateImpactV34(b)&&b.age>=crateImpactV34(b)&&onLand)onLand(f,b);}}
+function crateLandingsV34(b,actor){
+ const list=(b.landings||[b]).slice();
+ if(b.rackIndex!==undefined&&actor){
+  const side=Math.sign(actor.y-b.sy);
+  return list.filter(q=>Math.sign(q.ty-b.sy)===side);
+ }
+ return list;
+}
+function startCrateV34(r,b,players,f){
+ if(!b||b.age>=0)return false;
+ const actor=players[0],landings=crateLandingsV34(b,actor?.f===f?actor:null);
+ const pos=landings.find(q=>!crateOccupiedV34(b,players,f,q)&&!activeCratesV34(r).some(other=>other!==b&&other.age>=0&&Math.abs(other.tx-q.tx)<(other.w+b.w)/2+.03&&Math.abs(other.ty-q.ty)<(other.d+b.d)/2+.03));
+ if(!pos)return false;
+ b.tx=pos.tx;b.ty=pos.ty;b.age=0;if(r.activeCratesV34)r.activeCratesV34.push(b);return true;
+}
+function tickCratesV34(rings,dt,onLand){for(let [f,r] of rings.entries())for(let b of activeCratesV34(r)){let end=crateEndV34(b);if(b.age<0||b.age>=end)continue;let previous=b.age;b.age=Math.min(end,b.age+Math.max(0,dt));if(previous<crateImpactV34(b)&&b.age>=crateImpactV34(b)&&onLand)onLand(f,b);}}
 function crateAimV34(r,p,pitch=null,only=null){
  let best=null,score=Infinity;
  if(!r||!p||!Number.isFinite(p.a))return null;
  for(let b of r.cratesV34||[]){
-  if(b.age>=0||only&&b!==only)continue;
+  if(b.age>=0||only&&b!==only||b.rackIndex!==undefined&&!crateLandingsV34(b,p).length)continue;
   const dx=((b.sx-p.x+r.size/2)%r.size+r.size)%r.size-r.size/2,dy=b.sy-p.y,d=Math.hypot(dx,dy);
-  if(d>2.15||d<.05)continue;
+  if(d>(b.rackIndex!==undefined?2.35:2.15)||d<.05)continue;
   const a=Math.atan2(dy,dx)-p.a,ang=Math.abs(Math.atan2(Math.sin(a),Math.cos(a)));
   if(d>.7&&ang>(only?1.15:d<1.0?1.05:.90))continue;
   const room=r.rooms.find(q=>b.sx>=q.x0&&b.sx<q.x1&&b.sy>=q.y0&&b.sy<q.y1+1);
-  if(!room||p.x<room.x0||p.x>=room.x1||p.y<room.y0||p.y>=room.y1+1)continue;
+  if(b.rackIndex===undefined&&(!room||p.x<room.x0||p.x>=room.x1||p.y<room.y0||p.y>=room.y1+1))continue;
   let blocked=false;
-  for(let l=.15;l<d-.65;l+=.10){let x=Math.floor(((p.x+dx*l/d)%r.size+r.size)%r.size),y=Math.floor(p.y+dy*l/d);if([1,3,4].includes(r.grid[y]?.[x])){blocked=true;break;}}
+  for(let l=.15;l<d-.65;l+=.10){let x=Math.floor(((p.x+dx*l/d)%r.size+r.size)%r.size),y=Math.floor(p.y+dy*l/d);if([1,3,4].includes(r.grid[y]?.[x])||(r.grid[y]?.[x]===2&&b.rackIndex!==undefined&&!(y===Math.floor(b.rackY)&&Math.abs(x+.5-b.rackX)<b.rackLen/2+.01))){blocked=true;break;}}
   if(blocked)continue;
   const eye=p.eyeV34??.82,elev=Math.atan2(b.raised+b.h/2-eye,Math.max(.2,d)),err=Number.isFinite(pitch)?Math.abs(elev-pitch):0;
-  if(err>(d<1.0?1.2:.95))continue;
-  const sc=ang*2+err*.40+d*.25;if(sc<score){score=sc;best=b;}
+  if(err>(b.rackIndex!==undefined?(only?.42:.26):(d<1.0?1.2:.95)))continue;if(b.rackIndex!==undefined&&!only&&ang>.34)continue;
+  const sc=ang*2+err*(b.rackIndex!==undefined?2:.40)+d*.25;if(sc<score){score=sc;best=b;}
  }
  return best;
 }
 // Find a collision-free, directly aimed test position without modifying crate state.
 function crateTestViewV34(r,solid){
- for(const b of r.cratesV34||[]){
+ for(const b of (r.cratesV34||[]).slice().sort((a,b)=>Math.abs(a.sx-43.5)+Math.abs(a.sy-6.5)*3+Math.abs(a.raised-1.02)-Math.abs(b.sx-43.5)-Math.abs(b.sy-6.5)*3-Math.abs(b.raised-1.02))){
   if(b.age>=0)continue;
   for(const d of [1.35,1.6,1.85,2.05])for(let k=0;k<32;k++){
    const a=k*Math.PI/16,x=b.sx-d*Math.cos(a),y=b.sy-d*Math.sin(a);
    if([[-.20,-.20],[-.20,.20],[.20,-.20],[.20,.20],[0,0]].some(([dx,dy])=>solid(x+dx,y+dy)))continue;
    const p={f:3,x,y,a,life:2},pitch=Math.atan2(b.raised+b.h/2-.82,d);
    if(crateAimV34(r,p,pitch,b)!==b)continue;
-   if(!(b.landings||[b]).some(q=>!crateOccupiedV34(b,[p],3,q)))continue;
+   if(!crateLandingsV34(b,p).some(q=>!crateOccupiedV34(b,[p],3,q)))continue;
    return {...p,pitch,crateIndex:b.i};
   }
  }
  return null;
 }
-if(typeof module==='object'&&module.exports)module.exports={crateImpactV34,crateTestViewV34,crateEndV34,cratePoseV34,crateWallV34,crateOccupiedV34,startCrateV34,tickCratesV34,crateAimV34};
+// Exact original rack carton geometry, shared with rackMesh().
+function rackCartonSpecsV34(variant){
+ const specs=[];
+ for(const y of [.13,.94,1.76,2.57])for(let j=0;j<2;j++){
+  if((variant+Math.round(y*10)+j)%9===0)continue;
+  specs.push({slot:specs.length,j,x:-.23+j*.46,y:y+.08,z:(j%2)*.06-.03,w:.41,h:.31+((variant+j+Math.round(y*10))%3)*.13,d:.65,material:(j+variant)%3?'carton':'carton2'});
+ }
+ return specs;
+}
+function layoutRackCratesV34(rings){
+ for(const [f,r] of rings.entries()){
+  r.cratesV34=[];r.activeCratesV34=[];
+  if(f!==3)continue;
+  for(const [rackIndex,rack] of (r.racks||[]).entries()){
+   rack.cartonsV34=[];
+   for(const spec of rackCartonSpecsV34(rack.variant)){
+    const sx=rack.x+spec.x*rack.len,sy=rack.y+spec.z,w=spec.w*rack.len,d=spec.d,landings=[];
+    for(const side of [-1,1]){
+     const tx=sx,ty=rack.y+side*.99;
+     // Entire landed carton footprint must be in open aisle, not inside a rack, wall, lift or item.
+     if([[-1,-1],[-1,1],[1,-1],[1,1],[0,0]].some(([a,b])=>r.grid[Math.floor(ty+b*d/2)]?.[Math.floor(tx+a*w/2)]!==0))continue;
+     if((r.lifts||[]).some(x=>Math.abs(x-tx)<1.25&&Math.abs(ty-6.5)<1.25))continue;
+     if((r.spots||[]).some(s=>Math.hypot(s.x-tx,s.y-ty)<.65))continue;
+     landings.push({tx,ty});
+    }
+    const first=landings[0]||{tx:sx,ty:sy};
+    const b={i:r.cratesV34.length,rackIndex,rackX:rack.x,rackY:rack.y,rackLen:rack.len,slot:spec.slot,variant:rack.variant,sx,sy,...first,landings,w,d,h:spec.h,raised:spec.y,rot:0,sc:1,cx:0,cy:0,cz:0,age:-1};
+    rack.cartonsV34.push(b);r.cratesV34.push(b);
+   }
+  }
+ }
+}
+if(typeof module==='object'&&module.exports)module.exports={layoutRackCratesV34,rackCartonSpecsV34,crateLandingsV34,activeCratesV34,crateImpactV34,crateTestViewV34,crateEndV34,cratePoseV34,crateWallV34,crateOccupiedV34,startCrateV34,tickCratesV34,crateAimV34};

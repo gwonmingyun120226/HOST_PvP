@@ -38,18 +38,17 @@ test('real game server responds and room API still works',async t=>{
   assert.equal(state.status,'playing');
 });
 
-const {crateAimV34,crateEndV34,cratePoseV34,tickCratesV34}=require('../src-v34/assets/warehouse-physics.js');
+const {crateAimV34,crateEndV34,cratePoseV34,tickCratesV34,crateTestViewV34}=require('../src-v34/assets/warehouse-physics.js');
 
 test('actual server accepts E action on a reachable warehouse crate',()=>{
  const {create,join,act,rooms}=require('../.host-v34/server.js');
  const r=create();
  try{
  const p=join(r,'survivor','physics test');for(let i=0;i<3;i++)join(r,'survivor','test '+i);join(r,'hunter','hunter');
- const ring=r.w.rings[3];let found=null;
- outer:for(const b of ring.cratesV34){for(let d of [1.2,1.5,1.8,2])for(let k=0;k<32;k++){let a=k*Math.PI/16,x=b.sx-d*Math.cos(a),y=b.sy-d*Math.sin(a);if(r.w.solid(3,x,y)||r.w.solid(3,x-.19,y-.19)||r.w.solid(3,x+.19,y+.19))continue;const candidate={f:3,x,y,a,life:2};if(crateAimV34(ring,candidate,null,b)&&!require('../src-v34/assets/warehouse-physics.js').crateOccupiedV34(b,[candidate],3)){found={b,candidate};break outer;}}}
+ const ring=r.w.rings[3],view=crateTestViewV34(ring,(x,y)=>r.w.solid(3,x,y)),found=view?{b:ring.cratesV34[view.crateIndex],candidate:view}:null;
  assert.ok(found,'no reachable crate found');Object.assign(p,found.candidate,{wake:0,respawn:0,stun:0,cab:null,lift:null,hidden:false});
  for(const q of r.players)if(q!==p)q.f=0;
  act(r,p,'e',0,{type:'crate34',i:found.b.i,f:3});
- assert.equal(found.b.age,0);tickCratesV34(r.w.rings,crateEndV34(found.b)+.1);assert.equal(cratePoseV34(found.b).bottom,0);
+ assert.equal(found.b.age,0);assert.equal(ring.activeCratesV34.length,1);assert.equal(require('../.host-v34/server.js').snapshot(r,p).rackCratesV34[3].length,1);tickCratesV34(r.w.rings,crateEndV34(found.b)+.1);assert.equal(cratePoseV34(found.b).bottom,0);
  }finally{rooms.delete(r.code);}
 });

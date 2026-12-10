@@ -25,3 +25,6 @@ No gameplay changes intended; browser and warehouse/E-key behavior require direc
 
 ## 34.4 Warehouse physics
 Gravity 9.81, two damped bounces, shared authoritative hitboxes and first-impact sound. Warehouse test mode spawns facing a reachable raised crate. E remains interaction for survivors and attack for infected; both roles are blocked by the landed box. Model archive unchanged.
+
+## 34.5 Existing warehouse shelf carton physics
+Replace auxiliary room test boxes with the exact existing high-bay rack cartons. Shared shelf geometry defines the original carton positions, dimensions and labels. Near/changed racks render independently while distant untouched racks retain the original batched mesh. Only activated carton IDs and positions are replicated; static rack frames stay solid. E pulls an available carton into the player's side aisle, then gravity and damped impacts apply.

@@ -1,4 +1,4 @@
-const {crateWallV34}=require('./assets/warehouse-physics.js');
+const {crateWallV34,layoutRackCratesV34}=require('./assets/warehouse-physics.js');
 module.exports=function world(){
 const cfg=[{n:'A',size:144,color:'#65c1e8',kinds:['lobby','medbay','office','control','cafeteria','storage','locker','office','observe','storage','comms','locker']},{n:'B',size:168,color:'#d9ba75',kinds:['lab','surgery','server','cold','hall','decon','lab','specimen','storage','office','lab','server']},{n:'C',size:144,color:'#e17675',kinds:['power','workshop','cooling','containment','storage','shelter','power','workshop','cargo','locker','cooling','storage']},{n:'D',size:204,color:'#76d5a3',kinds:['logistics','cargo','workshop','storage','comms','office','observe','shelter','dock','storage','cargo','locker']}];
 const safeKinds=new Set(['medbay','shelter','decon','control']),tools=['key','crowbar','pistol','hammer'],mats=['capsule','cure','stab'];let rings=[],stage=0;
@@ -146,35 +146,7 @@ function layoutV30(rings){
  }
  }
 }
-function layoutCratesV34(rings){
- for(let [f,r] of rings.entries()){
-  r.cratesV34=[];
-  if(f!==3)continue;
-  const m=INTERIOR_SPECS_V30.crate;
-  if(!m)throw Error('Missing crate model');
-  const n=r.size,g=r.grid,dirs=[[1,0],[-1,0],[0,1],[0,-1]],reserved=new Set();
-  const sc=m.sc*Math.min(1,.56/m.w,.56/m.d,.43/m.h),w=m.w*sc/m.sc,d=m.d*sc/m.sc,h=m.h*sc/m.sc;
-  function flood(extra){const root=6*n+Math.floor(r.lifts[0]),q=[root],seen=new Set(q);for(let i=0;i<q.length;i++){let k=q[i],x=k%n,y=Math.floor(k/n);for(let [dx,dy] of dirs){let X=x+dx,Y=y+dy,id=Y*n+X;if(X<0||X>=n||Y<0||Y>=13||seen.has(id)||reserved.has(id)||extra.has(id)||![0,3,4].includes(g[Y]?.[X]))continue;seen.add(id);q.push(id);}}return seen;}
-  function access(s,seen){let x=Math.floor(s.x),y=Math.floor(s.y);return dirs.some(([dx,dy])=>seen.has((y+dy)*n+x+dx));}
-  function safe(ids,before){let blocked=new Set(ids),after=flood(blocked);return ids.every(id=>before.has(id))&&[...before].every(id=>blocked.has(id)||after.has(id))&&r.spots.every(s=>!access(s,before)||access(s,after));}
-  for(let [ri,a] of r.rooms.entries()){
-   if(!['storage','cargo','logistics'].includes(a.kind))continue;
-   let before=flood(new Set()),candidates=[];
-   const inside=(x,y)=>x>a.x0&&x<a.x1-1&&y>=a.y0&&y<=a.y1&&g[y]?.[x]===0&&!reserved.has(y*n+x)&&Math.abs(x-a.doorX)>=2;
-   const clear=(x,y)=>!r.spots.some(s=>s.r===a&&Math.hypot(s.x-x-.5,s.y-y-.5)<.9);
-   const supports=r.interiorV30.filter(o=>o.room===ri&&['crate','cratestack'].includes(o.kind));
-   for(let o of supports){let spec=INTERIOR_SPECS_V30[o.kind];if(spec.h>1.25||spec.w<w*.9||spec.d<d*.9)continue;let sx=o.cells.reduce((sum,c)=>sum+c[0]+.5,0)/o.cells.length,sy=o.cells[0][1]+.5;for(let [dx,dy] of dirs){let tx=sx+dx,ty=sy+dy,x=Math.floor(tx),y=Math.floor(ty);if(!inside(x,y)||!clear(x,y)||Math.abs(tx-x-.5)>.01)continue;candidates.push({sx,sy,tx,ty,raised:spec.h+.015,rot:o.rot,ids:[y*n+x],base:false});}}
-   // Fallback: create a dedicated two-crate stack and adjacent landing tile, rather than requiring a pre-existing crate in the narrow storage layout.
-   for(let y=a.y0;y<=a.y1;y++)for(let x=a.x0+1;x<a.x1-1;x++){if(!inside(x,y)||!clear(x,y))continue;for(let [dx,dy] of dirs){let X=x+dx,Y=y+dy;if(!inside(X,Y)||!clear(X,Y))continue;candidates.push({sx:x+.5,sy:y+.5,tx:X+.5,ty:Y+.5,raised:h+.015,rot:a.y0===1?0:Math.PI,ids:[y*n+x,Y*n+X],base:true});}}
-   const c=candidates.find(c=>safe(c.ids,before));if(!c)continue;
-   const {ids,...pos}=c,allIds=new Set(ids),landings=[{tx:c.tx,ty:c.ty}];
-   for(let alt of candidates){if(alt.sx!==c.sx||alt.sy!==c.sy||alt.base!==c.base||landings.some(q=>q.tx===alt.tx&&q.ty===alt.ty))continue;let combined=[...new Set([...allIds,...alt.ids])];if(!safe(combined,before))continue;landings.push({tx:alt.tx,ty:alt.ty});for(let id of alt.ids)allIds.add(id);}
-   r.cratesV34.push({i:r.cratesV34.length,...pos,landings,w,d,h,sc,cx:m.cx,cy:m.cy,cz:m.cz,age:-1});
-   for(let id of allIds)reserved.add(id);
-   if(c.base)g[Math.floor(c.sy)][Math.floor(c.sx)]=2;
-  }
- }
-}
+function layoutCratesV34(rings){layoutRackCratesV34(rings);}
 function build(){rings=cfg.map((c,f)=>{if(f===1||f===3)return expandWarehouse(enhanceDeck(irregularDeck(c,f),f),f);const grid=Array.from({length:13},()=>Array(c.size).fill(1)),rooms=[],spots=[];for(let y=5;y<=7;y++)grid[y].fill(0);for(let i=0;i<12;i++){let x=6+i*(Math.floor((c.size-12)/36)*3),w=8,upper=(f===0?i%2!==0:i%2===0),y0=upper?1:8,y1=upper?4:11;const kind=c.kinds[i],r={kind,x0:x,x1:x+w,y0,y1,doorX:x+4,doorY:upper?4:8,f,safe:safeKinds.has(kind)};rooms.push(r);for(let yy=y0;yy<=y1;yy++)for(let xx=x;xx<x+w;xx++)grid[yy][xx]=0;for(let xx=x;xx<x+w;xx++)grid[r.doorY][xx]=1;grid[r.doorY][r.doorX]=kind==='hall'?3:0;grid[y0===1?2:10][x+1]=2;grid[y0===1?2:10][x+6]=2;spots.push({x:x+1.5,y:upper?2.5:10.5,r,item:null,kind:'cabinet',searched:false});spots.push({x:x+6.5,y:upper?2.5:10.5,r,item:null,kind:'drawer',searched:false});}for(let i=0;i<12;i++){let old=rooms[i],upper=old.y0!==1,x=old.x0,w=8,y0=upper?1:8,y1=upper?4:11;let kind=(f===0?['observe','office','locker','storage','office','cafeteria']:f===1?['lab','office','specimen','server','storage','lab']:f===2?['storage','workshop','cooling','power','locker','workshop']:['storage','logistics','cargo','office','comms','storage'])[i%6];let r={kind,x0:x,x1:x+w,y0,y1,doorX:x+4,doorY:upper?4:8,f,safe:false};rooms.push(r);for(let yy=y0;yy<=y1;yy++)for(let xx=x;xx<x+w;xx++)grid[yy][xx]=0;for(let xx=x;xx<x+w;xx++)grid[r.doorY][xx]=1;grid[r.doorY][r.doorX]=0;grid[upper?2:10][x+1]=2;grid[upper?2:10][x+6]=2;spots.push({x:x+1.5,y:upper?2.5:10.5,r,item:null,kind:'cabinet',searched:false},{x:x+6.5,y:upper?2.5:10.5,r,item:null,kind:'drawer',searched:false});}for(let a of rooms.filter(a=>a.kind==='office')){let x=a.x0+5.4,y=a.y0===1?1.75:11.25;spots.push({x,y,r:a,item:null,kind:'drawer',searched:false,openLevel:0,anims:[0,0,0],itemSlot:0,maxDrawers:3});grid[Math.floor(y)][Math.floor(x)]=2;}for(let a of rooms){a.open=a.kind==='hall'?false:(f===0&&a.x0===6);a.broken=false;grid[a.doorY][a.doorX]=a.kind==='hall'?3:a.open?0:4;}return complexDeck({...c,grid,rooms,spots,lifts:[2.5,c.size/2+.5]},f);});let place=(id,f,k,slot=1)=>{let r=rings[f].rooms[k];rings[f].spots.find(s=>s.r===r&&s.kind===(slot?'drawer':'cabinet')).item=id;};place('key',0,2);place('crowbar',2,1);place('pistol',0,3);place('hammer',3,2);place('capsule',1,4);place('cure',1,6);place('stab',3,1);place('crossbow',0,5);place('tranq',2,4);for(let a of rings[0].rooms.filter(a=>a.kind==='medbay'))for(let x=a.x0+2;x<=a.x0+5;x++){rings[0].grid[1][x]=2;rings[0].grid[2][x]=2;}relocateV32(rings);layoutV30(rings);layoutCratesV34(rings);for(let r of rings)for(let a of r.rooms){if(a.kind==='lobby')r.grid[a.y0===1?2:10][a.x0+4]=2;} }
 function liftWallV33(r,x,y){
  const z=Math.abs(y-6.5);if(z>.965)return false;

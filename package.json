@@ -1,6 +1,6 @@
 {
   "name": "host-pvp",
-  "version": "0.34.4",
+  "version": "0.34.5",
   "private": true,
   "description": "HOST V34 Renewal — separated client, models and server",
   "scripts": {
