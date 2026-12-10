@@ -28,6 +28,9 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
   });
   console.log('WEBGL PROP SMOKE',JSON.stringify(results));
   assert.ok(results.docs>=2&&results.tray&&results.documentVisible);assert.ok(results.sparks>0);assert.ok(Object.values(results.meshParts).every(n=>n>=1));assert.equal(results.glError,0);assert.deepEqual(errors,[]);
-  fs.mkdirSync('browser-check',{recursive:true});await page.screenshot({path:'browser-check/prop-detail.png'});console.log('Browser smoke passed');
+  console.log('Browser smoke passed');
+  // A screenshot is diagnostic only; software WebGL may be too slow to capture it.
+  await page.evaluate(()=>{started=false;running=false;});
+  try{fs.mkdirSync('browser-check',{recursive:true});await page.screenshot({path:'browser-check/prop-detail.png',timeout:10000});}catch(e){console.warn('Optional screenshot unavailable:',e.message);}
  }finally{if(browser)await browser.close();child.kill();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
