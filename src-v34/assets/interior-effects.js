@@ -13,7 +13,7 @@ const PROP_ELECTRIC_V34=new Set(['transformer','generator','panel','pump','conso
 function propEffectKindV34(k){return PROP_DOCS_V34[k]?'document':PROP_ELECTRIC_V34.has(k)?'electric':['crate','cratestack','shelf','lockerrow','medcab'].includes(k)?'storage':'motion';}
 function activatePropVisualV34(o,now){
  o.visualStartV34=now;
- const record=recordV34(o.k,p.f,o.x,o.z,o.recordIndexV34||0);
+ const record=recordV34(o.k,p.f,o.x,o.z,(o.recordIndexV34||0)*16+(o.activePartV34||0));
  if(record){
   let panel=document.getElementById('propDocumentV34');
   if(!panel){panel=document.createElement('div');panel.id='propDocumentV34';Object.assign(panel.style,{position:'fixed',right:'5%',top:'19%',width:'min(320px,42vw)',padding:'18px',background:'#e1d9c4',color:'#272a2a',border:'2px solid #a09886',boxShadow:'0 12px 40px #0009',zIndex:'30',font:'14px/1.65 sans-serif',whiteSpace:'pre-line',pointerEvents:'none'});document.body.append(panel);}
@@ -41,7 +41,7 @@ function propVisualObjectsV34(objects,now){
   const B=asset.models[o.k],height=(B.max[1]-B.min[1])*o.sc[1],top=o.y+B.max[1]*o.sc[1],depth=(B.max[2]-B.min[2])*o.sc[2],front=B.max[2]*o.sc[2],age=now-(o.visualStartV34||-1000)/1000;
   const q=(k,x,y,z,w,h,d,rot=0)=>out.push({k,x:o.x+x*Math.cos(o.rot)+z*Math.sin(o.rot),z:o.z-x*Math.sin(o.rot)+z*Math.cos(o.rot),y,rot:o.rot+rot,sc:[w,h,d],cosmeticV34:true});
   if(d2<49&&PROP_CLUTTER_V34.has(o.k)){q('propPaperV34',-.15,top+.009,0,.19,.024,.25,.1);q('propCupV34',.14,top+.043,-.03,.075,.085,.075);}
-  if(o.visualStartV34&&PROP_DOCS_V34[o.k]){
+  if(o.visualStartV34&&PROP_DOCS_V34[o.k]&&!STORAGE_ART_V34[o.k]){
    const u=ease(Math.min(1,Math.max(0,age*3.5))),open=o.eggOnV33?u:1-u;
    if(open>.015){const filing=o.k==='filing',y=filing?o.y+height*.68:top+.02,z=filing?front-.10+.30*open:front*.45;
     if(filing)q('propTrayV34',0,y-.027,z,.34,.075,.32);
@@ -59,7 +59,7 @@ function propVisualObjectsV34(objects,now){
    }
   }
   if(o.visualStartV34&&o.k==='vending'){const u=storageOpenV34(o.eggOnV33,age);if(u>.02)q('inspectTokenV34',0,o.y+height*.20+.065*Math.sin(Math.PI*u),front+.11*u,.046,.018,.046,u*1.8);}
-  if(o.visualStartV34&&PROP_STORAGE_V34.has(o.k)&&!['crate','cratestack'].includes(o.k)){
+  if(o.visualStartV34&&PROP_STORAGE_V34.has(o.k)&&!STORAGE_ART_V34[o.k]){
    const u=storageOpenV34(o.eggOnV33,age);
    if(u>.02){let y=o.y+height*.58,z=front-.08+.27*u; q('propTrayV34',0,y,z,.29,.08,.28);q('propPaperV34',-.045,y+.052,z,.13,.018,.17,-.13);q(o.k==='medcab'?'pickupInjectorV34':'pickupCapsuleV34',.065,y+.062+.04*Math.sin(Math.PI*u),z,.052,.05,.11,.4);}
   }
@@ -68,21 +68,6 @@ function propVisualObjectsV34(objects,now){
  return out;
 }
 // Replace the original closed decorative crate only while inspecting; original collision is unchanged.
-function expandStoragePropsV34(objects,now){
- const out=[];
- for(const o of objects){
-  if(!o.visualStartV34||!['crate','cratestack'].includes(o.k)){out.push(o);continue;}
-  const u=storageOpenV34(o.eggOnV33,now-o.visualStartV34/1000),B=asset.models[o.k];if(u<.015||!B){out.push(o);continue;}
-  const w=(B.max[0]-B.min[0])*o.sc[0],d=(B.max[2]-B.min[2])*o.sc[2],h=(B.max[1]-B.min[1])*o.sc[1],x0=(B.min[0]+B.max[0])*.5*o.sc[0],z0=(B.min[2]+B.max[2])*.5*o.sc[2],base=o.y+B.min[1]*o.sc[1],co=Math.cos(o.rot),si=Math.sin(o.rot),height=o.k==='cratestack'?h*.54:h;
-  const put=(k,x,y,z,sx,sy,sz,rot=0)=>out.push({k,x:o.x+(x+x0)*co+(z+z0)*si,z:o.z-(x+x0)*si+(z+z0)*co,y,rot:o.rot+rot,sc:[sx,sy,sz],propParentV34:o});
-  if(o.k==='cratestack'){put('inspectCrateBodyV34',0,base+(h-height)*.5,0,w,h-height,d);put('inspectCrateLidV34',0,base+h-height,0,w,h-height,d);}
-  const cy=base+h-height*.50;put('inspectCrateBodyV34',0,cy,0,w,height,d);
-  put('inspectPackingV34',0,cy+.02,0,w*.75,height*.70,d*.73);
-  put('pickupCapsuleV34',-.09*w,cy+height*.24+.06*Math.sin(Math.PI*u),.03*d,w*.17,height*.15,d*.34,.45);
-  put('propPaperV34',.16*w,cy+height*.26,.10*d,w*.35,.022,d*.48,-.18);
-  put('inspectCrateLidV34',0,cy+height*.48+.13*u,-d*.68*u,w,height,d,.28*u);
- }
- return out;
-}
+function expandStoragePropsV34(objects,now){const out=[];for(const o of objects){const parts=STORAGE_ART_V34[o.k]?articulatedStorageV34(o,now):null;if(parts)out.push(...parts);else out.push(o);}return out;}
 if(typeof module==='object'&&module.exports)module.exports={drawerTravelV34,propEffectKindV34};
 

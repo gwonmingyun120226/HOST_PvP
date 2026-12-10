@@ -43,3 +43,6 @@ Reusable triangulated meshes with per-surface material, normalized normals/UV, b
 
 ## 34.10 Search and smooth
 Deterministic per-location documents, open decorative cargo crates with packing and contents, shelf/locker/medical search trays, item reveal motion. Cosmetic contents are not additional objective pickups. Async pixel pack/fence focus, scene spatial bins, spaced reflection faces, cached HUD inventory and post uniforms. Physical rack carton E/drop unchanged.
+
+## 34.11 Precise collision and original model articulation
+Grid remains reserved for navigation; exact rotated model footprint drives player collision. Original archive mesh triangles are partitioned at load into fixed bodies and articulated original lids, drawer fronts, handles and door leaves, preserving material indices, normals and UVs. No model.bin changes. Cosmetic opened furniture stays local; objective drawer states remain server authoritative.

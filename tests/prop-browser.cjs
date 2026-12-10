@@ -13,9 +13,9 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
    reset('free');running=true;
    function visit(kind){for(let f=0;f<scene.length;f++){const o=scene[f].find(q=>q.k===kind);if(!o)continue;const dx=Math.sin(o.rot),dy=Math.cos(o.rot);for(const d of [.85,1.1,1.45,1.8]){const x=o.x+dx*d,y=o.z+6.5+dy*d;if(solid(f,x,y))continue;p.f=f;p.x=x;p.y=y;p.a=Math.atan2(o.z+6.5-y,o.x-x);pitch=-.08;return o;}}throw Error('No accessible '+kind);}
    const f=visit('filing');interactPropV33({ref:f});f.visualStartV34=performance.now()-360;
-   let props=propVisualObjectsV34([f],performance.now()/1000);
+   let props=expandStoragePropsV34([f],performance.now()/1000);
    const docs=props.filter(o=>o.k==='propPaperV34').length;
-   const tray=props.some(o=>o.k==='propTrayV34');
+   const tray=props.some(o=>o.k==='propTrayV34')&&props.some(o=>o.k.startsWith('storage34_filing_')&&o.k!=='storage34_filing_body'&&(o.x!==f.x||o.z!==f.z));
    const panel=document.getElementById('propDocumentV34');
    const documentVisible=panel?.style.display==='block';
    render3D();
@@ -23,7 +23,7 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
    props=propVisualObjectsV34([transformer],performance.now()/1000);
    const sparks=props.filter(o=>o.k==='propSparkV34'||o.k==='propBlueV34').length;
    render3D();
-   const box=visit('cratestack');interactPropV33({ref:box});box.visualStartV34=performance.now()-650;const open=expandStoragePropsV34([box],performance.now()/1000);const storage={body:open.some(o=>o.k==='inspectCrateBodyV34'),lid:open.some(o=>o.k==='inspectCrateLidV34'),contents:open.some(o=>o.k==='inspectPackingV34'),record:recordV34(box.k,p.f,box.x,box.z,box.recordIndexV34).join('')!==recordV34(f.k,0,f.x,f.z,f.recordIndexV34).join('')};render3D();const meshParts=Object.fromEntries(['propPaperV34','propCupV34','propTrayV34','propSparkV34','pickupKeyV34'].map(k=>[k,gpu[k]?.length||0]));
+   const box=visit('cratestack');interactPropV33({ref:box});box.visualStartV34=performance.now()-650;const open=expandStoragePropsV34([box],performance.now()/1000);const storage={body:open.some(o=>o.k==='storage34_cratestack_body'),lid:open.some(o=>o.k==='storage34_cratestack_0'&&o.rxV34<0),contents:open.some(o=>o.k==='inspectPackingV34'),record:recordV34(box.k,p.f,box.x,box.z,box.recordIndexV34).join('')!==recordV34(f.k,0,f.x,f.z,f.recordIndexV34).join('')};const locker=visit('lockerrow');interactPropV33({ref:locker});locker.visualStartV34=performance.now()-650;const leaves=expandStoragePropsV34([locker],performance.now()/1000);storage.locker=leaves.some(o=>o.k.startsWith('storage34_lockerrow_')&&Math.abs(o.rot-locker.rot)>1);storage.originalMaterials=['crate','cratestack','filing','lockerrow','medcab','freezer'].every(k=>gpu['storage34_'+k+'_body']?.length&&gpu['storage34_'+k+'_0']?.length);render3D();const meshParts=Object.fromEntries(['propPaperV34','propCupV34','propTrayV34','propSparkV34','pickupKeyV34'].map(k=>[k,gpu[k]?.length||0]));
    return {docs,tray,documentVisible,sparks,storage,meshParts,asyncPick:!!focusReadBufferV34,glError:gl.getError()};
   });
   console.log('WEBGL PROP SMOKE',JSON.stringify(results));

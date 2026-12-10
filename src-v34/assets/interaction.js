@@ -4,7 +4,7 @@ let pendingEV34=null;function pressEV34(action='e'){if(!p||!running||liftRide||s
 function propFocusV33(o,ring){o=o.propParentV34||o;let egg=PROP_EGGS_V33[o.k];if(!egg||o.pickSpot||o.pickRoom||o.doorRoom||o.panelRoom||o.liftPod||o.drawerSpot||o.swingSpotV33)return null;
  return {type:'prop',ref:o,x:o.x,y:o.z+6.5,key:'prop:'+o.k+':'+o.x.toFixed(4)+':'+o.z.toFixed(4)+':'+o.y.toFixed(3)};}
 function interactPropV33(t){let o=t.ref,egg=PROP_EGGS_V33[o.k],now=performance.now();if(!egg||now-(o.eggAtV33??-1000)<550)return;
- o.eggAtV33=now;o.eggOnV33=!o.eggOnV33;activatePropVisualV34(o,now);say(o.eggOnV33?egg[1]:egg[2]);
+ o.eggAtV33=now;if(!o.eggOnV33&&STORAGE_ART_V34[o.k])o.activePartV34=storageSelectedV34(o,{...p,eyeV34:crouchY},p.a,pitch);o.eggOnV33=!o.eggOnV33;activatePropVisualV34(o,now);say(o.eggOnV33?egg[1]:egg[2]);
  if(egg[3]===2){beep(o.eggOnV33?510:330,o.eggOnV33?780:190,.14,.028,0,'triangle');noiseSfx(.20,.012,90,450);}
  else if(egg[3]===1){beep(710,430,.12,.03,0,'triangle');noiseSfx(.13,.025,100,1900);}
  else noiseSfx(.12,.018,90,900);

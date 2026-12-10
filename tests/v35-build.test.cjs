@@ -101,3 +101,10 @@ test('furniture collision follows its actual footprint, not entire navigation ce
  for(const r of w.rings)for(const o of r.interiorV30){const x=o.centerX,y=o.centerY,t=r.grid[Math.floor(y)][Math.floor(x)];assert.ok(furnitureWallV34(r,x,y,t));blocked++;for(const [a,b] of o.cells)for(const dx of [.04,.96])for(const dy of [.04,.96])if(!furnitureWallV34(r,a+dx,b+dy,2))freed++;}
  assert.ok(blocked>200);assert.ok(freed>100);
 });
+
+test('original triangle partition retains material indices and hinge axis',()=>{
+ const {storagePartitionV34,storageHingePoseV34,splitStorageMeshV34}=require('../src-v34/assets/storage-articulation.js');
+ const poly=[[0,0,0,0,0,1,0,0],[1,2,0,0,0,1,1,1],[0,2,0,0,0,1,0,1]],s=storagePartitionV34(poly,[[1,1,1]]);assert.ok(s.inside.every(v=>v[1]>=1)&&s.outside.flat().every(v=>v[1]<=1));
+ const a=storageHingePoseV34({x:3,z:4,rot:0,sc:[.5,.5,.5]},-.5,.3,Math.PI/2),x=-.25,z=.15;assert.ok(Math.abs(a.x+z- (3+x))<1e-8);assert.ok(Math.abs(a.z-x-(4+z))<1e-8);
+ const mesh=splitStorageMeshV34('crate',[{mat:2,material:'k_frame',v:new Float32Array(poly.flat()),ix:new Uint32Array([0,1,2])}]);assert.ok(mesh.body[2].ix.length&&mesh.parts[0][2].ix.length);
+});
