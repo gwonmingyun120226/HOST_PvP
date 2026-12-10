@@ -1,0 +1,96 @@
+(function installV34(){
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const hp=path.join(__dirname,'HOST_PvP.html'),wp=path.join(__dirname,'world.js'),sp=path.join(__dirname,'server.js');
+let html=fs.readFileSync(hp,'utf8'),world=fs.readFileSync(wp,'utf8'),server=fs.readFileSync(sp,'utf8');
+if(html.includes('WAREHOUSE PHYSICS · V34'))return;
+if(!html.includes('FACILITY INTERACTION · V33'))throw Error('V33 required');
+function exact(s,a,b){if(s.split(a).length!==2)throw Error('V34 anchor '+a.slice(0,140));return s.replace(a,()=>b);}
+const H=(a,b)=>{html=exact(html,a,b);},W=(a,b)=>{world=exact(world,a,b);},S=(a,b)=>{server=exact(server,a,b);};
+function layoutCratesV34(rings){
+ for(let [f,r] of rings.entries()){
+  r.cratesV34=[];
+  if(f!==3)continue;
+  const m=INTERIOR_SPECS_V30.crate;
+  if(!m)throw Error('Missing crate model');
+  const reserved=new Set();
+  const sc=m.sc*Math.min(1,.56/m.w,.56/m.d,.43/m.h);
+  const w=m.w*sc/m.sc,d=m.d*sc/m.sc,h=m.h*sc/m.sc;
+  for(let [ri,a] of r.rooms.entries()){
+   if(!['storage','cargo','logistics'].includes(a.kind))continue;
+   const supports=r.interiorV30.filter(o=>o.room===ri&&['crate','cratestack'].includes(o.kind)).sort((u,v)=>(u.kind==='crate'?0:1)-(v.kind==='crate'?0:1));
+   let found=false;
+   for(let o of supports){
+    const spec=INTERIOR_SPECS_V30[o.kind],sx=o.cells.reduce((s,c)=>s+c[0]+.5,0)/o.cells.length,sy=o.cells[0][1]+.5;
+    if(spec.h>1.25||spec.w<w*.9||spec.d<d*.9)continue;
+    for(let [dx,dy] of [[0,a.y0===1?1:-1],[1,0],[-1,0]]){
+     const tx=sx+dx,ty=sy+dy,cx=Math.floor(tx),cy=Math.floor(ty),id=cy*r.size+cx;
+     if(cx<=a.x0||cx>=a.x1-1||cy<=a.y0||cy>=a.y1||r.grid[cy]?.[cx]!==0||reserved.has(id)||Math.abs(tx-a.doorX-.5)<1.25)continue;
+     if(Math.abs(tx-(cx+.5))>.01)continue;
+     if(r.spots.some(s=>s.r===a&&Math.hypot(s.x-tx,s.y-ty)<1.2))continue;
+     // Preserve alternate paths and avoid reserving the sole access to any currently reachable tile.
+     function reachable(block){const q=[[a.doorX,a.doorY]],seen=new Set([a.doorY*r.size+a.doorX]);for(let i=0;i<q.length;i++){let [x,y]=q[i];for(let [u,v] of [[1,0],[-1,0],[0,1],[0,-1]]){let X=x+u,Y=y+v,k=Y*r.size+X;if(X<a.x0||X>=a.x1||Y<a.y0||Y>a.y1||seen.has(k)||reserved.has(k)||k===block||![0,3,4].includes(r.grid[Y]?.[X]))continue;seen.add(k);q.push([X,Y]);}}return seen;}
+     let before=reachable(-1),after=reachable(id);if(!before.has(id)||[...before].some(k=>k!==id&&!after.has(k)))continue;
+     r.cratesV34.push({i:r.cratesV34.length,sx,sy,tx,ty,w,d,h,sc,cx:m.cx,cy:m.cy,cz:m.cz,rot:o.rot,raised:spec.h+.015,age:-1});
+     reserved.add(id);found=true;break;
+    }
+    if(found)break;
+   }
+  }
+ }
+}
+function crateEndV34(b){return .18+Math.sqrt(2*b.raised/9.81);}
+function cratePoseV34(b){let age=Math.max(0,b.age),u=Math.min(1,age/.18),t=Math.max(0,age-.18);return {x:b.sx+(b.tx-b.sx)*u,y:b.sy+(b.ty-b.sy)*u,bottom:Math.max(0,b.raised-4.905*t*t)};}
+function crateWallV34(r,x,y){return (r.cratesV34||[]).some(b=>{if(b.age<0)return false;const dx=((x-b.tx+r.size/2)%r.size+r.size)%r.size-r.size/2;return Math.abs(dx)<=b.w/2&&Math.abs(y-b.ty)<=b.d/2;});}
+function crateOccupiedV34(b,players,f){return players.some(q=>q&&q.f===f&&q.life!==0&&!q.escaped&&!q.out&&!q.hidden&&Math.abs(q.x-b.tx)<b.w/2+.24&&Math.abs(q.y-b.ty)<b.d/2+.24);}
+function startCrateV34(r,b,players,f){if(!b||b.age>=0||crateOccupiedV34(b,players,f))return false;b.age=0;return true;}
+function tickCratesV34(rings,dt,onLand){for(let [f,r] of rings.entries())for(let b of r.cratesV34||[]){let end=crateEndV34(b);if(b.age<0||b.age>=end)continue;b.age=Math.min(end,b.age+dt);if(b.age>=end&&onLand)onLand(f,b);}}
+const shared=[layoutCratesV34,crateEndV34,cratePoseV34,crateWallV34,crateOccupiedV34,startCrateV34,tickCratesV34].map(fn=>fn.toString()).join('\n')+'\n';
+for(const change of [H,W]){
+ change('function build(){',shared+'function build(){');
+ change('layoutV30(rings);','layoutV30(rings);layoutCratesV34(rings);');
+ change('if(y<0||y>=13||liftWallV33(r,x,y))','if(y<0||y>=13||liftWallV33(r,x,y)||crateWallV34(r,x,y))');
+}
+H('for(let o of r.interiorV30||[])if(o.room===idx)add(o.kind,o.x,o.z,o.rot,o.sc,o.sc,o.sc,o.y);',
+ 'for(let o of r.interiorV30||[])if(o.room===idx)add(o.kind,o.x,o.z,o.rot,o.sc,o.sc,o.sc,o.y);for(let b of r.cratesV34||[])if(b.sx>=a.x0&&b.sx<a.x1&&b.sy>=a.y0&&b.sy<a.y1+1)add("crate",b.sx,b.sy-6.5,b.rot,b.sc,b.sc,b.sc,b.raised,{crateV34:b});');
+H('function drawPart(o,part){','function drawPart(o,part){if(o.crateV34){let b=o.crateV34,q=cratePoseV34(b),sign=Math.cos(b.rot);o={...o,x:q.x-sign*b.cx*b.sc,z:q.y-6.5-sign*b.cz*b.sc,y:q.bottom-b.cy*b.sc};}');
+H('function focusRef(o,ring){','function focusRef(o,ring){if(o.crateV34){let b=o.crateV34;return b.age<0?{type:"crate34",ref:b,i:b.i,x:b.sx,y:b.sy,key:"crate34:"+b.i}:null;}');
+H("if(t.type==='prop'){interactPropV33(t);return;}","if(t.type==='crate34'){if(startCrateV34(rings[p.f],t.ref,[p,m,...squad],p.f)){say('상자를 밀어 떨어뜨렸습니다.');noiseSfx(.16,.035,100,900);doorVersion++;}else say('상자가 떨어질 위치에서 물러나세요.');return;}if(t.type==='prop'){interactPropV33(t);return;}");
+H("let name=ft.type==='prop'?","let name=ft.type==='crate34'?'E · 상자 떨어뜨리기':ft.type==='prop'?");
+H('function stepVisual(dt){','function stepVisual(dt){tickCratesV34(rings,dt,(f,b)=>{if(p?.f===f&&dist(p.x,p.y,b.tx,b.ty,rings[f].size)<9){noiseSfx(.19,.095,45,450);beep(78,29,.22,.075,0,"triangle");}});');
+H('let self=s.me,previous=p.f;','for(let [f,ages] of (s.cratesV34||[]).entries())for(let [i,age] of ages.entries()){let b=rings[f].cratesV34?.[i];if(b&&age>=0){let old=b.age,end=crateEndV34(b);b.age=Math.max(old,Math.min(end,age));if(old<end&&b.age>=end&&p?.f===f&&dist(p.x,p.y,b.tx,b.ty,rings[f].size)<9){noiseSfx(.19,.095,45,450);beep(78,29,.22,.075,0,"triangle");}}}let self=s.me,previous=p.f;');
+H('function walkableBot(f,x,y){let r=rings[f];','function walkableBot(f,x,y){let r=rings[f];if(crateWallV34(r,x,y))return false;');
+S('function act(r,p,k,sel,focus){', [crateEndV34,cratePoseV34,crateOccupiedV34,startCrateV34,tickCratesV34].map(fn=>fn.toString()).join('\n')+'\nfunction act(r,p,k,sel,focus){');
+S("if(p.lift)return;if(p.role==='hunter'){", "if(p.lift)return;if(k==='e'&&focus?.type==='crate34'&&p.role==='survivor'){if(p.cab||p.hidden||p.stun>0||focus.f!==p.f||!Number.isInteger(focus.i))return;let b=ring.cratesV34?.[focus.i];if(!b||b.age>=0)return;let dx=delta(b.sx,p.x,ring.size),dy=b.sy-p.y,d=Math.hypot(dx,dy);if(d>2.15||d>.7&&Math.abs(delta(Math.atan2(dy,dx),p.a,Math.PI*2))>1.15)return;for(let l=.2;l<d-.75;l+=.12){let gx=Math.floor(r.w.wrap(p.x+dx*l/d,ring.size)),gy=Math.floor(p.y+dy*l/d);if([1,3,4].includes(ring.grid[gy]?.[gx]))return;}if(startCrateV34(ring,b,r.players,p.f))message(p,'상자를 밀어 떨어뜨렸습니다.');else message(p,'상자가 떨어질 위치에서 물러나세요.');return;}if(p.role==='hunter'){");
+S("function tick(r,dt){if(r.status!=='playing')return;","function tick(r,dt){if(r.status!=='playing')return;tickCratesV34(r.w.rings,dt);");
+S('doors:r.w.rings.map(r=>r.rooms.map(a=>[a.open,a.broken]))','cratesV34:r.w.rings.map(r=>(r.cratesV34||[]).map(b=>b.age)),doors:r.w.rings.map(r=>r.rooms.map(a=>[a.open,a.broken]))');
+H('d.version!==33','d.version!==34');H('V33 서버가 아닙니다.','V34 서버가 아닙니다.');H('FACILITY INTERACTION · V33','WAREHOUSE PHYSICS · V34');
+S("version:33,build:'33.0'","version:34,build:'34.0'");S('liftCollision:true','liftCollision:true,warehousePhysics:34');
+for(let m of html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g))if(!m[0].startsWith('<script id="model-data"'))new vm.Script(m[1]);new vm.Script(world);new vm.Script(server);
+const mod={exports:{}};vm.runInNewContext(world,{module:mod});const w=mod.exports(),ctx={performance:{now:()=>0}};vm.createContext(ctx);
+let c0=html.indexOf('const cfg='),c1=html.indexOf('let blackoutUntil=',c0);
+vm.runInContext(html.slice(c0,c1)+'\nbuild();globalThis.r=rings;',ctx);
+let count=0;
+for(let [f,r] of w.rings.entries()){
+ if(JSON.stringify(r.cratesV34)!==JSON.stringify(ctx.r[f].cratesV34))throw Error('V34 client/server crate layout mismatch');
+ for(let b of r.cratesV34){
+  count++;
+  if(w.solid(f,b.tx,b.ty,false)||w.solid(f,b.tx,b.ty,true))throw Error('Landing cell obstructed');
+  if(startCrateV34(r,b,[{f,x:b.tx,y:b.ty,life:2}],f))throw Error('Crate overlaps player');
+  if(!startCrateV34(r,b,[],f)||startCrateV34(r,b,[],f))throw Error('Crate start invalid');
+  let z=cratePoseV34(b);if(z.bottom!==b.raised)throw Error('Initial elevation');
+  tickCratesV34([r],.25);if(cratePoseV34(b).bottom>=z.bottom)throw Error('Gravity invalid');
+  tickCratesV34([r],1);let q=cratePoseV34(b);
+  if(q.bottom>1e-8||q.x!==b.tx||q.y!==b.ty)throw Error('Floor settle invalid');
+  for(let hunter of [false,true]){
+   if(!w.solid(f,b.tx,b.ty,hunter))throw Error('Missing crate collision');
+   let p={f,x:b.tx,y:b.ty+(b.sy<b.ty?1:-1)*.75};let dir=Math.sign(b.ty-p.y);
+   if(!w.solid(f,p.x,p.y,hunter)){w.move(p,0,dir*.9,hunter);if(Math.abs(p.y-b.ty)<b.d/2+.18)throw Error('Player crossed crate');}
+  }
+  b.age=-1;
+ }
+}
+if(count<1)throw Error('No safe B1 warehouse crate placements');
+fs.writeFileSync(hp,html);fs.writeFileSync(wp,world);fs.writeFileSync(sp,server);
+console.log('HOST V34: '+count+' gravity crates; shared layouts, floor settling, duplicate interaction, player overlap and both role collision checks passed; JS syntax OK');
+})();
