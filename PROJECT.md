@@ -104,3 +104,6 @@ Preload content-hashed main archive, streamed gzip decoding, three concurrent fu
 
 ## V36.2 Surface clarity and anti-aliasing
 Shared native 2048×2048 two-channel procedural surface detail with mipmaps and anisotropy, higher-resolution vector decal rasterization, anisotropic filtering of original and imported textures, derivative-aware procedural scratch/seam/tread filtering and edge-adaptive spatial anti-aliasing integrated in the existing post pass. No external model archive changes, no additional network textures, previous loading structure retained. Not TAA, TSR or DLSS; original imported texture resolutions are unchanged. Browser GPU validation and measured FPS are required.
+
+## V36.3 Dramatic lighting
+Deterministic 20% active overhead lighting circuits, localized downward illumination, reduced ambient fill, fog synchronized with active circuits, constrained exposure. Opening cinematic and lab inspection retain bright lighting; flashlight and alarms retained. No new render passes or model downloads. Visual coverage and actual GPU performance require browser validation.
