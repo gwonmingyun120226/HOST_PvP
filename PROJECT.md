@@ -17,3 +17,8 @@ Node 20+: npm install, npm start, npm test, npm run test:build.
 One-time migration: npm run freeze:v34 (larger build-only heap). Subsequent builds use src-v34 directly.
 Health: version 34, build 34.3-renewal, renewal true.
 No gameplay changes intended; browser and warehouse/E-key behavior require direct playtesting. Split physics and interaction further only with regression tests.
+
+## Shared gameplay modules
+- `src-v34/assets/warehouse-physics.js`: shared crate movement, gravity, hitboxes and targeting. Browser and Node load exactly the same implementation.
+- `src-v34/assets/interaction.js`: E-key dispatch, focus and interaction handlers.
+- Do not read the model archive when editing these modules. `npm test` and `npm run test:build` verify the packaging and multiplayer API; `node --test tests/warehouse.test.cjs` verifies crate logic.

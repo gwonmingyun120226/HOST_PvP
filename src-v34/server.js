@@ -1,5 +1,6 @@
 'use strict';
 const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto'),world=require('./world');
+const {crateEndV34,cratePoseV34,crateWallV34,crateOccupiedV34,startCrateV34,tickCratesV34,crateAimV34}=require('./assets/warehouse-physics.js');
 const rooms=new Map(), port=Number(process.env.PORT||8080);
 const mapProof=world().rings.map(r=>({deck:r.n,size:r.size,lifts:r.lifts,racks:r.racks?.length||0,warehouse:r.warehouse||null,complex:!!r.complex}));
 const now=()=>Date.now()/1000, token=()=>crypto.randomBytes(18).toString('hex'), clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
@@ -30,31 +31,6 @@ function liftOpeningV33(l,f,ai=false){
 function target(r,p,focus){if(!focus||focus.f!==p.f||!Number.isInteger(focus.i))return null;let {rings,dist,delta}=r.w,ring=rings[p.f],t=null;if(focus.type==='spot'){let s=ring.spots[focus.i];if(s)t={type:'spot',s,i:focus.i,x:s.x,y:s.y,item:!!focus.item};}else{let a=ring.rooms[focus.i];if(!a)return null;let type=focus.type;if(type==='door'&&a.kind!=='hall'&&!a.broken&&[1,-1].includes(focus.panelSide)){let q=doorPanelV29(ring,a,focus.panelSide);t={type,a,x:q.x,y:q.y,panelSide:q.side};}if(type==='vault'&&a.kind==='hall'&&r.locks.size<4)t={type,a,x:a.doorX+.5,y:5.3};if(type==='craft'&&a.kind==='hall'&&r.locks.size===4)t={type,a,x:a.x0+4.5,y:2.5};if(type==='dock'&&a.kind==='dock')t={type,a,x:a.doorX+1.15,y:6.5+(a.y0===1?-1:1)*1.15};}if(!t)return null;if(t.type==='door'){let plane=ring.complex?t.a.doorY+.5:6.5+(t.a.y0===1?-1:1)*1.51;if((p.y-plane)*t.panelSide<-.06)return null;}let dx=delta(t.x,p.x,ring.size),dy=t.y-p.y,d=Math.hypot(dx,dy);if(d>2.15||d>.7&&Math.abs(delta(Math.atan2(dy,dx),p.a,Math.PI*2))>1.15)return null;for(let l=.2;l<d-.75;l+=.15){let gx=Math.floor(r.w.wrap(p.x+dx*l/d,ring.size)),gy=Math.floor(p.y+dy*l/d);if(ring.grid[gy]?.[gx]===1||ring.grid[gy]?.[gx]===3||ring.grid[gy]?.[gx]===4)return null;}return t;}
 function dropAll(r,p){for(let id of p.inv)r.w.rings[p.f].spots.push({x:p.x,y:p.y,item:id,kind:'floor',searched:true});p.inv=[];}
 function attack(r,p){if(p.cd>0||p.stun>0||p.lift||r.cured)return;p.cd=.9;p.attackPose=.46;event(p,'roar');let {dist,delta,clearLine,roomAt,rings}=r.w;let a=r.players.filter(q=>q.role==='survivor'&&q.life>0&&!q.escaped&&!q.hidden&&!q.cab&&!q.lift&&q.immune<=0&&q.f===p.f&&!(r.stage<4&&(roomAt(q)?.safe||roomAt(q)?.kind==='hall'))&&dist(p.x,p.y,q.x,q.y,rings[p.f].size)<[1.2,1.45,1.65,1.9,2.2][r.stage]&&Math.abs(delta(Math.atan2(q.y-p.y,delta(q.x,p.x,rings[p.f].size)),p.a,Math.PI*2))<.95&&clearLine(p.f,p.x,p.y,q.x,q.y)).sort((a,b)=>dist(p.x,p.y,a.x,a.y,rings[p.f].size)-dist(p.x,p.y,b.x,b.y,rings[p.f].size))[0];if(!a)return message(p,'공격 범위에 생존자가 없습니다.');a.life=r.stage===4?0:a.life-1;a.hit++;a.hitFatal=a.life<=0;a.hitFrom={f:p.f,x:p.x,y:p.y,heading:p.a};a.respawn=2.05;a.immune=8.5;a.keys={};dropAll(r,a);message(p,a.life?'피격 · 목숨 1개 감소':'생존자 제거');}
-function crateEndV34(b){return .18+Math.sqrt(2*b.raised/9.81);}
-function cratePoseV34(b){let age=Math.max(0,b.age),u=Math.min(1,age/.18),t=Math.max(0,age-.18);return {x:b.sx+(b.tx-b.sx)*u,y:b.sy+(b.ty-b.sy)*u,bottom:Math.max(0,b.raised-4.905*t*t)};}
-function crateOccupiedV34(b,players,f,pos=b){const minX=Math.min(b.sx,pos.tx)-b.w/2-.24,maxX=Math.max(b.sx,pos.tx)+b.w/2+.24,minY=Math.min(b.sy,pos.ty)-b.d/2-.24,maxY=Math.max(b.sy,pos.ty)+b.d/2+.24;return players.some(q=>q&&q.f===f&&!(q.life<=0)&&!q.escaped&&!q.out&&!q.hidden&&q.x>minX&&q.x<maxX&&q.y>minY&&q.y<maxY);}
-function startCrateV34(r,b,players,f){if(!b||b.age>=0)return false;let pos=(b.landings||[b]).find(q=>!crateOccupiedV34(b,players,f,q)&&!(r.cratesV34||[]).some(other=>other!==b&&other.age>=0&&Math.abs(other.tx-q.tx)<(other.w+b.w)/2&&Math.abs(other.ty-q.ty)<(other.d+b.d)/2));if(!pos)return false;b.tx=pos.tx;b.ty=pos.ty;b.age=0;return true;}
-function crateAimV34(r,p,pitch=null,only=null){
- let best=null,score=Infinity;
- if(!r||!p||!Number.isFinite(p.a))return null;
- for(let b of r.cratesV34||[]){
-  if(b.age>=0||only&&b!==only)continue;
-  const dx=((b.sx-p.x+r.size/2)%r.size+r.size)%r.size-r.size/2,dy=b.sy-p.y,d=Math.hypot(dx,dy);
-  if(d>2.15||d<.05)continue;
-  const a=Math.atan2(dy,dx)-p.a,ang=Math.abs(Math.atan2(Math.sin(a),Math.cos(a)));
-  if(d>.7&&ang>(only?1.15:d<1.0?1.05:.90))continue;
-  const room=r.rooms.find(q=>b.sx>=q.x0&&b.sx<q.x1&&b.sy>=q.y0&&b.sy<q.y1+1);
-  if(!room||p.x<room.x0||p.x>=room.x1||p.y<room.y0||p.y>=room.y1+1)continue;
-  let blocked=false;
-  for(let l=.15;l<d-.65;l+=.10){let x=Math.floor(((p.x+dx*l/d)%r.size+r.size)%r.size),y=Math.floor(p.y+dy*l/d);if([1,3,4].includes(r.grid[y]?.[x])){blocked=true;break;}}
-  if(blocked)continue;
-  const eye=p.eyeV34??.82,elev=Math.atan2(b.raised+b.h/2-eye,Math.max(.2,d)),err=Number.isFinite(pitch)?Math.abs(elev-pitch):0;
-  if(err>(d<1.0?1.2:.95))continue;
-  const sc=ang*2+err*.40+d*.25;if(sc<score){score=sc;best=b;}
- }
- return best;
-}
-function tickCratesV34(rings,dt,onLand){for(let [f,r] of rings.entries())for(let b of r.cratesV34||[]){let end=crateEndV34(b);if(b.age<0||b.age>=end)continue;b.age=Math.min(end,b.age+dt);if(b.age>=end&&onLand)onLand(f,b);}}
 function act(r,p,k,sel,focus){if(r.status!=='playing'||p.life<=0||p.escaped||p.respawn>0||p.wake>0)return;let {rings,dist,delta,nearestLift,clearLine,tools,mats,roomAt}=r.w,ring=rings[p.f],h=r.players.find(q=>q.role==='hunter');if(k==='q'||k==='z'){if(p.lift||p.cab||p.stun>0||p.liftCD>0||(p.role==='hunter'&&r.cured))return;let l=nearestLift(p),to=p.f+(k==='q'?1:-1);if(!liftInsideV33(ring,p,l)||to<0||to>3||r.players.some(q=>q!==p&&q.lift?.ix===ring.lifts.indexOf(l.x)&&(q.lift.from===p.f||q.lift.to===p.f)))return message(p,'승강기 내부에서 사용하세요.');p.lift={t:0,from:p.f,to,ix:ring.lifts.indexOf(l.x),originX:l.x,enterX:p.x,enterY:p.y,arrived:false};event(p,'doorclose');return;}if(p.lift)return;if(k==='e'&&p.role==='survivor'&&!p.cab&&!p.hidden&&!(p.stun>0)&&(!focus||focus.type==='crate34')){let b=null;if(focus){if(focus.f!==p.f||!Number.isInteger(focus.i))return;let requested=ring.cratesV34?.[focus.i];if(!requested||requested.age>=0)return;b=crateAimV34(ring,p,null,requested);if(!b)return message(p,'상자 정면으로 가까이 이동하세요.');}else b=crateAimV34(ring,p);if(b){if(startCrateV34(ring,b,r.players,p.f))message(p,'상자를 밀어 떨어뜨렸습니다.');else message(p,'상자가 떨어질 위치에서 물러나세요.');return;}}if(p.role==='hunter'){if(k==='e'||k==='space')attack(r,p);if(k==='t'&&r.stage>0&&p.ability<=0&&p.stun<=0&&!r.cured){p.ability=12;if(r.stage===1||r.stage===4){p.boost=1.25;message(p,'돌진');}else if(r.stage===2){for(let q of r.players)if(q.role==='survivor'&&q.f===p.f&&dist(q.x,q.y,p.x,p.y,ring.size)<6){q.stam=Math.max(0,q.stam-30);q.stun=1.3;}message(p,'포효');}else{p.reveal=5;message(p,'감지 파동');}event(p,'roar');}return;}
 if(p.cab){if(k==='e'&&p.cab.phase==='inside'){p.cab.phase='exit';p.cab.t=0;p.hidden=false;event(p,'dooropen');}return;}if(k==='g'){let id=p.inv[sel];if(id){p.inv.splice(sel,1);ring.spots.push({x:p.x,y:p.y,item:id,kind:'floor',searched:true});event(p,'drop');}return;}
 if(k==='t'||k==='f'){let id=k==='f'?'vaccine':p.inv[sel],range=id==='crossbow'?9:id==='tranq'?3.5:1.75;if(!['vaccine','crossbow','tranq'].includes(id)||!p.inv.includes(id)||r.cured||h.f!==p.f||dist(p.x,p.y,h.x,h.y,ring.size)>range||!clearLine(p.f,p.x,p.y,h.x,h.y)||(k==='t'&&Math.abs(delta(Math.atan2(h.y-p.y,delta(h.x,p.x,ring.size)),p.a,Math.PI*2))>.35))return message(p,'대상과 아이템을 확인하세요.');if(id==='vaccine'){r.cured=true;h.stun=9999;p.inv.splice(p.inv.indexOf(id),1);for(let q of r.players){message(q,'감염체 치료 완료 · D 링 도킹 구역 탈출');event(q,'success');}}else if(h.immune<=0){h.stun=5;h.immune=17;p.inv.splice(sel,1);event(p,'stun');event(h,'stun');}return;}

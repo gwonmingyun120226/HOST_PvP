@@ -10,7 +10,7 @@
     "start": "node .host-v34/server.js",
     "preonline": "node tools/build-v35.cjs --if-needed",
     "online": "node online.js",
-    "test": "node --test tests/v35.test.cjs",
+    "test": "node --test tests/v35.test.cjs tests/warehouse.test.cjs",
     "test:build": "node --test tests/v35-build.test.cjs",
     "freeze:v34": "node tools/build-v35.cjs --freeze"
   },

@@ -81,6 +81,8 @@ function packageSource(source,out){
     const content=fs.readFileSync(path.join(source,name),'utf8');new vm.Script(content);write(path.join(out,name),content);
   }
   fs.copyFileSync(path.join(root,'engine','static-http.cjs'),path.join(out,'static-http.cjs'));
+  const shared=path.join(source,'assets','warehouse-physics.js');
+  if(fs.existsSync(shared))write(path.join(out,'assets','warehouse-physics.js'),fs.readFileSync(shared));
   return {indexBytes:Buffer.byteLength(html),assets:Object.entries(routes).filter(([u])=>u.startsWith('/assets/')).map(([url,v])=>({url,bytes:fs.statSync(path.join(pub,v.file)).size,wireBytes:fs.statSync(path.join(pub,v.gzip||v.file)).size}))};
 }
 function rootInputs(){
