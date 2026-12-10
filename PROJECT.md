@@ -58,3 +58,6 @@ Separate CC0 research pack, imported meshes near player and original static silh
 
 ## 34.15 Containment detail
 Freezer controls share door hinge transform. Existing creature LOD geometry is transformed once into a curled specimen, recolored, with translucent capsule shell and subtle float. Rack-specific cached labels and five diagnostic trace patterns. No binary asset changes; local cosmetic effects only.
+
+## 34.16 Story campaign
+Story-only 16 episodes, 48 core records + 4 optional ORIGIN records, per-episode loops, persistent memory journal, cross-check puzzles, finale with existing vaccine gameplay and 4 branching endings. Real-time camera easing, fade/letterbox, bilingual subtitles and Korean browser speech when available. No model archive changes. Playtime target 120+ minutes, not yet measured.
