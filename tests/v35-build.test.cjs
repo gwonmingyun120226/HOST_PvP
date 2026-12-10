@@ -85,3 +85,8 @@ test('room layouts use wall-aligned furniture and purposeful paired/island group
  for(const r of w.rings)for(const o of r.interiorV30){total++;const a=r.rooms[o.room];assert.ok(o.cells.every(([x,y])=>r.grid[y][x]===2));if(o.placement==='wall'){wall++;const [dx,dy]=o.wallDir;assert.ok(Math.abs(Math.sin(o.rot)-dx)<1e-8&&Math.abs(Math.cos(o.rot)-dy)<1e-8);if(r.complex)assert.ok(o.cells.every(([x,y])=>r.grid[y-dy][x-dx]===1));}else if(o.placement==='group'){group++;assert.ok(o.anchor&&o.anchor.room===o.room);}else{assert.equal(o.placement,'island');assert.ok(allowed[a.kind]?.includes(o.kind));}}
  assert.ok(total>150);assert.ok(wall>total*.7);assert.ok(group>0);
 });
+
+test('built page loads detailed prop geometry before effects and preserves pickable inventory items',()=>{
+ const fs=require('node:fs'),path=require('node:path'),src=fs.readFileSync(path.join(__dirname,'../src-v34/index.html'),'utf8'),client=fs.readFileSync(path.join(__dirname,'../src-v34/assets/client-3.js'),'utf8');
+ assert.ok(src.indexOf('/assets/prop-meshes.js')<src.indexOf('/assets/interior-effects.js'));assert.ok(client.includes('pickSpot:s,pickItem:true'));assert.ok(client.includes('o.cosmeticV34'));assert.ok(client.includes('pickupKeyV34'));
+});

@@ -37,3 +37,6 @@ Landed carton collision is height-aware, with stable support on the top surface.
 
 ## 34.8 Interior layout
 Equal original 0.26 drawer travel for all drawers; low height retained. Shared deterministic room planner puts main furniture against walls facing into rooms, pairs chairs and tables with anchors, and allows islands only for appropriate equipment or dining tables. Keeps fixed medical/vault fixtures, warehouse racks and protected routes.
+
+## 34.9 Prop detail
+Reusable triangulated meshes with per-surface material, normalized normals/UV, bevels, hollow cup/tray, curled paper, metal staples, indicator lenses and tapered sparks. Actual pickup items use dedicated meshes and retain their original focus/ID. Cosmetic accessories do not block E targeting. No model archive replacement.
