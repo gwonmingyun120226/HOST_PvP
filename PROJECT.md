@@ -92,3 +92,6 @@ Diffuse irradiance approximated from the existing environment probe, red warning
 
 ## V35.8 Performance and atmosphere
 Adaptive effects before resolution reduction, conservative frustum culling for static architecture, reduced shadow/SSR/AO/GI/bloom sampling, throttled reflection probes, material classification cache, mild adaptive sharpening. Depth-clipped four-sample atmospheric single scattering, vignette, film grain and restrained depth-of-field. Prior stage effects retained with quality-dependent budgets. FPS improvement requires in-browser measurement; fog is an approximation, not shadowed full volumetric transport.
+
+## V35.9 Instancing
+WebGL2 indexed instanced rendering for repeated opaque static architecture, shared reusable instance buffer, original dynamic/picking paths retained, lower-cost reflection probes and cold-region shader gating. F8 reports per-frame saved draw calls. Actual FPS requires browser testing.
