@@ -49,6 +49,7 @@ function propVisualObjectsV34(objects,now){
     q('propPaperV34',.013,y+.016,z+.025*open,.22,.021,.28,-.13*open);
    }
   }
+  if(o.eggOnV33&&ACTIVE_EQUIPMENT_V34.has(o.k)&&d2<49){const width=(B.max[0]-B.min[0])*o.sc[0],cx=(B.min[0]+B.max[0])*.5*o.sc[0],cz=(B.min[2]+B.max[2])*.5*o.sc[2];for(const f of equipmentMotionV34(o.k,age,width,height,depth,front,cx,cz))q(f.k,f.x,o.y+B.min[1]*o.sc[1]+f.y,f.z,f.w,f.h,f.d,f.rot);}
   if(PROP_ELECTRIC_V34.has(o.k)&&o.visualStartV34){
    q(o.eggOnV33?'propLedV34':'propRedV34',.065,o.y+height*.72,front+.018,.058,.058,.042);q('propSwitchV34',-.064,o.y+height*.72,front+.018,.075,.095,.042,o.eggOnV33?0:Math.PI);
    if(['transformer','generator','panel','pump'].includes(o.k)&&age>=0&&age<.65){

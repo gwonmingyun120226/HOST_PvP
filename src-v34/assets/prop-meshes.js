@@ -81,6 +81,17 @@ function propGeometryV34(){
  begin('inspectCrateLidV34');bevel('amber',0,0,0,1.03,.15,1.03,.03,'amber');for(const x of [-.31,.31])bevel('dark',x,.095,0,.08,.045,.98,.012);bevel('paper',0,.086,.12,.30,.022,.29,.006);
  begin('inspectPackingV34');for(let j=0;j<5;j++)bevel(j%2?'edge':'paper',Math.sin(j*2.4)*.29,-.20+(j%2)*.06,Math.cos(j*2.4)*.28,.32,.15,.25,.035);
  begin('inspectTokenV34');lathe([[0,-.14,'amber'],[.43,-.14,'amber'],[.50,-.06,'steel'],[.50,.06,'steel'],[.43,.14,'amber'],[0,.14,'amber']],24);bevel('dark',0,.153,0,.38,.018,.07,.007);
+ begin('equipmentArcV34');
+ const arc=[[-.50,0,0],[-.36,.13,.04],[-.22,-.17,-.05],[-.07,.35,.04],[.08,-.24,0],[.24,.19,-.03],[.39,-.12,.04],[.50,0,0]];
+ tube('core',arc,arc.map((_,i)=>i===0||i===7?.021:.044),4);tube('spark',arc,arc.map((_,i)=>i===0||i===7?.012:.067),4);
+ begin('equipmentPulseV34');lathe([[0,-.5,'core'],[.38,-.25,'core'],[.50,0,'core'],[.38,.25,'core'],[0,.5,'core']],8);
+ begin('equipmentBubbleV34');lathe([[0,-.5,'glaze'],[.35,-.35,'glaze'],[.48,0,'blue'],[.35,.35,'glaze'],[0,.5,'glaze']],8);
+ begin('equipmentScanV34');lathe([[.43,-.5,'core'],[.49,-.5,'core'],[.49,.5,'core'],[.43,.5,'core'],[.43,-.5,'core']],24);
+ begin('equipmentAirV34');tube('core',[[0,-.5,0],[-.08,-.12,0],[.07,.23,0],[0,.5,0]],[.015,.09,.07,.012],3);
+ begin('equipmentVialV34');lathe([[0,-.5,'steel'],[.41,-.5,'steel'],[.43,-.39,'blue'],[.43,.24,'blue'],[.32,.29,'steel'],[.32,.40,'steel'],[.41,.41,'dark'],[.41,.50,'rim'],[0,.50,'rim']],16);
+ for(let frame=0;frame<8;frame++){begin('equipmentRotorV34_'+frame);lathe([[.41,-.18,'dark'],[.50,-.18,'steel'],[.50,.14,'steel'],[.41,.14,'dark'],[.41,-.18,'dark']],16,'z');lathe([[0,.05,'steel'],[.10,.05,'steel'],[.14,.16,'rim'],[0,.16,'rim']],10,'z');
+  for(let j=0;j<5;j++){const a=(j/5+frame/40)*Math.PI*2,P=(r,t,z)=>[Math.cos(a+t)*r,Math.sin(a+t)*r,z];quad('rim',P(.11,-.15,.09),P(.39,-.15,.07),P(.40,.35,.035),P(.15,.28,.06),[0,0,1]);}
+ }
  return data;
 }
 if(typeof module==='object'&&module.exports)module.exports={propGeometryV34,PROP_MATERIALS_V34};

@@ -46,3 +46,6 @@ Deterministic per-location documents, open decorative cargo crates with packing 
 
 ## 34.11 Precise collision and original model articulation
 Grid remains reserved for navigation; exact rotated model footprint drives player collision. Original archive mesh triangles are partitioned at load into fixed bodies and articulated original lids, drawer fronts, handles and door leaves, preserving material indices, normals and UVs. No model.bin changes. Cosmetic opened furniture stays local; objective drawer states remain server authoritative.
+
+## 34.12 Living equipment
+Bounded, reusable active current arcs, flowing pulses, rotating vent fans, cryo bubbles and scanning bands, and animated laboratory vials. Each original drawer/door leaf opens separately; objective drawer mask is authoritative and supports old snapshots. Decorative equipment and storage are local cosmetic effects. Original model archive unchanged.
