@@ -69,7 +69,15 @@ function validateBeastSculptV379(source){
  for(let lod=0;lod<4;lod++){const suffix=lod?'L'+lod:'';if(gpu['infected'+st+suffix]!==gpu['beast375_'+st+suffix])throw Error('Beast mesh alias missing');}
  if(counts[0]>50000)throw Error('Beast near LOD budget exceeded '+st+': '+counts[0]);report[st]=counts;
  }
- console.log('V37.9 beast mesh validation '+JSON.stringify(report));
+ for(const region of ['bio_bone','bio_fiber','bio_skin','bio_edge38','bio_ankle38','bio_claw38']){
+  const mat=asset.mats.findIndex(m=>m.name===region);
+  if(mat<0||!gpu.infected3.some(p=>p.mat===mat))throw Error('Missing stage 3 PBR material '+region);
+ }
+ for(let st=3;st<=5;st++)for(const region of ['bio_edge38','bio_ankle38','bio_claw38']){
+  const mat=asset.mats.findIndex(m=>m.name===region);
+  if(!gpu['infected'+st].some(p=>p.mat===mat))throw Error('Missing beast material '+st+' '+region);
+ }
+ console.log('V38 beast mesh and PBR region validation '+JSON.stringify(report));
 }
 function packageSource(source,out){
   validateBeastSculptV379(source);
