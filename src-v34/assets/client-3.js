@@ -474,7 +474,20 @@ function drawPart(o,part,instancesV359=0){o=propTransformV34(o);if(o.crateV34){l
 
 const english={lobby:'Crew Quarters',medbay:'Medical Bay',control:'Control Room',cafeteria:'Mess Hall',office:'Crew Office',locker:'Crew Lockers',storage:'Storage',lab:'Research Lab',surgery:'Surgery',server:'Server Room',cold:'Cold Storage',hall:'Vaccine Vault',decon:'Decontamination',containment:'Containment',power:'Power Plant',workshop:'Workshop',cooling:'Coolant Systems',shelter:'Safe Room',cargo:'Cargo Hold',logistics:'Logistics',comms:'Communications',dock:'Docking Bay',observe:'Observation Deck',specimen:'Specimen Storage'};
 const signCache={};
-function makeMesh(verts,inds,mat){let vao=gl.createVertexArray();gl.bindVertexArray(vao);let vb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(verts),gl.STATIC_DRAW);for(let j=0;j<3;j++){gl.enableVertexAttribArray(j);gl.vertexAttribPointer(j,j===2?2:3,gl.FLOAT,false,32,j===0?0:j===1?12:24);}let ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint32Array(inds),gl.STATIC_DRAW);gl.bindVertexArray(null);return [{vao,mat,count:inds.length}];}
+function makeMesh(verts,inds,mat){
+ const vertices=verts instanceof Float32Array?verts:new Float32Array(verts);
+ // Preserve every index; use the smallest exact integer representation supported by WebGL2.
+ let indices=inds;
+ if(!(indices instanceof Uint16Array)){
+  let fits=true;for(let i=0;i<indices.length;i++){if(!Number.isInteger(indices[i])||indices[i]<0||indices[i]>65535){fits=false;break;}}
+  indices=fits?Uint16Array.from(indices):(indices instanceof Uint32Array?indices:new Uint32Array(indices));
+ }
+ const indexType=indices instanceof Uint16Array?gl.UNSIGNED_SHORT:gl.UNSIGNED_INT;
+ let vao=gl.createVertexArray();gl.bindVertexArray(vao);let vb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);
+ for(let j=0;j<3;j++){gl.enableVertexAttribArray(j);gl.vertexAttribPointer(j,j===2?2:3,gl.FLOAT,false,32,j===0?0:j===1?12:24);}
+ let ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);gl.bindVertexArray(null);
+ return [{vao,mat,count:indices.length,indexType}];
+}
 function addMat(name,col,tex=-1,unlit=false){let i=asset.mats.length;asset.mats.push({name,col,tex,normal:-1,etex:-1,rough:.5,metal:0,emit:[0,0,0],strength:1,unlit});return i;}
 function boxMesh(mat){
  if(/^building(wall|floor|ceil)$|shaft_light|shaft_yellow|guide_yellow|doorpanellamp|terminalface|liftred|drawer30_label/.test(asset.mats[mat].name)){const vv=[],ii=[];for(const [n,a,b] of [[[1,0,0],[0,1,0],[0,0,1]],[[-1,0,0],[0,1,0],[0,0,-1]],[[0,1,0],[0,0,1],[1,0,0]],[[0,-1,0],[0,0,1],[-1,0,0]],[[0,0,1],[1,0,0],[0,1,0]],[[0,0,-1],[1,0,0],[0,-1,0]]]){const k=vv.length/8;for(const [u,w] of [[-1,-1],[1,-1],[1,1],[-1,1]])vv.push(...n.map((x,i)=>(x+a[i]*u+b[i]*w)*.5),...n,(u+1)/2,(w+1)/2);ii.push(k,k+1,k+2,k,k+2,k+3);}return makeMesh(vv,ii,mat);}
