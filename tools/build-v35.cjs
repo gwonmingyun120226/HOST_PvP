@@ -64,7 +64,11 @@ function validateBeastSculptV379(source){
   for(let k=0;k<v.length;k+=8){const n=Math.hypot(v[k+3],v[k+4],v[k+5]);if(n<.98||n>1.02)throw Error('Invalid creature normal');}
   const groups=new Set();for(let k=0;k<v.length;k+=8)groups.add(v[k+6]);return [{count:i.length,mat,groups}];
  }};
- vm.runInNewContext(js.slice(start,end)+'\ninitBeastsV375();',ctx,{timeout:15000});
+ const kitSource=fs.readFileSync(path.join(source,'assets','creature-kit-v387.js'),'utf8');
+ vm.runInNewContext(kitSource+'\n'+js.slice(start,end)+'\ninitBeastsV375();',ctx,{timeout:15000});
+ for(let st=3;st<=5;st++)for(let lod=0;lod<4;lod++){const used=asset.beastKitV387?.[st+':'+lod];for(const key of ['tooth','gumUpper','gumLower','biceps','brachialis','deltoid'])if(!used||!Number.isInteger(used[key])||used[key]<10)throw Error('External source geometry missing '+st+':'+lod+' '+key);}
+ for(const kind of ['height','rough']){const js=fs.readFileSync(path.join(source,'assets','creature-'+kind+'-v387.js'),'utf8'),data=js.match(/="([A-Za-z0-9+/=]+)";/);if(!data)throw Error('External PBR payload missing');const b=Buffer.from(data[1],'base64');if(b.length<100000||b[0]!==255||b[1]!==216||b[b.length-2]!==255||b[b.length-1]!==217)throw Error('External PBR JPEG invalid '+kind);}
+ console.log('V38.7 verified external anatomical mesh instances across all 12 LODs '+JSON.stringify(asset.beastKitV387));
  for(let st=3;st<=5;st++){const counts=asset.infectedLOD['infected'+st];if(counts.length!==4||counts.some(n=>!Number.isFinite(n)||n<=0)||counts.some((n,i)=>i>0&&n>=counts[i-1]))throw Error('Invalid beast LOD '+st);
  for(let lod=0;lod<4;lod++){const suffix=lod?'L'+lod:'';if(gpu['infected'+st+suffix]!==gpu['beast375_'+st+suffix])throw Error('Beast mesh alias missing');}
  if(counts[0]>20000)throw Error('Beast near LOD budget exceeded '+st+': '+counts[0]);report[st]=counts;for(let lod=0;lod<4;lod++){const key='beast375_'+st+(lod?'L'+lod:'');const parts=gpu[key],bone=asset.mats.findIndex(m=>m.name==='bio_bone'),edge=asset.mats.findIndex(m=>m.name==='bio_edge38');for(const mat of [bone,edge]){if(!parts.some(p=>p.mat===mat&&p.groups.has(9)&&p.groups.has(11)))throw Error('Missing articulated upper/lower dental region '+key);}}
@@ -78,7 +82,7 @@ function validateBeastSculptV379(source){
   if(!gpu['infected'+st].some(p=>p.mat===mat))throw Error('Missing beast material '+st+' '+region);
  }
  for(let st=3;st<=5;st++){if(!Number.isFinite(asset.beastHeightV384?.[st])||asset.beastHeightV384[st]<.8)throw Error('Missing animated height envelope '+st);}
- console.log('V38.6 beast mesh, jaw groups, 20k budget and PBR validation '+JSON.stringify(report)+' animated bounds '+JSON.stringify(asset.beastHeightV384));
+ console.log('V38.7 beast mesh, external kit, jaw groups, 20k budget and PBR validation '+JSON.stringify(report)+' animated bounds '+JSON.stringify(asset.beastHeightV384));
 }
 function validateCreaturePresentationV383(source){
  const js=fs.readFileSync(path.join(source,'assets','client-3.js'),'utf8');
