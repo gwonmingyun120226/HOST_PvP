@@ -8,7 +8,8 @@ test('real build separates and fingerprints assets',()=>{
   assert.ok(assets.length>=3);
   assert.ok(Buffer.byteLength(html)<1000000,'HTML should no longer contain the model archive');
   for(const [url,info] of assets){
-    const b=fs.readFileSync(path.join(pub,info.file));
+    const b=info.gzipOnly?zlib.gunzipSync(fs.readFileSync(path.join(pub,info.gzip))):fs.readFileSync(path.join(pub,info.file));
+    if(info.gzipOnly){assert.equal(b.length,info.identityBytes);assert.ok(!fs.existsSync(path.join(pub,info.file)));assert.ok(fs.statSync(path.join(pub,info.gzip)).size<b.length);}
     assert.ok(url.includes(crypto.createHash('sha256').update(b).digest('hex').slice(0,20)));
     assert.ok(info.immutable);assert.ok(html.includes(url));
     if(info.gzip)assert.deepEqual(zlib.gunzipSync(fs.readFileSync(path.join(pub,info.gzip))),b);
@@ -118,3 +119,31 @@ test('server rack labels and diagnostics are deterministic and distinct',()=>{co
 test('story assets are separate and gated',()=>{const fs=require('node:fs'),h=fs.readFileSync('src-v34/index.html','utf8'),c=fs.readFileSync('src-v34/assets/story-campaign.js','utf8');assert.ok(h.includes('/assets/story-data.js')&&h.includes('/assets/story-campaign.js')&&h.includes('/assets/story.css'));assert.ok(c.includes("mode==='story'&&!net?.entered"));assert.ok(c.includes('speechSynthesis')&&c.includes('storyChoicesV35'));});
 
 test('Korean voice pack contains authored clips and bounded Opus data',()=>{const fs=require('node:fs'),p='src-v34/assets/story-voice.bin';assert.ok(fs.existsSync(p));const b=fs.readFileSync(p),n=b.readUInt32LE(0),meta=JSON.parse(b.subarray(4,4+n));assert.ok(b.length<8000000&&Object.keys(meta.clips).length>=100);for(const [offset,size,duration] of Object.values(meta.clips)){assert.ok(size>100&&duration>0&&offset+size<=b.length-4-n);assert.equal(b.subarray(4+n+offset,4+n+offset+4).toString(),'OggS');}});
+
+test('Tripo GLB lossless compressed-only routes preserve exact originals and both HTTP representations',async t=>{
+  const pub=path.join(build,'public'),manifest=JSON.parse(fs.readFileSync(path.join(pub,'manifest.json'),'utf8'));
+  const {createStaticHandler}=require('../engine/static-http.cjs');
+  const serve=createStaticHandler(pub),http=require('node:http'),server=http.createServer((req,res)=>{if(!serve(req,res,req.url)){res.writeHead(404);res.end();}});
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  t.after(()=>new Promise(resolve=>server.close(resolve)));
+  const get=(url,encoding,method='GET')=>new Promise((resolve,reject)=>{
+    const req=http.request({host:'127.0.0.1',port:server.address().port,path:url,method,headers:{'Accept-Encoding':encoding}},res=>{
+      const chunks=[];res.on('data',c=>chunks.push(c));res.on('error',reject);res.on('end',()=>resolve({status:res.statusCode,headers:res.headers,body:Buffer.concat(chunks)}));
+    });req.on('error',reject);req.end();
+  });
+  for(const [stage,expected,size] of [[3,'9a5e331dde147b6d9ee93afac7fdaaea0bfa7cf34221ae618fc0a378061dbf1b',7698056],[4,'18eb1a7b040162779947a1cc70866662815ad9b0ea0c1a5e87928a2579af5c07',21133644]]){
+    const [url,info]=Object.entries(manifest.routes).find(([url])=>url.startsWith('/assets/tripo-stage'+stage+'.')&&url.endsWith('.glb'));
+    assert.ok(info.gzipOnly);assert.equal(info.identityBytes,size);
+    const compressed=await get(url,'gzip'),identity=await get(url,'identity'),head=await get(url,'gzip','HEAD');
+    assert.equal(compressed.status,200);assert.equal(identity.status,200);assert.equal(head.status,200);
+    assert.equal(compressed.headers['content-encoding'],'gzip');assert.equal(identity.headers['content-encoding'],undefined);
+    assert.equal(compressed.headers.vary,'Accept-Encoding');assert.equal(identity.headers.vary,'Accept-Encoding');
+    assert.equal(Number(compressed.headers['content-length']),compressed.body.length);
+    assert.equal(Number(identity.headers['content-length']),size);
+    assert.equal(head.headers['content-length'],compressed.headers['content-length']);assert.equal(head.body.length,0);
+    assert.ok(compressed.body.length<size);
+    const original=zlib.gunzipSync(compressed.body);assert.equal(crypto.createHash('sha256').update(original).digest('hex'),expected);
+    assert.deepEqual(original,identity.body);
+    console.log('Stage '+stage+' GLB: '+size+' -> '+compressed.body.length+' bytes; '+(100*(1-compressed.body.length/size)).toFixed(1)+'% reduction, exact SHA-256');
+  }
+});
