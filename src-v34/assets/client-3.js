@@ -44,8 +44,18 @@ void main(){float yawV359=instanceModeV359==1?instanceOriginYawV359.w:ry;vec3 or
   bool lower=group>4.5;vec2 P=lower?B:A,Q=lower?C:B,PP=lower?BB:AA,QQ=lower?CC:BB;
   vec2 d0=normalize(Q-P),d1=normalize(QQ-PP);float co=dot(d0,d1),si=d0.x*d1.y-d0.y*d1.x;mat2 rot=mat2(co,si,-si,co);
   animated.yz=PP+rot*(pos.yz-P);animN.yz=rot*norm.yz;if(lower){float pad=1.-smoothstep(.07,.14,pos.y);animated.yz=mix(animated.yz,pos.yz+CC-C,pad);animN.yz=mix(animN.yz,norm.yz,pad);}
- }else{animated.y+=b+breath;if(group==0.){float chest=smoothstep(-.44,-.08,pos.z)*(1.-smoothstep(.32,.62,pos.z));animated.x*=1.+.075*idle*breathWave*chest;animated.y+=(pos.y-fore+.10)*.055*idle*breathWave*chest;}if(group==9.||group==11.){animated.y+=.012*sin(creatureMotion.w*1.7)+.06*bodyPose.y;animated.z+=.07*bodyPose.y;}if(group==10.){float tail=smoothstep(.55,1.5,-pos.z);animated.x+=tail*.12*sin(phase*.72+pos.z*3.)*max(.2,motion);}}
- if(group==11.){vec2 hinge=vec2(fore-.24,mix(.66,.76,t)-.19);float angle=.04+.045*sin(creatureMotion.w*2.5)+.20*clamp(bodyPose.y,0.,1.);float cJ=cos(angle),sJ=sin(angle);mat2 jM=mat2(cJ,sJ,-sJ,cJ);animated.yz=hinge+jM*(animated.yz-hinge);animN.yz=jM*animN.yz;}if(group==9.||group==11.){vec3 pivot=vec3(0.,fore-.10,mix(.66,.76,t)-.23);vec3 q=animated-pivot;float cy=cos(gazeV382.x),sy=sin(gazeV382.x),cp=cos(gazeV382.y),sp=sin(gazeV382.y);mat2 pitchM=mat2(cp,-sp,sp,cp),yawM=mat2(cy,-sy,sy,cy);q.yz=pitchM*q.yz;q.xz=yawM*q.xz;animN.yz=pitchM*animN.yz;animN.xz=yawM*animN.xz;animated=pivot+q;}animated.y=max(.008,animated.y);
+ }else{animated.y+=b+breath;if(group==0.){float chest=smoothstep(-.44,-.08,pos.z)*(1.-smoothstep(.32,.62,pos.z));animated.x*=1.+.075*idle*breathWave*chest;animated.y+=(pos.y-fore+.10)*.055*idle*breathWave*chest;}if(group==10.){float tail=smoothstep(.55,1.5,-pos.z);animated.x+=tail*.12*sin(phase*.72+pos.z*3.)*max(.2,motion);}}
+ // Jaw rotation in the shared head frame, with skin-weighted hinge tissue.
+ float jawW=group==11.?1.:group==12.?smoothstep(0.,1.,uv.y):0.;
+ if(jawW>0.){vec2 hinge=vec2(fore-.24,mix(.66,.76,t)-.19);
+ float angle=.055+.035*sin(creatureMotion.w*2.5)+.24*clamp(bodyPose.y,0.,1.);float cJ=cos(angle),sJ=sin(angle);mat2 jM=mat2(cJ,sJ,-sJ,cJ);
+ vec2 rest=animated.yz-vec2(b+breath,0.);animated.yz=mix(rest,hinge+jM*(rest-hinge),jawW)+vec2(b+breath,0.);animN.yz=mix(animN.yz,jM*animN.yz,jawW);}
+ float headW=(group==9.||group==11.||group==12.)?1.:group==0.?smoothstep(.38,.59,pos.z):0.;
+ if(headW>0.){vec3 offset=vec3(0.,b+breath,0.),pivot=vec3(0.,fore-.10,mix(.66,.76,t)-.23);vec3 q=animated-offset-pivot;
+ float cy=cos(gazeV382.x),sy=sin(gazeV382.x),cp=cos(gazeV382.y),sp=sin(gazeV382.y);mat2 pitchM=mat2(cp,-sp,sp,cp),yawM=mat2(cy,-sy,sy,cy);
+ q.yz=pitchM*q.yz;q.xz=yawM*q.xz;vec3 rn=animN;rn.yz=pitchM*rn.yz;rn.xz=yawM*rn.xz;
+ vec3 headOffset=vec3(0.,.008*sin(creatureMotion.w*1.7)+.035*bodyPose.y,.045*bodyPose.y);
+ animated=mix(animated,pivot+q+offset+headOffset,headW);animN=normalize(mix(animN,rn,headW));}animated.y=max(.008,animated.y);
 }else if(creatureMotion.x>0.){float st=creatureMotion.x-1.;float duck=clamp(bodyPose.x,0.,1.);float attack=clamp(bodyPose.y,0.,1.);float movement=clamp(creatureMotion.z,0.,1.45);float side=pos.x<0.?-1.:1.;float phase=creatureMotion.y+(side<0.?3.14159265:0.);float group=uv.x,weight=clamp(uv.y,0.,1.);float stride=sin(phase);float swing=smoothstep(0.,1.,max(0.,cos(phase)));float travel=min(1.,movement)*(1.-duck*.48);float pelvisDrop=(.24+.036*st)*duck+.035*min(movement,1.);vec3 hip=vec3(side*.12,.99,0.);vec3 knee=vec3(side*(.145+st*.0225),.54,.035+st*.024);vec3 ankle=vec3(side*(.15+st*.0275),.12,-.03-st*.01375);float l1=length((knee-hip).yz),l2=length((ankle-knee).yz);vec2 aim=vec2(.12+.105*swing*travel-(hip.y-pelvisDrop),ankle.z+.20*stride*travel);float d=clamp(length(aim),abs(l1-l2)+.003,l1+l2-.0003);float phi=atan(aim.y,-aim.x);float th=phi+acos(clamp((l1*l1+d*d-l2*l2)/(2.*l1*d),-1.,1.));float sh=th-acos(clamp((d*d-l1*l1-l2*l2)/(2.*l1*l2),-1.,1.));float rest1=atan(knee.z-hip.z,hip.y-knee.y),rest2=atan(ankle.z-knee.z,knee.y-ankle.y);float hipAngle=rest1-th,kneeAngle=rest2-sh-hipAngle;float kn=kneeAngle*(1.-smoothstep(.47,.65,pos.y));float an=-(hipAngle+kneeAngle)*(1.-smoothstep(.095,.185,pos.y));vec3 leg=bendX(bendX(bendX(pos,ankle,an),knee,kn),hip,hipAngle)-vec3(0,pelvisDrop,0);leg.y=max(.008,leg.y);vec3 legN=bendX(norm,vec3(0),hipAngle+kn+an);float spineAngle=1.16*duck+.13*attack;vec3 pelvis=vec3(0,.99,0.);vec3 upperPos=pos,upperN=norm;if(group>3.5&&group<4.5){float jawAngle=.60*smoothstep(.15,.66,bodyPose.z)*weight;vec3 jh=vec3(.00625*st,1.724+.027*st,.070+.038*st);upperPos=bendX(pos,jh,jawAngle);upperN=bendX(norm,vec3(0),jawAngle);}
 if(group>1.5&&group<2.5){vec3 sh=vec3(side*(.225+st*.01375),1.48+st*.0125,.035);vec3 el=vec3(side*(.30+(side>0.?st*.0375:st*.012)),1.12-(side>0.?st*.035:st*.012),.04+st*.014);float armStretch=side<0.?1.12-.08*st/4.:1.16-.12*st/4.;el.y=sh.y+(el.y-sh.y)*armStretch;float grab=bodyPose.z;float ea=(.27*duck+.42*attack+.55*grab)*(1.-smoothstep(el.y-.05,el.y+.08,pos.y));float sa=-.48*duck-.82*attack-1.05*grab;vec3 wrist=vec3(el.x,el.y-.32*armStretch,el.z+.015);float wristA=(.16*attack+.27*grab+.035*sin(creatureMotion.w*2.))* (1.-smoothstep(wrist.y-.055,wrist.y+.04,pos.y));upperPos=mix(pos,bendX(bendX(bendX(pos,wrist,wristA),el,ea),sh,sa),weight);upperN=normalize(mix(norm,bendX(norm,vec3(0),wristA+ea+sa),weight));upperPos.x+=side*.11*grab*weight;upperPos.z+=.16*grab*weight;}
 float torsoWeight=(group>1.5?1.:smoothstep(.88,1.12,pos.y));vec3 upper=bendX(upperPos,pelvis,spineAngle*torsoWeight)-vec3(0,pelvisDrop,0);upperN=bendX(upperN,vec3(0),spineAngle*torsoWeight);float legWeight=group>.5&&group<1.5?max(weight,1.-smoothstep(.76,.99,pos.y)):0.;animated=mix(upper,leg,legWeight);animN=normalize(mix(upperN,legN,legWeight));float calm=(1.-max(attack,bodyPose.z))*(1.-duck);float chest=smoothstep(1.06,1.34,pos.y)*(1.-smoothstep(1.51,1.65,pos.y))*(1.-legWeight);float breath=sin(creatureMotion.w*2.35+st*.2);animated.z+=.007*breath*chest*calm;animated.y+=.004*breath*chest*calm;float hw=smoothstep(1.56,1.68,pos.y)*(1.-legWeight);float neck=(.035*sin(creatureMotion.w*1.3)+.035*sin(creatureMotion.y)*min(movement,1.))*calm*hw;animated=bendX(animated,vec3(0,1.57-pelvisDrop,.03),neck);animN=bendX(animN,vec3(0),neck);float sway=.024*sin(creatureMotion.y)*min(movement,1.)*calm*smoothstep(.95,1.45,pos.y);float swc=cos(sway),sws=sin(sway);animated.xz=mat2(swc,sws,-sws,swc)*animated.xz;animN.xz=mat2(swc,sws,-sws,swc)*animN.xz;if(group>4.5){
@@ -103,7 +113,7 @@ if(bioKind>0&&bioKind<=10){
    R=mix(.58,.72,detail);R=mix(R,.48,wear*.50);float damp=smoothstep(.65,.87,wide)*smoothstep(.58,.85,mid);R=mix(R,.38,damp);bioWetV37=damp*.26;
    hh=(fine-.5)*.00024*aa-groove*.00052-pit*.00033-scratch*.00018;microAO=1.-groove*.10;
    // Actual imported teeth carry an independent enamel surface marker, unlike skull bone.
-   if(tc.y>.95&&(abs(tc.x-9.)<.1||abs(tc.x-11.)<.1)){vec3 enamel=pow(vec3(222.,214.,190.)/255.,vec3(2.2)),root=pow(vec3(133.,103.,80.)/255.,vec3(2.2));float str=sin(bp.y*240.+bp.z*31.);b.rgb=mix(enamel,root,dirt*.35+groove*.13);R=mix(.38,.59,detail);bioWetV37=.17+.16*damp;hh=(fine-.5)*.00010*aa+str*.00007*aa;microAO=1.-groove*.07;}
+   if(tc.y>.95&&(abs(tc.x-9.)<.1||abs(tc.x-11.)<.1)){vec3 enamel=pow(vec3(222.,214.,190.)/255.,vec3(2.2)),root=pow(vec3(133.,103.,80.)/255.,vec3(2.2));float str=sin(bp.y*240.+bp.z*31.);b.rgb=mix(enamel,root,dirt*.35+groove*.13);R=mix(.43,.64,detail);bioWetV37=.13+.17*damp;hh=(fine-.5)*.00010*aa+str*.00007*aa;microAO=1.-groove*.07;}
   }else if(bioKind==3||bioKind==8){
    float fibers=sin(bp.x*146.+bp.z*98.+noise3(bp*vec3(14.,5.,14.))*5.+.9*sin(bp.y*13.));
    float strand=smoothstep(.15,.88,fibers)*aa,channel=1.-smoothstep(.03,.09+fwidth(ridge),ridge);
@@ -221,7 +231,7 @@ function assetBytesV28(s){if(typeof Uint8Array.fromBase64==='function')return Ui
 function indexV28(buf,offset,bytes){let src=offset%4===0?new Uint32Array(buf,offset,bytes/4):new Uint32Array(buf.slice(offset,offset+bytes)),max=0;for(let v of src)max=Math.max(max,v);return max<=65535?{data:Uint16Array.from(src),type:gl.UNSIGNED_SHORT}:{data:src,type:gl.UNSIGNED_INT};}
 function perfPanelV28(now){if(!perfV28.show)return;let panel=document.getElementById('perfV28');if(!panel){panel=document.createElement('div');panel.id='perfV28';panel.style.cssText='position:fixed;right:16px;top:110px;z-index:4;pointer-events:none;background:#081016dc;color:#bce6dc;padding:10px 14px;border:1px solid #4c7377;border-radius:5px;font:12px/1.55 monospace;white-space:pre';document.body.append(panel);}
  panel.style.display=scare||medWake?'none':'block';if(now-perfV28.reportAt<250)return;perfV28.reportAt=now;
- panel.textContent=['HOST V38.7 RC1 · F8','FPS (frame interval): '+(1000/Math.max(1,perfV28.ms)).toFixed(1),'Render: '+cv.width+' × '+cv.height,'Dynamic scale: '+Math.round(scalesV28[perfV28.level]*100)+'%','Draws: '+perfV28.draws.toLocaleString(),'Instancing: '+(enableInstancingV359?'ON':'SAFE FALLBACK'),'Instancing saved: '+(perfV28.savedDrawsV359||0).toLocaleString(),'Frame tail: '+(perfV28.tailMs||0).toFixed(1)+' ms','Budget: '+['HIGH','BALANCED','BALANCED LOW','PERFORMANCE','SAFE'][perfV28.level],'Submitted tris: '+perfV28.triangles.toLocaleString(),'Model buffers: '+((perfV28.indexBytes+perfV28.vertexBytes)/1048576).toFixed(1)+' MiB','Texture estimate: '+(perfV28.textureBytes/1048576).toFixed(1)+' MiB','Surface detail: '+(surfaceDetailSizeV362?surfaceDetailSizeV362+' px':'procedural fallback'),'AA: edge-adaptive spatial',infectedDetailLabel||'Infected not in view'].join('\n');
+ panel.textContent=['HOST V38.7 RC2 · F8','FPS (frame interval): '+(1000/Math.max(1,perfV28.ms)).toFixed(1),'Render: '+cv.width+' × '+cv.height,'Dynamic scale: '+Math.round(scalesV28[perfV28.level]*100)+'%','Draws: '+perfV28.draws.toLocaleString(),'Instancing: '+(enableInstancingV359?'ON':'SAFE FALLBACK'),'Instancing saved: '+(perfV28.savedDrawsV359||0).toLocaleString(),'Frame tail: '+(perfV28.tailMs||0).toFixed(1)+' ms','Budget: '+['HIGH','BALANCED','BALANCED LOW','PERFORMANCE','SAFE'][perfV28.level],'Submitted tris: '+perfV28.triangles.toLocaleString(),'Model buffers: '+((perfV28.indexBytes+perfV28.vertexBytes)/1048576).toFixed(1)+' MiB','Texture estimate: '+(perfV28.textureBytes/1048576).toFixed(1)+' MiB','Surface detail: '+(surfaceDetailSizeV362?surfaceDetailSizeV362+' px':'procedural fallback'),'AA: edge-adaptive spatial',infectedDetailLabel||'Infected not in view'].join('\n');
 }
 document.addEventListener('keydown',e=>{if(e.code!=='F8'||e.repeat)return;e.preventDefault();perfV28.show=!perfV28.show;let panel=document.getElementById('perfV28');if(panel&&!perfV28.show)panel.style.display='none';});
 
@@ -697,12 +707,14 @@ function refineCanineV387(src){
 function initBeastsV375(){
  const mat=(n,c,r)=>{let i=asset.mats.findIndex(m=>m.name===n);if(i<0){i=addMat(n,[...c,1]);asset.mats[i].rough=r;}return i;};
  const shell=mat('bio_shell',[.045,.058,.054],.39),fiber=mat('bio_fiber',[.112,.067,.061],.34),cloth=mat('bio_cloth',[.064,.085,.082],.85),bone=mat('bio_bone',[.43,.40,.31],.48),dark=mat('bio_dark',[.012,.014,.016],.76),skin=mat('bio_skin',[.245,.255,.218],.53),edge=mat('bio_edge38',[.08,.018,.021],.32),ankle=mat('bio_ankle38',[.063,.054,.048],.75),claw=mat('bio_claw38',[.027,.023,.020],.34);
+ // Cache the subdivided external canine once, not once per tooth instance.
+ const refinedTooth=refineCanineV387(HOST_KIT_V387.tooth.lods[0]);
  for(let stage=3;stage<=5;stage++)for(let lod=0;lod<4;lod++){
  const q=beastShapeV375(stage),t=q.t,S=[24,18,12,8][lod],M=new Map();
  const mesh=m=>{if(!M.has(m))M.set(m,{v:[],i:[]});return M.get(m);};
  const imported={};
  function kit(m,id,group,warp,flip=false){
-  const raw=HOST_KIT_V387[id].lods[lod],src=id==='tooth'&&lod===0?refineCanineV387(raw):raw,b=mesh(m),base=b.v.length/8,P=[],N=[];
+  const raw=HOST_KIT_V387[id].lods[lod],src=id==='tooth'&&lod===0?refinedTooth:raw,b=mesh(m),base=b.v.length/8,P=[],N=[];
   for(let i=0;i<src.p.length;i+=3){P.push(warp(src.p[i]/10000,src.p[i+1]/10000,src.p[i+2]/10000));N.push([0,0,0]);}
   let count=0;
   for(let i=0;i<src.i.length;i+=3){const a=src.i[i],c=src.i[i+(flip?2:1)],d=src.i[i+(flip?1:2)],nn=cross(P[c].map((v,k)=>v-P[a][k]),P[d].map((v,k)=>v-P[a][k]));if(Math.hypot(...nn)<1e-10)continue;for(const v of [a,c,d])for(let k=0;k<3;k++)N[v][k]+=nn[k];b.i.push(base+a,base+c,base+d);count++;}
@@ -726,7 +738,10 @@ function initBeastsV375(){
  for(let j=0;j<rows.length;j++)for(let i=0;i<=sides;i++){const k=i%sides,p=rings[j][k],l=rings[j][(k+sides-1)%sides],r=rings[j][(k+1)%sides],a=rings[Math.max(0,j-1)][k],c=rings[Math.min(rows.length-1,j+1)][k],normal=norm(cross(r.map((x,k)=>x-l[k]),c.map((x,k)=>x-a[k])));b.v.push(...p,...normal,group,rows[j][5]??0);}
  for(let j=0;j<rows.length-1;j++)for(let i=0;i<sides;i++){const a=base+j*(sides+1)+i,c=a+sides+1;b.i.push(a,a+1,c,a+1,c+1,c);}
  // Close swept anatomy at both ends: no see-through holes at tips or separated joints.
- for(const end of [0,rows.length-1]){const start=end===0,p=rows[end],near=rows[start?1:end-1],n=norm(p.slice(0,3).map((x,k)=>x-near[k])),center=b.v.length/8;b.v.push(...p.slice(0,3),...n,group,p[5]??0);const ring=base+end*(sides+1);for(let i=0;i<sides;i++){if(start)b.i.push(center,ring+i+1,ring+i);else b.i.push(center,ring+i,ring+i+1);}}
+ for(const end of [0,rows.length-1]){const start=end===0,p=rows[end],near=rows[start?1:end-1],n=norm(p.slice(0,3).map((x,k)=>x-near[k])),center=b.v.length/8;b.v.push(...p.slice(0,3),...n,group,p[5]??0);
+ // Independent cap normals prevent specular pinching on sealed limb and oral junctions.
+ const ring=b.v.length/8;for(let i=0;i<sides;i++)b.v.push(...rings[end][i],...n,group,p[5]??0);
+ for(let i=0;i<sides;i++){const next=ring+(i+1)%sides;if(start)b.i.push(center,next,ring+i);else b.i.push(center,ring+i,next);}}
  }
  const body=(m,points,n=S)=>sweep(m,points,0,n,.035);
  // Horizontal trunk: narrower hips, deep thorax, tapering neck. Forward is +Z.
@@ -738,12 +753,17 @@ function initBeastsV375(){
  // Keep the dark inner throat behind the visible gap instead of filling the mouth with a solid volume.
  sweep(dark,[[0,hy-.085,hz-.26,.002,.002],[0,hy-.105,hz-.17,.091,.087],[0,hy-.115,hz-.095,.072,.071],[0,hy-.12,hz-.035,.003,.003]],9,med,.02);
  sweep(dark,[[0,hy-.047,hz-.12,.003,.003],[0,hy-.043,hz+.015,.091,.022],[0,hy-.034,hz+.17,.067,.017],[0,hy-.028,hz+.25,.003,.003]],9,med,.018);
+ // The internal floor and tongue are recessed below the tooth crowns, with the mandible.
+ sweep(dark,[[0,hy-.187,hz-.137,.006,.004],[0,hy-.204,hz-.04,.067,.016],[0,hy-.219,hz+.105,.059,.014],[0,hy-.175,hz+.21,.008,.006]],11,med,.018);
+ sweep(fiber,[[0,hy-.187,hz-.125,.005,.005],[.006,hy-.184,hz-.055,.044,.014],[.013,hy-.192,hz+.045,.039,.011],[.008,hy-.179,hz+.115,.022,.008],[.006,hy-.171,hz+.143,.003,.003]],11,small,.018);
  // Group 11 is the jaw hinge; every lower tooth and gum follows it.
  sweep(stage===3?skin:shell,[[0,hy-.13,hz-.23,.004,.004],[0,hy-.184,hz-.105,.094,.042],[0,hy-.221,hz+.045,.093,.037],[0,hy-.208,hz+.17,.075,.030],[0,hy-.155,hz+.26,.004,.004]],11,med,.025);
  for(const side of [-1,1]){
   const x=side;
   sweep(edge,[[x*.041,hy-.057,hz-.13,.004,.006],[x*.097,hy-.045,hz-.035,.019,.019],[x*.092,hy-.039,hz+.075,.018,.017],[x*.069,hy-.035,hz+.19,.015,.013],[x*.026,hy-.029,hz+.252,.004,.004]],9,med,.025);
   sweep(edge,[[x*.040,hy-.151,hz-.14,.006,.006],[x*.083,hy-.178,hz-.025,.016,.021],[x*.082,hy-.186,hz+.07,.018,.017],[x*.063,hy-.178,hz+.175,.014,.014],[x*.025,hy-.15,hz+.245,.004,.004]],11,med,.03);
+  // Low-profile asymmetrical cranial flanges blend into the skull rather than projecting as spheres.
+  if(lod<3)sweep(headMat,[[x*.065,hy+.12,hz-.22,.006,.007],[x*.131,hy+.13,hz-.12,.023,.028],[x*.137,hy+.105,hz+.015,.019,.024],[x*.093,hy+.069,hz+.15,.009,.013],[x*.063,hy+.047,hz+.22,.003,.004]],9,small,.023);
   const teeth=6+stage-3;
   for(let j=0;j<teeth;j++){const u=j/(teeth-1),z=hz-.025+u*.241,xx=x*(.088-.046*u),len=(.041+.035*Math.sin(Math.PI*u)+.010*Math.sin(j*2.4+side))*(1+.12*t),r=.012+.004*Math.sin(Math.PI*u);
    // Actual anatomical canine crown/root transformed into each irregular tooth socket.
@@ -752,7 +772,7 @@ function initBeastsV375(){
   }
   // Overlapping jaw hinge musculature remains behind the tooth row.
   for(let j=0;j<(lod<2?3:1);j++){const dz=j*.036;
-   sweep(fiber,[[x*.073,hy+.015,hz-.215+dz,.006,.008],[x*.132,hy-.045,hz-.165+dz,.021,.014],[x*.112,hy-.119,hz-.135+dz,.018,.012],[x*.090,hy-.167,hz-.102+dz,.004,.004]],9,small,.03);
+   sweep(fiber,[[x*.073,hy+.015,hz-.215+dz,.008,.009,0],[x*.129,hy-.045,hz-.165+dz,.023,.016,.24],[x*.111,hy-.119,hz-.135+dz,.019,.013,.72],[x*.090,hy-.167,hz-.102+dz,.007,.007,1]],12,small,.024);
   }
  }
  // Real upper and lower gingiva, recessed inside the alien mouth rim; original rim remains a connective seam.
@@ -808,7 +828,7 @@ function initBeastsV375(){
  sweep(shell,[[0,q.rear,-.55,.10,.10],[0,q.rear-.02,-.78,.075,.07],[.035,q.rear-.09,-1.00-.10*t,.05,.05],[.08,q.rear-.19,-1.19-.16*t,.027,.025],[.11,q.rear-.23,-1.38-.20*t,.002,.002]],10,S,.035);
  // Measure conservative animated height envelope from every generated LOD, including head rotation.
  const pivotY=q.fore-.10,pivotZ=q.headZ-.23;let top=0;
- for(const part of M.values())for(let i=0;i<part.v.length;i+=8){const y=part.v[i+1],z=part.v[i+2],group=part.v[i+6];let bound=y+.085;if(group===9||group===11)bound=pivotY+Math.hypot(y-pivotY,z-pivotZ)+.20;else if(group>=1&&group<=8)bound=y+.32;top=Math.max(top,bound);}
+ for(const part of M.values())for(let i=0;i<part.v.length;i+=8){const y=part.v[i+1],z=part.v[i+2],group=part.v[i+6];let bound=y+.085;if(group===9||group===11||group===12||(group===0&&z>.38))bound=pivotY+Math.hypot(y-pivotY,z-pivotZ)+.23;else if(group>=1&&group<=8)bound=y+.32;top=Math.max(top,bound);}
  (asset.beastHeightV384||={})[stage]=Math.max(asset.beastHeightV384[stage]||0,top);
  (asset.beastKitV387||={})[stage+':'+lod]=imported;
  const name='beast375_'+stage+(lod?'L'+lod:''),legacy='infected'+stage+(lod?'L'+lod:'');gpu[name]=Array.from(M.entries()).flatMap(([m,b])=>makeMesh(b.v,b.i,m));if(!gpu[name].length)throw Error('Beast mesh missing: '+name);gpu[legacy]=gpu[name];(asset.infectedLOD['beast375_'+stage]||=[])[lod]=gpu[name].reduce((n,p)=>n+p.count/3,0);asset.infectedLOD['infected'+stage][lod]=asset.infectedLOD['beast375_'+stage][lod];
