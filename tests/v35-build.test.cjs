@@ -147,3 +147,17 @@ test('Tripo GLB lossless compressed-only routes preserve exact originals and bot
     console.log('Stage '+stage+' GLB: '+size+' -> '+compressed.body.length+' bytes; '+(100*(1-compressed.body.length/size)).toFixed(1)+'% reduction, exact SHA-256');
   }
 });
+
+test('GPU mesh upload avoids redundant typed array copies and preserves exact index values',()=>{
+  const js=fs.readFileSync(path.resolve(__dirname,'../src-v34/assets/client-3.js'),'utf8');
+  const start=js.indexOf('function makeMesh(verts,inds,mat){'),end=js.indexOf('\nfunction addMat',start);
+  assert.ok(start>=0&&end>start);
+  const uploads=[],gl={ARRAY_BUFFER:1,ELEMENT_ARRAY_BUFFER:2,STATIC_DRAW:3,FLOAT:4,UNSIGNED_SHORT:5123,UNSIGNED_INT:5125,
+    createVertexArray:()=>({}),createBuffer:()=>({}),bindVertexArray(){},bindBuffer(){},enableVertexAttribArray(){},vertexAttribPointer(){},bufferData(target,data){uploads.push({target,data});}};
+  const make=require('node:vm').runInNewContext(js.slice(start,end)+'\nmakeMesh',{gl,Float32Array,Uint16Array,Uint32Array});
+  const vertices=new Float32Array(8),small=new Uint32Array([0,1,65535]),large=new Uint32Array([0,1,65536]);
+  assert.equal(make(vertices,small,7)[0].indexType,gl.UNSIGNED_SHORT);
+  assert.strictEqual(uploads[0].data,vertices);assert.ok(uploads[1].data instanceof Uint16Array);assert.deepEqual([...uploads[1].data],[...small]);
+  assert.equal(make(vertices,large,7)[0].indexType,gl.UNSIGNED_INT);
+  assert.strictEqual(uploads[2].data,vertices);assert.strictEqual(uploads[3].data,large);
+});
