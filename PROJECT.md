@@ -143,3 +143,6 @@ Actual beast mesh material assignments changed to preserve pale human skin and i
 
 ## V37.9 Sculpt pass 1
 Stages 3–5 quadruped meshes use interpolated organic sweep topology, transported ring frames and derivative surface normals. Added gum/teeth junctions, rib roots, asymmetric muscle bundles, tendon accents and derivative-based procedural fiber and bone detail. Build validates all 12 LOD meshes, indices, normal lengths, descending triangle counts, canonical aliases and a 50k near-LOD cap. No Blender sculpt, UV retopology, offline normal bake or Roblox export was performed; WebGL2 procedural geometry and bump approximation only. Actual browser shader/visual performance remains to be tested.
+
+## V38.0 Material pass 2
+Four requested creature material areas implemented in the existing WebGL2 renderer, with independent keratin, claw and tissue-edge material IDs. Linearized palette colors, per-region procedural roughness and normal/height detail, wet dielectric coat, specular anti-aliasing, and material-region checks for generated LOD meshes. Stages 1–2 retain existing shaders, 3–5 retain sculpt and locomotion. No Roblox SurfaceAppearance object, new offline texture maps or Blender bake; equivalent procedural PBR fields in HOST. Browser shader and appearance validation outstanding.
