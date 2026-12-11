@@ -119,3 +119,6 @@ Existing five infected models and LODs retained, with stage-dependent asymmetric
 
 ## V37.1 Full procedural creature mesh replacement
 Replaces the rendered five infected models and their four LODs with new anatomical procedural meshes, independent jaw, asymmetric chest and arm structures, workwear and exoskeleton. Existing 24-bone rig, original archive, game hitboxes and environment retained. This is a procedural model replacement, not a photogrammetry or artist-sculpted AAA model; original archive still downloads, and visual quality, rig fit and performance require browser testing.
+
+## V37.2 Creature finish
+Restores detailed anatomical archive mesh rather than primitive replacement, applies continuous procedural sculpt brush displacement to biological vertices, retains PBR wetness and asymmetry, integrates forelimb two-link IK and rear limb IK into existing 24-bone rig. Layered synthesized creature breathing, roar, contact and joint sounds use distance attenuation, stereo pan and wall muffling. Not artist-sculpted replacement or recorded creature Foley. Browser fit, sound and contact quality need validation.
