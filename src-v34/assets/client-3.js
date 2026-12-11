@@ -242,7 +242,7 @@ function assetBytesV28(s){if(typeof Uint8Array.fromBase64==='function')return Ui
 function indexV28(buf,offset,bytes){let src=offset%4===0?new Uint32Array(buf,offset,bytes/4):new Uint32Array(buf.slice(offset,offset+bytes)),max=0;for(let v of src)max=Math.max(max,v);return max<=65535?{data:Uint16Array.from(src),type:gl.UNSIGNED_SHORT}:{data:src,type:gl.UNSIGNED_INT};}
 function perfPanelV28(now){if(!perfV28.show)return;let panel=document.getElementById('perfV28');if(!panel){panel=document.createElement('div');panel.id='perfV28';panel.style.cssText='position:fixed;right:16px;top:110px;z-index:4;pointer-events:none;background:#081016dc;color:#bce6dc;padding:10px 14px;border:1px solid #4c7377;border-radius:5px;font:12px/1.55 monospace;white-space:pre';document.body.append(panel);}
  panel.style.display=scare||medWake?'none':'block';if(now-perfV28.reportAt<250)return;perfV28.reportAt=now;
- panel.textContent=['HOST V40.3 SILHOUETTE · F8','FPS (frame interval): '+(1000/Math.max(1,perfV28.ms)).toFixed(1),'Render: '+cv.width+' × '+cv.height,'Dynamic scale: '+Math.round(scalesV28[perfV28.level]*100)+'%','Draws: '+perfV28.draws.toLocaleString(),'Instancing: '+(enableInstancingV359?'ON':'SAFE FALLBACK'),'Instancing saved: '+(perfV28.savedDrawsV359||0).toLocaleString(),'Frame tail: '+(perfV28.tailMs||0).toFixed(1)+' ms','Budget: '+['HIGH','BALANCED','BALANCED LOW','PERFORMANCE','SAFE'][perfV28.level],'Submitted tris: '+perfV28.triangles.toLocaleString(),'Model buffers: '+((perfV28.indexBytes+perfV28.vertexBytes)/1048576).toFixed(1)+' MiB','Texture estimate: '+(perfV28.textureBytes/1048576).toFixed(1)+' MiB','Surface detail: '+(surfaceDetailSizeV362?surfaceDetailSizeV362+' px':'procedural fallback'),'AA: edge-adaptive spatial',infectedDetailLabel||'Infected not in view'].join('\n');
+ panel.textContent=['HOST V41.0 ORIGINAL CREATURES · F8','FPS (frame interval): '+(1000/Math.max(1,perfV28.ms)).toFixed(1),'Render: '+cv.width+' × '+cv.height,'Dynamic scale: '+Math.round(scalesV28[perfV28.level]*100)+'%','Draws: '+perfV28.draws.toLocaleString(),'Instancing: '+(enableInstancingV359?'ON':'SAFE FALLBACK'),'Instancing saved: '+(perfV28.savedDrawsV359||0).toLocaleString(),'Frame tail: '+(perfV28.tailMs||0).toFixed(1)+' ms','Budget: '+['HIGH','BALANCED','BALANCED LOW','PERFORMANCE','SAFE'][perfV28.level],'Submitted tris: '+perfV28.triangles.toLocaleString(),'Model buffers: '+((perfV28.indexBytes+perfV28.vertexBytes)/1048576).toFixed(1)+' MiB','Texture estimate: '+(perfV28.textureBytes/1048576).toFixed(1)+' MiB','Surface detail: '+(surfaceDetailSizeV362?surfaceDetailSizeV362+' px':'procedural fallback'),'AA: edge-adaptive spatial',infectedDetailLabel||'Infected not in view'].join('\n');
 }
 document.addEventListener('keydown',e=>{if(e.code!=='F8'||e.repeat)return;e.preventDefault();perfV28.show=!perfV28.show;let panel=document.getElementById('perfV28');if(panel&&!perfV28.show)panel.style.display='none';});
 
@@ -919,7 +919,123 @@ function initBeastsV375(){
  const name='beast375_'+stage+(lod?'L'+lod:''),legacy='infected'+stage+(lod?'L'+lod:'');gpu[name]=Array.from(M.entries()).flatMap(([m,b])=>makeMesh(b.v,b.i,m));if(!gpu[name].length)throw Error('Beast mesh missing: '+name);gpu[legacy]=gpu[name];(asset.infectedLOD['beast375_'+stage]||=[])[lod]=gpu[name].reduce((n,p)=>n+p.count/3,0);asset.infectedLOD['infected'+stage][lod]=asset.infectedLOD['beast375_'+stage][lod];
  }
 }
-function initExtras(){refineEquipmentV35();initArchitectureV35();initLayersV357();initAbandonedPuddleV365();initSurfaceDetailV362();finishCreatureMaterialsV372();initBeastsV375();rackMesh();initInteriorV30();initPropVisualV34();
+
+// V41: independently authored HOST quadrupeds. Every surface is generated from
+// original anatomical control sections, not from the reference images or borrowed creature geometry.
+// Eight-float vertex format and existing 0..12 animation groups remain intact.
+function initBeastsV410(){
+ const material=(name,col,rough)=>{let id=asset.mats.findIndex(m=>m.name===name);if(id<0){id=addMat(name,[...col,1]);asset.mats[id].rough=rough;}return id;};
+ const skin=material('bio_skin',[.20,.21,.18],.64),shell=material('bio_shell',[.05,.06,.05],.59),fiber=material('bio_fiber',[.13,.045,.04],.43),bone=material('bio_bone',[.44,.40,.32],.54),cloth=material('bio_cloth',[.07,.08,.08],.91),dark=material('bio_dark',[.011,.009,.010],.78),edge=material('bio_edge38',[.09,.02,.021],.35),ankle=material('bio_ankle38',[.063,.054,.048],.75),claw=material('bio_claw38',[.027,.023,.020],.34);
+ const designs=[
+  {width:.91,depth:.88,shoulder:.94,waist:.72,head:.85,snout:.30,tail:1.19,armor:3,teeth:7,limb:.91,hip:.92},
+  {width:1.14,depth:1.10,shoulder:1.22,waist:.90,head:1.04,snout:.34,tail:1.30,armor:5,teeth:8,limb:1.12,hip:1.13},
+  {width:1.06,depth:.98,shoulder:1.10,waist:.67,head:1.13,snout:.44,tail:1.45,armor:6,teeth:9,limb:1.02,hip:1.02}
+ ];
+ for(let stage=3;stage<=5;stage++)for(let lod=0;lod<4;lod++){
+  const q=beastShapeV375(stage),p=designs[stage-3],t=q.t,S=[32,22,14,8][lod],med=[18,14,10,6][lod],small=[10,8,6,5][lod],M=new Map(),features={};
+  const mesh=m=>{if(!M.has(m))M.set(m,{v:[],i:[]});return M.get(m);};
+  // Closed, variable elliptical section loft; transport the frame along the curve.
+  // Vertex normals are accumulated from actual surface triangles, not sphere approximations.
+  function loft(m,points,g=0,sides=S,texture=.025,feature='core',tooth=false){
+   const b=mesh(m),P=[],N=[],I=[],rows=[],sub=lod===0&&sides>=14?2:1;
+   const curve=(a,b,c,d,u,k)=>{const u2=u*u,u3=u2*u;const x=.5*(2*b[k]+(-a[k]+c[k])*u+(2*a[k]-5*b[k]+4*c[k]-d[k])*u2+(-a[k]+3*b[k]-3*c[k]+d[k])*u3);return k>=3?Math.max(.001,Math.min(Math.max(b[k],c[k])*1.15,x)):x;};
+   for(let j=0;j<points.length-1;j++)for(let h=0;h<sub;h++){const a=points[Math.max(0,j-1)],b=points[j],c=points[j+1],d=points[Math.min(points.length-1,j+2)],u=h/sub;rows.push([...Array.from({length:5},(_,k)=>curve(a,b,c,d,u,k)),(b[5]||0)*(1-u)+(c[5]||0)*u]);}
+   rows.push(points[points.length-1]);let U=null;
+   for(let j=0;j<rows.length;j++){
+    const v=rows[j],a=rows[Math.max(0,j-1)],c=rows[Math.min(rows.length-1,j+1)],axis=norm(c.slice(0,3).map((x,k)=>x-a[k]));
+    const ref=Math.abs(axis[0])>.94?[0,0,1]:[1,0,0];
+    U=U?norm(U.map((x,k)=>x-dot(U,axis)*axis[k])):norm(ref.map((x,k)=>x-dot(ref,axis)*axis[k]));
+    if(Math.hypot(...U)<.5)U=norm(cross(axis,ref));const V=norm(cross(axis,U));
+    for(let k=0;k<sides;k++){
+     const ang=TAU*k/sides,f=j/Math.max(1,rows.length-1),co=Math.cos(ang),si=Math.sin(ang),r=1+texture*(.65*Math.sin(ang*3+f*5)+.40*Math.sin(ang*7-f*7)+.25*Math.cos(ang*11+f*9));
+     P.push(v.slice(0,3).map((x,i)=>x+r*(U[i]*co*v[3]+V[i]*si*v[4])));N.push([0,0,0]);
+    }
+   }
+   for(let j=0;j<rows.length-1;j++)for(let k=0;k<sides;k++){const a=j*sides+k,bb=j*sides+(k+1)%sides,c=a+sides,d=bb+sides;I.push(a,bb,c,bb,d,c);}
+   const addCap=(j,first)=>{const k=P.length;P.push(rows[j].slice(0,3));N.push([0,0,0]);for(let s=0;s<sides;s++){const a=j*sides+s,b=j*sides+(s+1)%sides;I.push(k,first?b:a,first?a:b);}};
+   addCap(0,true);addCap(rows.length-1,false);
+   for(let i=0;i<I.length;i+=3){const [a,c,d]=I.slice(i,i+3),nn=cross(P[c].map((x,k)=>x-P[a][k]),P[d].map((x,k)=>x-P[a][k]));if(Math.hypot(...nn)<1e-12)continue;for(const j of [a,c,d])for(let k=0;k<3;k++)N[j][k]+=nn[k];}
+   const base=b.v.length/8;
+   for(let i=0;i<P.length;i++){const n=norm(N[i]);if(!P[i].every(Number.isFinite)||Math.hypot(...n)<.98)throw Error('Invalid original loft '+feature);const j=Math.min(rows.length-1,Math.floor(i/sides));b.v.push(...P[i],...n,g,tooth?1:(rows[j][5]||0));}
+   for(let i=0;i<I.length;i+=3)b.i.push(base+I[i],base+I[i+1],base+I[i+2]);
+   features[feature]=(features[feature]||0)+I.length/3;
+  }
+  const F=q.fore,R=q.rear,H=q.headZ,hy=F-.11,front=q.frontZ,rear=q.rearZ;
+  const W=p.width,D=p.depth,head=p.head,tip=H+p.snout,root=H-.26;
+  const hide=stage===3?skin:stage===4?skin:shell,plate=stage===3?bone:shell;
+  // One neck-to-pelvis envelope, with tucked abdomen and the high load-bearing thorax.
+  loft(hide,[[0,R-.005,-.77,.009,.009],[0,R-.01,-.62,.15*p.hip,.12*D],[0,R+.025,-.43,.21*p.hip,.17*D],[.008,R-.04,-.21,.15*p.waist,.12*D],[.015,R-.015,-.03,.16*p.waist,.14*D],[.015,F-.005,.14,.24*W,.23*D],[.018,F+.015,.30,.27*p.shoulder,.25*D],[.01,F-.025,.44,.19*W,.17*D],[.005,hy+.01,H-.23,.13*head,.12],[0,hy+.04,H-.12,.09*head,.075],[0,hy+.03,H-.07,.015,.015]],0,S,.055,'thorax');
+  // Sternum/abdomen, integrated rib roots, and diagonal scapular attachments.
+  loft(fiber,[[0,R-.10,-.51,.008,.008],[0,R-.15,-.31,.12*p.waist,.085],[0,F-.18,.03,.17*W,.13],[0,F-.19,.23,.18*W,.12],[0,hy-.09,H-.18,.078,.075],[0,hy-.075,H-.12,.005,.005]],0,med,.045,'sternum');
+  for(const side of [-1,1]){
+   for(let j=0;j<p.armor;j++){
+    const u=j/(p.armor-1),z=.35-u*.64,y=F-.015-u*.095,xx=side*(.21*W*(1-.26*u)),r=.025+.022*(1-u),m=stage===3&&j>1?fiber:plate;
+    loft(m,[[side*.035,y+.15,z-.08,.005,.005],[xx*.60,y+.14,z-.05,r*.72,.048],[xx,y+.075,z+.01,r,.062],[xx*1.13,y-.035,z+.045,r*.80,.052],[xx*.92,y-.13,z+.065,r*.48,.034],[xx*.54,y-.17,z+.08,.003,.003]],0,med,.065,'ribArmor');
+   }
+   const sx=side*q.frontX;
+   loft(stage===3?fiber:plate,[[sx*.40,F+.04,front-.25,.009,.009],[sx*.72,F+.135,front-.18,.065*p.shoulder,.060],[sx,F+.15,front-.06,.083*p.shoulder,.075],[sx*1.12,F+.065,front+.045,.073,.065],[sx*1.02,F-.025,front+.12,.035,.035],[sx*.82,F-.07,front+.15,.004,.004]],0,med,.055,'scapula');
+   loft(fiber,[[sx*.52,F-.02,front-.19,.009,.008],[sx*.83,F+.01,front-.10,.061,.055],[sx*1.11,F-.07,front+.03,.065,.045],[sx*1.06,F-.15,front+.12,.017,.015]],0,med,.04,'shoulderMuscle');
+  }
+  // Eyeless skull with a wedge-shaped brow, recessed palatal roof, paired jaw beams and an open oral silhouette.
+  loft(stage===3?bone:shell,[[0,hy+.035,root-.08,.042,.043],[0,hy+.09,root,.116*head,.094],[.008,hy+.13,H-.10,.143*head,.121],[.012,hy+.105,H+.04,.133*head,.093],[.006,hy+.07,H+.18,.102*head,.058],[0,hy+.035,tip-.055,.058*head,.034],[0,hy+.025,tip,.004,.004]],9,S,.045,'cranium');
+  loft(dark,[[0,hy-.07,root,.012,.012],[0,hy-.09,H-.14,.082*head,.074],[0,hy-.057,H+.02,.091*head,.022],[0,hy-.045,tip-.035,.044,.013],[0,hy-.035,tip,.004,.004]],9,med,.025,'palate');
+  loft(dark,[[0,hy-.146,root,.006,.006],[0,hy-.205,H-.07,.065*head,.038],[0,hy-.216,H+.10,.068*head,.026],[0,hy-.185,tip-.055,.036,.018],[0,hy-.145,tip-.012,.003,.003]],11,med,.02,'oralFloor');
+  loft(fiber,[[0,hy-.182,H-.14,.009,.009],[.008,hy-.184,H-.01,.049*head,.018],[.012,hy-.19,H+.10,.040,.014],[0,hy-.167,tip-.085,.004,.004]],11,med,.035,'tongue');
+  for(const side of [-1,1]){
+   const x=side;
+   loft(stage===3?bone:shell,[[x*.052,hy-.126,H-.215,.034,.036],[x*.104*head,hy-.168,H-.12,.047,.040],[x*.111*head,hy-.204,H+.045,.036,.032],[x*.083*head,hy-.19,H+.18,.026,.026],[x*.032,hy-.141,tip-.025,.017,.016],[0,hy-.137,tip-.005,.005,.005]],11,med,.045,'mandible');
+   loft(edge,[[x*.065,hy-.052,H-.12,.014,.014],[x*.105*head,hy-.04,H+.015,.023,.019],[x*.09*head,hy-.035,H+.15,.021,.015],[x*.036,hy-.026,tip-.03,.008,.008]],9,med,.025,'upperGum');
+   loft(edge,[[x*.065,hy-.148,H-.13,.014,.014],[x*.097*head,hy-.177,H+.015,.022,.020],[x*.084*head,hy-.169,H+.16,.019,.016],[x*.029,hy-.128,tip-.03,.008,.008]],11,med,.025,'lowerGum');
+   loft(fiber,[[x*.065,hy+.04,H-.24,.014,.014,0],[x*.12*head,hy-.024,H-.185,.040,.024,.2],[x*.121*head,hy-.107,H-.151,.032,.023,.65],[x*.095*head,hy-.162,H-.10,.015,.013,1]],12,med,.04,'jawMuscle');
+   // Tapered curved rooted enamel, staggered length and spacing; lower teeth inherit jaw group.
+   for(let j=0;j<p.teeth;j++){
+    const u=j/(p.teeth-1),z=H-.075+u*(p.snout+.041),xx=x*(.101*head*(1-.62*u)),r=.013+.005*Math.sin(Math.PI*u),len=(.044+.033*Math.sin(Math.PI*u)+.013*Math.cos(j*2.1+side))*(1+.10*t);
+    for(const lower of [false,true]){
+     const y=lower?hy-.179+.047*u:hy-.039+.013*u,d=lower?1:-1,L=len*(lower?.82:1);
+     loft(bone,[[xx,y,z,r*.82,r*.82],[xx,y+d*L*.25,z+.002,r,r*.92],[xx*.98,y+d*L*.64,z+.009,r*.58,r*.54],[xx*.93,y+d*L,z+.018,.001,.001]],lower?11:9,small,.025,'teeth',true);
+    }
+   }
+   // Original recessed cranial ridges, not ornamental horns.
+   if(stage>=4)loft(shell,[[x*.042,hy+.105,H-.21,.008,.008],[x*.104*head,hy+.174,H-.11,.032,.037],[x*.105*head,hy+.145,H+.04,.033,.031],[x*.062,hy+.092,H+.19,.007,.008]],9,med,.055,'cranialRidge');
+  }
+  // Four articulated limbs: the rest pivots match the existing IK shader exactly.
+  for(let k=0;k<4;k++){
+   const isFront=k<2,side=k%2?1:-1,x=side*(isFront?q.frontX:q.rearX),y=isFront?F:R,z=isFront?front:rear,g=k+1,ey=y*.52,ez=z+(isFront?-.13:.15),fz=z+(isFront?.12:-.13),r=.118*p.limb*(isFront?1.09:.89)*(isFront&&side>0?1.10:1);
+   const limbMat=stage===3?skin:stage===4&&side<0?skin:shell;
+   loft(limbMat,[[x*.66,y+.055,z,.049,.047],[x*.91,y+.025,z,r*.97,r],[x*1.05,y*.82,z+(ez-z)*.40,r*.95,r*.77],[x*1.10,ey+.075,ez+(z-ez)*.15,r*.71,r*.70],[x*1.10,ey,ez,r*.60,r*.64]],g,S,.05,'upperLimb');
+   loft(limbMat,[[x*1.10,ey,ez,r*.60,r*.64],[x*1.10,ey-.075,ez+(fz-ez)*.20,r*.58,r*.56],[x*1.12,.23,fz+(ez-fz)*.40,r*.40,r*.42],[x*1.12,.115,fz,r*.36,r*.36],[x*1.12,.09,fz,r*.32,r*.32]],g+4,S,.035,'lowerLimb');
+   loft(fiber,[[x*1.08,ey+.056,ez+(z-ez)*.13,r*.52,r*.52],[x*1.10,ey,ez,r*.69,r*.69],[x*1.11,ey-.055,ez+(fz-ez)*.13,r*.52,r*.52]],g,small,.04,'hinge');
+   // Deep diagonal tendon on the upper and lower segments, anchored at the same pivots.
+   loft(fiber,[[x*.90,y+.008,z-.045,.011,.012],[x+side*r*.62,y*.80,(z+ez)*.5,.038,.034],[x*1.10+side*r*.27,ey+.015,ez,.012,.012]],g,med,.035,'tendon');
+   loft(ankle,[[x*1.10+side*r*.22,ey-.012,ez,.011,.012],[x*1.12+side*r*.25,.25,(ez+fz)*.5,.020,.018],[x*1.12,.105,fz-.018,.013,.012]],g+4,small,.035,'tendon');
+   if(stage>=4)loft(shell,[[x*.97,y+.015,z-.02,.014,.014],[x+side*r*.44,y*.83,z+(ez-z)*.29,r*.47,r*.37],[x*1.12,ey+.045,ez,r*.23,r*.25]],g,med,.065,'limbPlate');
+   loft(ankle,[[x*1.12,.115,fz-.025,.029,.032],[x*1.12,.064,fz+.015,.054*p.limb,.044],[x*1.12,.045,fz+.10,.055*p.limb,.026],[x*1.12,.035,fz+.13,.012,.013]],g+4,med,.035,'paw');
+   // Distinct long load-bearing toes and hooked terminal claws, not a single solid foot.
+   for(let j=0;j<4;j++){
+    const o=(j-1.5)*.029*p.limb,xx=x*1.12+o,spread=o*1.32,reach=.125+.028*(1-Math.abs(j-1.5)/1.5);
+    loft(ankle,[[xx,.051,fz+.056,.016,.018],[x*1.12+spread,.043,fz+.105,.019,.015],[x*1.12+spread,.035,fz+reach,.013,.011]],g+4,small,.035,'digits');
+    loft(claw,[[x*1.12+spread,.036,fz+reach-.008,.013,.013],[x*1.12+spread,.04,fz+reach+.023,.011,.012],[x*1.12+spread,.012,fz+reach+.065,.001,.001]],g+4,small,.025,'claws');
+   }
+  }
+  // Segmented, smoothly narrowing tail, integrated into the pelvis; only the tail group bends.
+  loft(stage===3?skin:shell,[[0,R+.01,-.44,.105,.094],[0,R-.01,-.65,.079,.070],[.023,R-.04,-.85,.056,.052],[.054,R-.105,-1.02,.037,.037],[.09,R-.18,-p.tail+.10,.021,.020],[.12,R-.23,-p.tail,.003,.003]],10,med,.045,'tail');
+  for(let j=0;j<(stage===3?3:5);j++){const u=j/(stage===3?2:4),z=-.67-u*(p.tail-.76),y=R-.02-.15*u,r=.071*(1-.63*u);loft(plate,[[.05*u,y,z+.06,r*.65,r*.52],[.075*u,y+.018,z,r,r*.70],[.095*u,y-.02,z-.065,r*.44,r*.47]],10,med,.05,'tailPlate');}
+  // Host remnant: asymmetric surviving workwear, tapering into the torso rather than floating.
+  if(stage<5)loft(cloth,[[-.12,R+.02,-.49,.012,.012],[-.19*p.hip,R+.04,-.34,.044,.075],[-.21*W,F-.04,-.13,.038,.095],[-.18*W,F-.09,.05,.005,.006]],0,med,.07,'hostRemnant');
+  let top=0,triangles=0;const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity],groups=new Set();
+  for(const b of M.values()){
+   triangles+=b.i.length/3;for(let i=0;i<b.v.length;i+=8){const y=b.v[i+1],z=b.v[i+2],g=b.v[i+6];groups.add(g);for(let k=0;k<3;k++){lo[k]=Math.min(lo[k],b.v[i+k]);hi[k]=Math.max(hi[k],b.v[i+k]);}let bound=y+.085;if(g===9||g===11||g===12||g===0&&z>H-.35)bound=F-.10+Math.hypot(y-(F-.10),z-(H-.23))+.23;else if(g>=1&&g<=8)bound=y+.32;top=Math.max(top,bound);}
+  }
+  if(triangles>20000||groups.size!==13||lo[1]<0||!Number.isFinite(top))throw Error('Original creature budget or anatomy '+stage+':'+lod+' '+triangles);
+  const name='beast375_'+stage+(lod?'L'+lod:''),legacy='infected'+stage+(lod?'L'+lod:'');
+  gpu[name]=Array.from(M.entries()).flatMap(([m,b])=>makeMesh(b.v,b.i,m));gpu[legacy]=gpu[name];
+  (asset.infectedLOD['beast375_'+stage]||=[])[lod]=triangles;(asset.infectedLOD['infected'+stage]||=[])[lod]=triangles;
+  (asset.beastHeightV384||={})[stage]=Math.max(asset.beastHeightV384[stage]||0,top);
+  (asset.beastOriginalV410||={})[stage+':'+lod]={triangles,features,lo,hi,top,groups:[...groups].sort((a,b)=>a-b),design:p};
+ }
+}
+
+function initExtras(){refineEquipmentV35();initArchitectureV35();initLayersV357();initAbandonedPuddleV365();initSurfaceDetailV362();finishCreatureMaterialsV372();initBeastsV410();rackMesh();initInteriorV30();initPropVisualV34();
  for(let [name,c,metal,lit] of [['doorpanelcase29',[.095,.12,.14,1],.60,false],['doorpanelface29',[.22,.25,.26,1],.32,false],['doorpanellamp29',[.77,.095,.055,1],0,true],['doorpanelstripe29',[.63,.59,.42,1],.1,false]]){let id=addMat(name,c,-1,lit);asset.mats[id].metal=metal;asset.mats[id].rough=.47;gpu[name]=boxMesh(id);}
  makeSecondaryMouthV21();for(let [k,c,metal] of [['drawersteel',[.10,.13,.16,1],.55],['drawerfront',[.19,.24,.28,1],.48],['drawertray',[.085,.105,.12,1],.45],['drawerhandle',[.48,.50,.51,1],.8],['itemmetal',[.53,.56,.59,1],.65],['itemblue',[.08,.42,.66,1],.25],['itemamber',[.63,.33,.08,1],.2],['itemred',[.57,.09,.12,1],.25],['jawdark',[.09,.055,.05,1],.08],['jawbone',[.52,.40,.27,1],.04]]){let i=addMat(k,c);asset.mats[i].metal=metal;gpu[k]=k.startsWith('jaw')?taperedJaw(i):boxMesh(i);}let steel=addMat('shaft_steel',[.055,.075,.09,1]);asset.mats[steel].metal=.65;asset.mats[steel].rough=.38;gpu.shaftbox=boxMesh(steel);let mi=addMat('mouth_cavity',[.025,.016,.019,1]);let mr=addMat('mouth_rim',[.26,.19,.15,1]);gpu.mouthcavity=openMouthMesh(mi);gpu.mouthrim=mouthRimMesh(mr);for(let [key,c,metal] of [['buildingwall',[.16,.20,.24,1],.55],['buildingfloor',[.095,.12,.15,1],.70],['buildingceil',[.10,.13,.16,1],.5],['terminalcase',[.12,.18,.21,1],.5],['terminalface',[.08,.55,.48,1],.1],['liftred',[1,.025,.015,1],.1]]){let j=addMat(key,c);asset.mats[j].metal=metal;asset.mats[j].rough=.4;gpu[key]=boxMesh(j);}let light=addMat('shaft_light',[.61,.79,.92,1],-1,true);gpu.shaftlight=boxMesh(light);let yellow=addMat('shaft_yellow',[.75,.36,.025,1],-1,true);gpu.shaftyellow=boxMesh(yellow);let m=addMat('guide_yellow',[.97,.56,.018,1],-1,true);let vv=[],ii=[];for(let j=0;j<=12;j++){let x=j/12;vv.push(x,0,-.5,0,1,0,x,0,x,0,.5,0,1,0,x,1);if(j<12){let k=j*2;ii.push(k,k+3,k+2,k,k+1,k+3);}}gpu.floorstripe=makeMesh(vv,ii,m);}
 function makeSign(code,label,ring){let key='sign_'+code;if(signCache[key])return key;let c=document.createElement('canvas');c.width=1024;c.height=160;let ctx=c.getContext('2d');ctx.fillStyle={A:'#1d354b',B:'#6b4f17',C:'#5c1d1d',D:'#245540'}[ring];ctx.fillRect(0,0,1024,160);ctx.strokeStyle='#edf7ff';ctx.lineWidth=8;ctx.strokeRect(11,11,1002,138);ctx.fillStyle='#f0f6ff';ctx.font='600 64px Arial';ctx.textBaseline='middle';ctx.textAlign='center';ctx.fillText(code+'  '+label,512,82,960);let t=gl.createTexture();gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.generateMipmap(gl.TEXTURE_2D);let tex=textures.push(t)-1,m=addMat(key,[1,1,1,1],tex,true);gpu[key]=makeMesh([-.5,-.5,0,0,0,1,0,1, .5,-.5,0,0,0,1,1,1, .5,.5,0,0,0,1,1,0, -.5,.5,0,0,0,1,0,0],[0,1,2,0,2,3],m);signCache[key]=true;return key;}

@@ -26,3 +26,7 @@ Next pass: anatomy and connected joint structure.
 - Stage 4: broadest relative shoulder growth, reinforced hips, heavier body.
 - Stage 5: tapered waist, elongated cranial profile, widened head, forward-predator outline.
 - One continuous spatial deformation is shared across all materials and LODs; normal transformation uses Jacobian cofactors. YZ leg rest pivots and ground contacts remain unchanged. No added triangles or textures; bounds are recomputed after morph. Stage 1–2 retain existing humanoid models. Visual check remains separate.
+
+## V41.0 — Original model replacement
+
+Independent procedural polygonal sculptures inspired only by broad quadrupedal horror concepts: lean HOST, heavy carapace, long-headed apex. No exact reference image pixels or geometry imported. Authored from cross-section curves, original curved tooth and digit meshes, rib plates, scapula, cervical core, open articulated mouth and tapered tail. Existing game shader and IK group contract retained. Prior kitbash source is retained for rollback and its prior validation. Stage 1–2 are unchanged. No assertion of legal clearance or visual match; browser art review remains necessary.

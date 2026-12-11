@@ -114,6 +114,22 @@ function validateBeastSculptV379(source){
  }
  for(let st=3;st<=5;st++){if(!Number.isFinite(asset.beastHeightV384?.[st])||asset.beastHeightV384[st]<.8)throw Error('Missing animated height envelope '+st);}
  console.log('V38.7 beast mesh, external kit, jaw groups, 20k budget and PBR validation '+JSON.stringify(report)+' animated bounds '+JSON.stringify(asset.beastHeightV384));
+ // The legacy generator above is retained for rollback; validate the actual active original generator separately.
+ asset.beastHeightV384={};vm.runInNewContext('initBeastsV410()',ctx,{timeout:15000});
+ const original=asset.beastOriginalV410,summary={};
+ for(let st=3;st<=5;st++){
+   const counts=asset.infectedLOD['infected'+st];if(counts.length!==4||counts[0]>20000||counts.some((x,i)=>!Number.isFinite(x)||x<=0||i&&x>=counts[i-1]))throw Error('Original creature LOD '+st);
+   for(let lod=0;lod<4;lod++){
+    const o=original[st+':'+lod],key='beast375_'+st+(lod?'L'+lod:''),alias='infected'+st+(lod?'L'+lod:'');
+    if(!o||o.groups.length!==13||gpu[key]!==gpu[alias]||o.lo[1]<0||o.hi[2]<.90||o.lo[2]>-1||o.triangles!==counts[lod])throw Error('Original anatomy bounds '+key);
+    for(const f of ['thorax','sternum','ribArmor','scapula','cranium','mandible','upperGum','lowerGum','teeth','jawMuscle','upperLimb','lowerLimb','hinge','digits','claws','tail'])if(!(o.features[f]>0))throw Error('Missing original feature '+key+' '+f);
+    const bone=asset.mats.findIndex(m=>m.name==='bio_bone'),edge=asset.mats.findIndex(m=>m.name==='bio_edge38');
+    for(const mat of [bone,edge])if(!gpu[key].some(p=>p.mat===mat&&p.groups.has(9)&&p.groups.has(11)))throw Error('Original dental articulation '+key);
+   }
+   summary[st]={counts,bounds:[original[st+':0'].lo,original[st+':0'].hi],features:original[st+':0'].features,animatedTop:asset.beastHeightV384[st]};
+ }
+ if(!js.includes('finishCreatureMaterialsV372();initBeastsV410();rackMesh();'))throw Error('Original creature not active');
+ console.log('V41.0 original creature: 12 meshes, 13 animation groups, original topology, dental articulation, feature and LOD budget checks passed '+JSON.stringify(summary));
 }
 function validateCreaturePresentationV383(source){
  const js=fs.readFileSync(path.join(source,'assets','client-3.js'),'utf8');
