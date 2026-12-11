@@ -140,3 +140,6 @@ Player walk 2.3, sprint 3.6; infected base speed 2 / 2.65 / 2.85 / 3.05 / 4.25, 
 
 ## V37.8 Concept art integration
 Actual beast mesh material assignments changed to preserve pale human skin and ivory cranial armor at stage 3, asymmetric reddish shoulder ridges and green uniform remnants on limbs at stages 3–4. Stage 5 retains advanced alien armor. Existing locomotion and speed retained. Procedural approximation of concept art; actual browser appearance remains unverified.
+
+## V37.9 Sculpt pass 1
+Stages 3–5 quadruped meshes use interpolated organic sweep topology, transported ring frames and derivative surface normals. Added gum/teeth junctions, rib roots, asymmetric muscle bundles, tendon accents and derivative-based procedural fiber and bone detail. Build validates all 12 LOD meshes, indices, normal lengths, descending triangle counts, canonical aliases and a 50k near-LOD cap. No Blender sculpt, UV retopology, offline normal bake or Roblox export was performed; WebGL2 procedural geometry and bump approximation only. Actual browser shader/visual performance remains to be tested.
