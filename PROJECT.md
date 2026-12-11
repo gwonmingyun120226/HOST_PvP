@@ -160,3 +160,6 @@ Horror-mode lower ambient, 24-degree outer flashlight half-angle and 12-degree i
 
 ## V38.3 Black screen hotfix
 V38.2 introduced three JavaScript clamp calls in render3D/selectInfectedLOD outside rigV26's local helper scope. Replace with finite-safe renderer-level clampV383. Regression executes actual LOD and gaze code for all five stages and three door compression poses during build. Lighting, size and gaze retained. Browser validation outstanding.
+
+## V38.4 Head-only tracking and clearance
+Body uses locomotion heading only. Head yaw limited to ±55 degrees for humanoids, ±35 for beasts; upward/downward pitch 25/35 and 20/30 degrees respectively. Smooth bounded interpolation. Measured conservative mesh height envelope across all LODs controls independent vertical scale, target 1.60 m above floor and 1.26 m near doors; subtract jump displacement. Width/length scale and original gameplay collision unchanged. Regression checks finite gaze, fixed heading and limits; physical browser clearance not yet verified.
