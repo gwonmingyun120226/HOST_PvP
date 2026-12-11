@@ -1,0 +1,2 @@
+# V41.2 Tripo stage 3
+User supplied GLB, exact SHA-256 `9a5e331dde147b6d9ee93afac7fdaaea0bfa7cf34221ae618fc0a378061dbf1b`. Build reassembles 20 chunks. Preserves topology, original UV, base color, normal and metal/rough maps. Four source-space IK chains, head and tail deformation generated at runtime; no native GLB skeleton, no independently articulated jaw (source has no separate jaw). Full source mesh at all LODs; GPU performance must be checked. Existing stage 4/5 and stage 3 fallback unchanged. User is responsible for commercial usage license verification.

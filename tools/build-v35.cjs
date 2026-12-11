@@ -208,6 +208,22 @@ function packageSource(source,out){
     html=html.replaceAll(old,'/'+file);
     emit('/'+file,file,b,type[ext],true,ext!=='.bin');
   }
+
+  // Assemble the original user-provided GLB from binary Git blobs; verify exact original SHA-256.
+  const tripoDir=path.join(source,'tripo-stage3');
+  if(fs.existsSync(tripoDir)){
+    const names=fs.readdirSync(tripoDir).sort();
+    if(names.length!==20||names.some((n,i)=>n!==String(i).padStart(2,'0')+'.part'))throw Error('Incomplete Tripo GLB chunks');
+    const glb=Buffer.concat(names.map(n=>fs.readFileSync(path.join(tripoDir,n))));
+    if(glb.length!==7698056||hash(glb)!=='9a5e331dde147b6d9ee93afac7fdaaea0bfa7cf34221ae618fc0a378061dbf1b'||glb.readUInt32LE(0)!==0x46546c67)throw Error('Original Tripo GLB integrity check failed');
+    const doc=JSON.parse(glb.toString('utf8',20,20+glb.readUInt32LE(12)));
+    if(doc.accessors[0].count!==114726||doc.accessors[3].count!==614370||doc.images.length!==3)throw Error('Original Tripo geometry validation failed');
+    const file='assets/tripo-stage3.'+hash(glb).slice(0,20)+'.glb';
+    html=exact(html,'/assets/tripo-stage3.glb','/'+file);
+    emit('/'+file,file,glb,'model/gltf-binary',true,false);
+    console.log('V41.2 Tripo original SHA-256 verified: '+hash(glb)+'; 114726 vertices; 204790 triangles; 3 textures');
+  }
+
   emit('/','index.html',Buffer.from(html),'text/html; charset=utf-8',false,true);
   routes['/index.html']=routes['/'];
   write(path.join(pub,'manifest.json'),JSON.stringify({routes},null,2));
