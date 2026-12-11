@@ -11,3 +11,11 @@ First of seven final creature passes. Existing source assets, AI, combat, collis
 Changes affect rendered mesh warps and stage-specific material uniforms, not merely menu labels. Imported meshes and all four LODs are retained. No new external assets or textures. Build checks cover material progression, LOD mapping, legacy rig aliases, geometry validity, dental articulation and corridor envelopes. Browser visual approval remains separate from build validation.
 
 Next pass: anatomy and connected joint structure.
+
+## V40.2 — Connected anatomy
+
+- Continuous cervical volume overlapping torso and cranial base; stage-relative head rotation weight.
+- Shared upper/lower limb rotation blend with overlapping organic elbow sleeves and shoulder root weighting.
+- Reinforced thoracic core, cranial base, jaw anchor, ankle and tail root. Existing IK pivots, dental groups, collision and combat remain unchanged.
+- Anatomy and seam-weight checks cover every stage 3–5 LOD; visual acceptance remains a browser task.
+- Stages 1–2 retain the previous humanoid skeleton and identity pass; this stage focuses on quadruped anatomy.

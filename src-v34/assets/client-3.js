@@ -41,16 +41,27 @@ void main(){float yawV359=instanceModeV359==1?instanceOriginYawV359.w:ry;vec3 or
   vec2 axis=normalize(CC-AA+vec2(.000001,0.));CC=AA+axis*D;
   float along=(L1*L1-L2*L2+D*D)/(2.*D),height=sqrt(max(0.,L1*L1-along*along));
   vec2 BB=AA+axis*along+vec2(-axis.y,axis.x)*height*mix(-1.,1.,front);
-  bool lower=group>4.5;vec2 P=lower?B:A,Q=lower?C:B,PP=lower?BB:AA,QQ=lower?CC:BB;
-  vec2 d0=normalize(Q-P),d1=normalize(QQ-PP);float co=dot(d0,d1),si=d0.x*d1.y-d0.y*d1.x;mat2 rot=mat2(co,si,-si,co);
-  animated.yz=PP+rot*(pos.yz-P);animN.yz=rot*norm.yz;if(lower){float pad=1.-smoothstep(.07,.14,pos.y);animated.yz=mix(animated.yz,pos.yz+CC-C,pad);animN.yz=mix(animN.yz,norm.yz,pad);}
+  bool lower=group>4.5;
+  vec2 u0=normalize(B-A),u1=normalize(BB-AA),l0=normalize(C-B),l1=normalize(CC-BB);
+  float uc=dot(u0,u1),us=u0.x*u1.y-u0.y*u1.x,lc=dot(l0,l1),ls=l0.x*l1.y-l0.y*l1.x;
+  mat2 upperRot=mat2(uc,us,-us,uc),lowerRot=mat2(lc,ls,-ls,lc);
+  vec2 upperP=AA+upperRot*(pos.yz-A),lowerP=BB+lowerRot*(pos.yz-B);
+  // A shared blend on BOTH meshes at the elbow prevents the seam opening under IK.
+  float jointDistance=length(pos.yz-B);
+  float jointBlend=smoothstep(.075,.175,jointDistance);
+  float lowerWeight=mix(.5,lower?1.:0.,jointBlend);
+  animated.yz=mix(upperP,lowerP,lowerWeight);
+  animN.yz=mix(upperRot*norm.yz,lowerRot*norm.yz,lowerWeight);
+  if(lower){float pad=1.-smoothstep(.07,.14,pos.y);animated.yz=mix(animated.yz,pos.yz+CC-C,pad);animN.yz=mix(animN.yz,norm.yz,pad);}
+  // A soft root collar follows the chest instead of exposing an isolated shoulder cap.
+  if(!lower){float rootWeight=1.-smoothstep(.065,.19,length(pos.yz-A));animated.yz=mix(animated.yz,pos.yz+vec2(b+breath,0.),rootWeight*.70);animN.yz=mix(animN.yz,norm.yz,rootWeight*.70);}
  }else{animated.y+=b+breath;if(group==0.){float chest=smoothstep(-.44,-.08,pos.z)*(1.-smoothstep(.32,.62,pos.z));animated.x*=1.+.075*idle*breathWave*chest;animated.y+=(pos.y-fore+.10)*.055*idle*breathWave*chest;}if(group==10.){float tail=smoothstep(.55,1.5,-pos.z);animated.x+=tail*.12*sin(phase*.72+pos.z*3.)*max(.2,motion);}}
  // Jaw rotation in the shared head frame, with skin-weighted hinge tissue.
  float jawW=group==11.?1.:group==12.?smoothstep(0.,1.,uv.y):0.;
  if(jawW>0.){vec2 hinge=vec2(fore-.24,mix(.66,.76,t)-.19);
  float angle=.055+.035*sin(creatureMotion.w*2.5)+.24*clamp(bodyPose.y,0.,1.);float cJ=cos(angle),sJ=sin(angle);mat2 jM=mat2(cJ,sJ,-sJ,cJ);
  vec2 rest=animated.yz-vec2(b+breath,0.);animated.yz=mix(rest,hinge+jM*(rest-hinge),jawW)+vec2(b+breath,0.);animN.yz=mix(animN.yz,jM*animN.yz,jawW);}
- float headW=(group==9.||group==11.||group==12.)?1.:group==0.?smoothstep(.38,.59,pos.z):0.;
+ float headZ=mix(.66,.76,t);float headW=(group==9.||group==11.||group==12.)?1.:group==0.?smoothstep(headZ-.35,headZ-.09,pos.z):0.;
  if(headW>0.){vec3 offset=vec3(0.,b+breath,0.),pivot=vec3(0.,fore-.10,mix(.66,.76,t)-.23);vec3 q=animated-offset-pivot;
  float cy=cos(gazeV382.x),sy=sin(gazeV382.x),cp=cos(gazeV382.y),sp=sin(gazeV382.y);mat2 pitchM=mat2(cp,-sp,sp,cp),yawM=mat2(cy,-sy,sy,cy);
  q.yz=pitchM*q.yz;q.xz=yawM*q.xz;vec3 rn=animN;rn.yz=pitchM*rn.yz;rn.xz=yawM*rn.xz;
@@ -231,7 +242,7 @@ function assetBytesV28(s){if(typeof Uint8Array.fromBase64==='function')return Ui
 function indexV28(buf,offset,bytes){let src=offset%4===0?new Uint32Array(buf,offset,bytes/4):new Uint32Array(buf.slice(offset,offset+bytes)),max=0;for(let v of src)max=Math.max(max,v);return max<=65535?{data:Uint16Array.from(src),type:gl.UNSIGNED_SHORT}:{data:src,type:gl.UNSIGNED_INT};}
 function perfPanelV28(now){if(!perfV28.show)return;let panel=document.getElementById('perfV28');if(!panel){panel=document.createElement('div');panel.id='perfV28';panel.style.cssText='position:fixed;right:16px;top:110px;z-index:4;pointer-events:none;background:#081016dc;color:#bce6dc;padding:10px 14px;border:1px solid #4c7377;border-radius:5px;font:12px/1.55 monospace;white-space:pre';document.body.append(panel);}
  panel.style.display=scare||medWake?'none':'block';if(now-perfV28.reportAt<250)return;perfV28.reportAt=now;
- panel.textContent=['HOST V40.1 IDENTITY LOCK · F8','FPS (frame interval): '+(1000/Math.max(1,perfV28.ms)).toFixed(1),'Render: '+cv.width+' × '+cv.height,'Dynamic scale: '+Math.round(scalesV28[perfV28.level]*100)+'%','Draws: '+perfV28.draws.toLocaleString(),'Instancing: '+(enableInstancingV359?'ON':'SAFE FALLBACK'),'Instancing saved: '+(perfV28.savedDrawsV359||0).toLocaleString(),'Frame tail: '+(perfV28.tailMs||0).toFixed(1)+' ms','Budget: '+['HIGH','BALANCED','BALANCED LOW','PERFORMANCE','SAFE'][perfV28.level],'Submitted tris: '+perfV28.triangles.toLocaleString(),'Model buffers: '+((perfV28.indexBytes+perfV28.vertexBytes)/1048576).toFixed(1)+' MiB','Texture estimate: '+(perfV28.textureBytes/1048576).toFixed(1)+' MiB','Surface detail: '+(surfaceDetailSizeV362?surfaceDetailSizeV362+' px':'procedural fallback'),'AA: edge-adaptive spatial',infectedDetailLabel||'Infected not in view'].join('\n');
+ panel.textContent=['HOST V40.2 ANATOMY · F8','FPS (frame interval): '+(1000/Math.max(1,perfV28.ms)).toFixed(1),'Render: '+cv.width+' × '+cv.height,'Dynamic scale: '+Math.round(scalesV28[perfV28.level]*100)+'%','Draws: '+perfV28.draws.toLocaleString(),'Instancing: '+(enableInstancingV359?'ON':'SAFE FALLBACK'),'Instancing saved: '+(perfV28.savedDrawsV359||0).toLocaleString(),'Frame tail: '+(perfV28.tailMs||0).toFixed(1)+' ms','Budget: '+['HIGH','BALANCED','BALANCED LOW','PERFORMANCE','SAFE'][perfV28.level],'Submitted tris: '+perfV28.triangles.toLocaleString(),'Model buffers: '+((perfV28.indexBytes+perfV28.vertexBytes)/1048576).toFixed(1)+' MiB','Texture estimate: '+(perfV28.textureBytes/1048576).toFixed(1)+' MiB','Surface detail: '+(surfaceDetailSizeV362?surfaceDetailSizeV362+' px':'procedural fallback'),'AA: edge-adaptive spatial',infectedDetailLabel||'Infected not in view'].join('\n');
 }
 document.addEventListener('keydown',e=>{if(e.code!=='F8'||e.repeat)return;e.preventDefault();perfV28.show=!perfV28.show;let panel=document.getElementById('perfV28');if(panel&&!perfV28.show)panel.style.display='none';});
 
@@ -763,13 +774,19 @@ function initBeastsV375(){
  }
  const body=(m,points,n=S)=>sweep(m,points,0,n,.035);
  // Imported torso carapace is shaped to the existing four-contact skeleton. A smaller closed core seals clipped shoulder/hip boundaries.
- body(stage===3?skin:stage===4?fiber:shell,[[0,q.rear,-.70-.09*t,.004,.004],[0,q.rear+.01,-.61-.08*t,.12,.13],[0,q.rear+.04,-.40,.17,.14],[.012,q.rear+.07,-.17,.18,.16],[.025,q.fore-.025,.07,.22+.025*t,.19],[.025,q.fore,.28,.23+.03*t,.20],[.014,q.fore-.035,.46,.17,.15],[0,q.fore-.075,.55,.07,.075],[0,q.fore-.08,.59,.003,.003]],Math.max(10,S>>1));
+ body(stage===3?skin:stage===4?fiber:shell,[[0,q.rear,-.70-.09*t,.004,.004],[0,q.rear+.01,-.61-.08*t,.12,.13],[0,q.rear+.04,-.40,.179,.145],[.012,q.rear+.075,-.17,.196,.166],[.025,q.fore-.025,.07,.225+.025*t,.198],[.025,q.fore,.28,.242+.03*t,.215],[.014,q.fore-.035,.46,.17,.15],[0,q.fore-.075,.55,.07,.075],[0,q.fore-.08,.59,.003,.003]],Math.max(10,S>>1));
  kit(stage===3?skin:shell,'dragonTrunk',0,(a,b,c)=>{const thorax=Math.sin(Math.PI*(.10+.80*c)),width=(.40+.16*thorax+.055*t)*(1-.22*Math.pow(Math.max(0,c-.65)/.35,2)),asym=.014*Math.sin(c*6)+(.009+.013*t)*Math.sin(c*9.1)*thorax,shoulder=Math.exp(-((c-.73)**2)/.045);return [(a-.5)*width+asym,q.rear-.25+b*(.48+.045*t+.045*shoulder)+(q.fore-q.rear)*c,-.64-.055*t+c*1.19];});
  body(fiber,[[0,q.rear-.13,-.49,.004,.004],[0,q.rear-.14,-.34,.12,.12],[0,q.fore-.17,-.02,.17,.16],[0,q.fore-.20,.24,.17,.15],[0,q.fore-.14,.43,.09,.10],[0,q.fore-.11,.49,.004,.004]],Math.max(8,S>>1));
  // Sculpted open oral silhouette: upper cranium, separate mandible, recessed palate and rooted dentition.
  const hy=q.fore-.11,hz=q.headZ,headMat=stage<5?bone:shell,med=Math.max(8,S>>1),small=Math.max(6,S>>2);
+ // V40.2 continuous cervical core: overlaps the thorax and cranial base and uses the shared head-weight field.
+ const cervical=[[.012,q.fore-.015,q.frontZ-.09,.105,.115],[.009,q.fore-.025,hz-.30,.145+.012*t,.132],[.004,hy+.018,hz-.23,.126,.113],[0,hy+.044,hz-.135,.097,.082],[0,hy+.046,hz-.078,.025,.026]];
+ sweep(stage===3?skin:fiber,cervical,0,med,.026);
+ // Keep the jaw hinge anchored to the same rest frame as the shader.
+ const jawHinge=[q.fore-.24,hz-.19];
+ const anatomy={neck:cervical.map(p=>p.slice()),jawHinge,limbs:[]};
  // Head crown: sculpted dragon topology, reprojected into the HOST eyeless cranial profile.
- sweep(headMat,[[0,hy+.035,hz-.35,.003,.003],[0,hy+.072,hz-.25,.095,.080],[0,hy+.10,hz-.09,.10+.012*t,.086],[.012,hy+.065,hz+.09,.085,.06],[.009,hy+.035,hz+.23,.05,.039],[0,hy+.022,hz+.28,.004,.004]],9,med,.018);
+ sweep(headMat,[[0,hy+.035,hz-.35,.048,.044],[0,hy+.072,hz-.25,.108,.092],[0,hy+.10,hz-.09,.10+.012*t,.086],[.012,hy+.065,hz+.09,.085,.06],[.009,hy+.035,hz+.23,.05,.039],[0,hy+.022,hz+.28,.004,.004]],9,med,.018);
  kit(headMat,'dragonCrown',9,(a,b,c)=>{const crown=.86+.10*Math.sin(Math.PI*c);return [(a-.5)*(.31+.033*t)*(1-.32*c)+(.008+.006*t)*Math.sin(c*5),hy+.005+b*(.26+.028*t)*crown-.018*c,hz-.29+c*.58];});
  // Keep the dark inner throat behind the visible gap instead of filling the mouth with a solid volume.
  sweep(dark,[[0,hy-.085,hz-.26,.002,.002],[0,hy-.105,hz-.17,.091,.087],[0,hy-.115,hz-.095,.072,.071],[0,hy-.12,hz-.035,.003,.003]],9,med,.02);
@@ -778,7 +795,7 @@ function initBeastsV375(){
  sweep(dark,[[0,hy-.187,hz-.137,.006,.004],[0,hy-.204,hz-.04,.067,.016],[0,hy-.219,hz+.105,.059,.014],[0,hy-.175,hz+.21,.008,.006]],11,med,.018);
  sweep(fiber,[[0,hy-.187,hz-.125,.005,.005],[.006,hy-.184,hz-.055,.044,.014],[.013,hy-.192,hz+.045,.039,.011],[.008,hy-.179,hz+.115,.022,.008],[.006,hy-.171,hz+.143,.003,.003]],11,small,.018);
  // Group 11 is the jaw hinge; every lower tooth and gum follows it.
- sweep(stage===3?skin:shell,[[0,hy-.13,hz-.23,.004,.004],[0,hy-.184,hz-.105,.068,.033],[0,hy-.221,hz+.045,.065,.030],[0,hy-.208,hz+.17,.052,.023],[0,hy-.155,hz+.26,.004,.004]],11,med,.025);
+ sweep(stage===3?skin:shell,[[0,hy-.13,hz-.23,.038,.027],[0,hy-.184,hz-.105,.074,.038],[0,hy-.221,hz+.045,.065,.030],[0,hy-.208,hz+.17,.052,.023],[0,hy-.155,hz+.26,.004,.004]],11,med,.025);
  kit(stage===3?bone:shell,'dragonMandible',11,(a,b,c)=>[(a-.5)*(.19+.018*t)*(1-.27*c),hy-.245+b*.084+.045*c*c,hz-.13+c*.39]);
  for(const side of [-1,1]){
   const x=side;
@@ -792,7 +809,7 @@ function initBeastsV375(){
   }
   // Overlapping jaw hinge musculature remains behind the tooth row.
   for(let j=0;j<(lod<2?3:1);j++){const dz=j*.036;
-   sweep(fiber,[[x*.073,hy+.015,hz-.215+dz,.008,.009,0],[x*.129,hy-.045,hz-.165+dz,.023,.016,.24],[x*.111,hy-.119,hz-.135+dz,.019,.013,.72],[x*.090,hy-.167,hz-.102+dz,.007,.007,1]],12,small,.024);
+   sweep(fiber,[[x*.073,hy+.015,hz-.215+dz,.012,.013,0],[x*.108,hy-.045,hz-.185+dz,.025,.020,.20],[x*.109,jawHinge[0]-.016,hz-.162+dz,.023,.018,.68],[x*.085,hy-.171,hz-.111+dz,.013,.011,1]],12,small,.024);
   }
  }
  // Real upper and lower gingiva, recessed inside the alien mouth rim; original rim remains a connective seam.
@@ -819,8 +836,11 @@ function initBeastsV375(){
  for(let k=0;k<4;k++){
  const front=k<2,side=k%2?1:-1,x=side*(front?q.frontX:q.rearX),z=front?q.frontZ:q.rearZ,y=front?q.fore:q.rear,wide=front?(side>0?1.16:1):.83,r=.115*wide*(1+.13*t),g=k+1;
  const elbowY=y*.52,elbowZ=z+(front?-.13:.15),footZ=z+(front?.12:-.13);
- sweep(stage===3?(front&&side>0?fiber:skin):stage===4&&side<0?skin:shell,[[x*.85,y+.07,z,.045,.05,0],[x,y,z,r,r*.89,0],[x*1.08,y*.78,(z+elbowZ)*.5,r*.84,r*.78,.48],[x*1.10,elbowY,elbowZ,r*.62,r*.67,1]],g,S,.04);
- sweep(stage===3?(front&&side>0?fiber:skin):stage===4&&front&&side>0?fiber:shell,[[x*1.10,elbowY,elbowZ,r*.63,r*.68,0],[x*1.12,elbowY*.60,(elbowZ+footZ)*.5,r*.47,r*.48,.5],[x*1.12,.09,footZ,r*.39,r*.40,1]],g+4,S,.035);
+ anatomy.limbs.push({root:[x,y,z],hinge:[x*1.10,elbowY,elbowZ],ankle:[x*1.12,.09,footZ],radius:r});
+ // Short overlapping joint sleeve spans the two segment caps, deformed by the shared hinge field.
+ sweep(stage===3?skin:fiber,[[x*1.08,elbowY+.055,elbowZ+(z-elbowZ)*.16,r*.52,r*.50,.70],[x*1.10,elbowY,elbowZ,r*.70,r*.71,1],[x*1.105,elbowY-.055,elbowZ+(footZ-elbowZ)*.16,r*.52,r*.50,1]],g,Math.max(6,S>>2),.018);
+ sweep(stage===3?(front&&side>0?fiber:skin):stage===4&&side<0?skin:shell,[[x*.72,y+.055,z,.060,.067,0],[x,y,z,r,r*.96,0],[x*1.08,y*.78,(z+elbowZ)*.5,r*.84,r*.78,.48],[x*1.10,elbowY,elbowZ,r*.65,r*.69,1]],g,S,.04);
+ sweep(stage===3?(front&&side>0?fiber:skin):stage===4&&front&&side>0?fiber:shell,[[x*1.10,elbowY,elbowZ,r*.65,r*.69,0],[x*1.12,elbowY*.60,(elbowZ+footZ)*.5,r*.47,r*.48,.5],[x*1.12,.09,footZ,r*.46,r*.46,1]],g+4,S,.035);
  // Imported anatomy is warped into the two limb bones; retain an embedded tendon at the hinge.
  if(front&&side>0){
   kit(fiber,'biceps',g,(a,b,c)=>[x*(1+.10*c)+r*.47+(a-.5)*r*1.78,y+.015+(elbowY-y-.015)*c,z+(elbowZ-z)*c+(b-.5)*r*1.90+.025*Math.sin(Math.PI*c)]);
@@ -828,7 +848,7 @@ function initBeastsV375(){
   sweep(bone,[[x*1.10+r*.45,elbowY+.018,elbowZ,.008,.009],[x*1.12+r*.38,elbowY*.60,(elbowZ+footZ)*.5,.014,.012],[x*1.12+r*.23,.12,footZ,.004,.004]],g+4,Math.max(6,S>>2),.02);
  }
  // Actual dragon foot and digit topology, mirrored and fitted to each existing distal IK segment.
- sweep(ankle,[[x*1.12,.09,footZ-.055,.004,.004,1],[x*1.12,.065,footZ,.049*wide,.039,1],[x*1.12,.055,footZ+.060,.049*wide,.030,1],[x*1.12,.04,footZ+.10,.004,.004,1]],g+4,Math.max(8,S>>1));
+ sweep(ankle,[[x*1.12,.116,footZ-.027,.033*wide,.030,1],[x*1.12,.065,footZ,.055*wide,.044,1],[x*1.12,.055,footZ+.060,.049*wide,.030,1],[x*1.12,.04,footZ+.10,.004,.004,1]],g+4,Math.max(8,S>>1));
  kit(claw,front?'dragonForeFoot':'dragonRearFoot',g+4,(a,b,c)=>[x*1.12+side*(a-.5)*(.132*wide+.012*t),.013+b*.096,footZ-.065+c*(.25+.025*t)],side<0);
  }
  // Surviving workwear is shaped around the upper leg and shoulder, with layered seam piping.
@@ -845,13 +865,14 @@ function initBeastsV375(){
  sweep(fiber,[[x*.65,y-.09,z-.13,.012,.013],[x,y,z-.095,.047+.01*t,.054],[x+.065,y+.09+.025*t,z-.015,.050+.014*t,.061],[x+.105,y+.045,z+.08,.043,.050],[x+.08,y-.045,z+.13,.023,.026],[x*.9,y-.10,z+.14,.004,.004]],0,Math.max(10,S>>1),.06);
  }
  // Straightened and reassembled source tail armor: a flexible closed core beneath overlapping imported segments.
- sweep(shell,[[0,q.rear,-.55,.075,.075],[0,q.rear-.02,-.78,.055,.05],[.035,q.rear-.09,-1.00-.10*t,.035,.033],[.08,q.rear-.19,-1.12-.12*t,.019,.019],[.11,q.rear-.23,-1.26-.15*t,.002,.002]],10,Math.max(10,S>>1),.028);
+ sweep(shell,[[0,q.rear+.015,-.45,.096,.092],[0,q.rear-.02,-.78,.060,.055],[.035,q.rear-.09,-1.00-.10*t,.035,.033],[.08,q.rear-.19,-1.12-.12*t,.019,.019],[.11,q.rear-.23,-1.26-.15*t,.002,.002]],10,Math.max(10,S>>1),.028);
  for(let j=0;j<4;j++){const u=j/3,scale=1-.62*u,z=-.65-u*(.49+.12*t);kit(shell,'dragonTailArmor',10,(a,b,c)=>[.085*u+(a-.5)*.18*scale,q.rear-.045-.17*u+(b-.5)*.20*scale,z+(c-.5)*(.29+.06*t)*scale]);}
  // Measure conservative animated height envelope from every generated LOD, including head rotation.
  const pivotY=q.fore-.10,pivotZ=q.headZ-.23;let top=0;
  for(const part of M.values())for(let i=0;i<part.v.length;i+=8){const y=part.v[i+1],z=part.v[i+2],group=part.v[i+6];let bound=y+.085;if(group===9||group===11||group===12||(group===0&&z>.38))bound=pivotY+Math.hypot(y-pivotY,z-pivotZ)+.23;else if(group>=1&&group<=8)bound=y+.32;top=Math.max(top,bound);}
  (asset.beastHeightV384||={})[stage]=Math.max(asset.beastHeightV384[stage]||0,top);
  (asset.beastKitV387||={})[stage+':'+lod]=imported;
+ (asset.beastAnatomyV402||={})[stage+':'+lod]=anatomy;
  const name='beast375_'+stage+(lod?'L'+lod:''),legacy='infected'+stage+(lod?'L'+lod:'');gpu[name]=Array.from(M.entries()).flatMap(([m,b])=>makeMesh(b.v,b.i,m));if(!gpu[name].length)throw Error('Beast mesh missing: '+name);gpu[legacy]=gpu[name];(asset.infectedLOD['beast375_'+stage]||=[])[lod]=gpu[name].reduce((n,p)=>n+p.count/3,0);asset.infectedLOD['infected'+stage][lod]=asset.infectedLOD['beast375_'+stage][lod];
  }
 }

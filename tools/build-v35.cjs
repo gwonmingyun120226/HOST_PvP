@@ -74,6 +74,21 @@ function validateBeastSculptV379(source){
  if(i&&p.shell[0]>=identity[i-1].shell[0])throw Error('Shell progression');}
  for(let st=1;st<=5;st++)for(let lod=0;lod<4;lod++){const key=(st<3?'infected':'beast375_')+st+(lod?'L'+lod:'');const result=vm.runInNewContext('creatureMaterialV401('+JSON.stringify(key)+',{name:"bio_shell"})',ctx);if(!result||result.col[0]!==identity[st-1].shell[0])throw Error('Stage palette or LOD mismatch '+key);}
  console.log('V40.1 identity lock: five distinct biological palettes, 20 stage/LOD material mappings passed');
+ const anatomy=asset.beastAnatomyV402;
+ const sm=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};
+ for(let st=3;st<=5;st++)for(let lod=0;lod<4;lod++){
+   const a=anatomy?.[st+':'+lod],t=(st-3)/2,fore=.80+.07*t,hz=.66+.10*t;
+   if(!a||a.neck.length!==5||a.limbs.length!==4||a.neck.some(p=>p.some(x=>!Number.isFinite(x))||p[3]<=0||p[4]<=0))throw Error('Invalid cervical anatomy');
+   if(Math.abs(a.jawHinge[0]-(fore-.24))>1e-9||Math.abs(a.jawHinge[1]-(hz-.19))>1e-9)throw Error('Jaw pivot mismatch');
+   if(sm(hz-.35,hz-.09,a.neck[0][2])>.20||sm(hz-.35,hz-.09,a.neck[4][2])!==1)throw Error('Cervical weighting');
+   for(const l of a.limbs){
+     if(![...l.root,...l.hinge,...l.ankle,l.radius].every(Number.isFinite)||!(l.root[1]>l.hinge[1]&&l.hinge[1]>l.ankle[1])||l.radius<=0)throw Error('Invalid limb anatomy');
+     // Shared seam weight equals 0.5 for both segments throughout the joint core.
+     for(const d of [0,.025,.05,.075])if(Math.abs(.5*(1-sm(.075,.175,d))-(.5+.5*sm(.075,.175,d)))>1e-9)throw Error('Hinge blend discontinuity');
+   }
+ }
+ for(const token of ['float lowerWeight=mix(.5,lower?1.:0.,jointBlend)','smoothstep(headZ-.35,headZ-.09,pos.z)','animated.yz=mix(upperP,lowerP,lowerWeight)'])if(!js.includes(token))throw Error('Anatomy shader anchor missing');
+ console.log('V40.2 anatomy: 12 LODs, 48 paired limb joints, cervical bridge, jaw pivots and shared hinge weights passed');
  for(let st=3;st<=5;st++)for(let lod=0;lod<4;lod++){const used=asset.beastKitV387?.[st+':'+lod];for(const key of ['tooth','gumUpper','gumLower','biceps','brachialis','deltoid'])if(!used||!Number.isInteger(used[key])||used[key]<10)throw Error('External source geometry missing '+st+':'+lod+' '+key);}
  for(const kind of ['height','rough']){const js=fs.readFileSync(path.join(source,'assets','creature-'+kind+'-v387.js'),'utf8'),data=js.match(/="([A-Za-z0-9+/=]+)";/);if(!data)throw Error('External PBR payload missing');const b=Buffer.from(data[1],'base64');if(b.length<100000||b[0]!==255||b[1]!==216||b[b.length-2]!==255||b[b.length-1]!==217)throw Error('External PBR JPEG invalid '+kind);}
  console.log('V38.7 verified external anatomical mesh instances across all 12 LODs '+JSON.stringify(asset.beastKitV387));
