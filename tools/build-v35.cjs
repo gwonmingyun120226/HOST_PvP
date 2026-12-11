@@ -168,16 +168,19 @@ function validateCreatureAudioV385(source){
  console.log('V38.5 creature audio phase and floor isolation passed');
 }
 function packageSource(source,out){
-  validateBeastSculptV379(source);
-  validateCreaturePresentationV383(source);
-  validateCreatureAudioV385(source);
   const pub=path.join(out,'public'),routes={};let archivePacking=null;
   let html=fs.readFileSync(path.join(source,'index.html'),'utf8');
   const type={'.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.bin':'application/octet-stream'};
-  function emit(url,file,data,mime,immutable,compress){
-    write(path.join(pub,file),data);
+  function emit(url,file,data,mime,immutable,compress,gzipOnly=false){
     const info={file,type:mime,immutable};
-    if(compress){const gz=zlib.gzipSync(data,{level:6});if(gz.length<data.length){info.gzip=file+'.gz';write(path.join(pub,info.gzip),gz);}}
+    if(compress){
+      const gz=zlib.gzipSync(data,{level:gzipOnly?9:6});
+      if(gz.length<data.length){
+        info.gzip=file+'.gz';write(path.join(pub,info.gzip),gz);
+        if(gzipOnly){info.gzipOnly=true;info.identityBytes=data.length;}
+      }
+    }
+    if(!info.gzipOnly)write(path.join(pub,file),data);
     routes[url]=info;
   }
   for(const name of fs.readdirSync(path.join(source,'assets')).sort()){
@@ -220,7 +223,7 @@ function packageSource(source,out){
     if(doc.accessors[0].count!==114726||doc.accessors[3].count!==614370||doc.images.length!==3)throw Error('Original Tripo geometry validation failed');
     const file='assets/tripo-stage3.'+hash(glb).slice(0,20)+'.glb';
     html=exact(html,'/assets/tripo-stage3.glb','/'+file);
-    emit('/'+file,file,glb,'model/gltf-binary',true,false);
+    emit('/'+file,file,glb,'model/gltf-binary',true,true,true);
     console.log('V41.2 Tripo original SHA-256 verified: '+hash(glb)+'; 114726 vertices; 204790 triangles; 3 textures');
   }
 
@@ -240,7 +243,7 @@ function packageSource(source,out){
     const legCounts=[0,0,0,0];for(let i=0;i<266137;i++){let sum=0;for(let k=0;k<6;k++){const w=r.weights[i*6+k];if(!Number.isFinite(w)||w<0||w>1.00001)throw Error('Stage4 invalid weight');if(k<4){sum+=w;if(w>.25)legCounts[k]++;}}if(sum>1.00001)throw Error('Stage4 leg weight sum');for(let k=0;k<8;k++)if(!Number.isFinite(r.verts[i*8+k]))throw Error('Stage4 invalid vertex');if(r.verts[i*8+6]!==uv[i*2]||r.verts[i*8+7]!==uv[i*2+1])throw Error('Stage4 original UV changed');}
     if(legCounts.some(n=>n<5000))throw Error('Stage4 missing limb weights '+legCounts);
     const file='assets/tripo-stage4.'+hash(glb).slice(0,20)+'.glb';html=exact(html,'/assets/tripo-stage4.glb','/'+file);
-    emit('/'+file,file,glb,'model/gltf-binary',true,false);
+    emit('/'+file,file,glb,'model/gltf-binary',true,true,true);
     console.log('V41.3 Tripo original verified: 266137 vertices, 501246 triangles, 3 original textures, unchanged UV; tail rig '+JSON.stringify({tailVertices:r.tailVertices,fullTail:r.fullTail,tailLength:r.sourceTailLength,tailTip:r.tailTip,bounds:r.bounds,legCounts}));
   }
 
@@ -252,7 +255,7 @@ function packageSource(source,out){
   }
   fs.copyFileSync(path.join(root,'engine','static-http.cjs'),path.join(out,'static-http.cjs'));
   for(const name of ['warehouse-physics.js','movement.js','interior-layout.js','furniture-collision.js','equipment-state.js','seating.js','story-data.js']){const shared=path.join(source,'assets',name);if(fs.existsSync(shared))write(path.join(out,'assets',name),fs.readFileSync(shared));}
-  return {indexBytes:Buffer.byteLength(html),archivePacking,assets:Object.entries(routes).filter(([u])=>u.startsWith('/assets/')).map(([url,v])=>({url,bytes:fs.statSync(path.join(pub,v.file)).size,wireBytes:fs.statSync(path.join(pub,v.gzip||v.file)).size}))};
+  return {indexBytes:Buffer.byteLength(html),archivePacking,assets:Object.entries(routes).filter(([u])=>u.startsWith('/assets/')).map(([url,v])=>({url,bytes:v.gzipOnly?v.identityBytes:fs.statSync(path.join(pub,v.file)).size,wireBytes:fs.statSync(path.join(pub,v.gzip||v.file)).size,storedBytes:(v.gzipOnly?0:fs.statSync(path.join(pub,v.file)).size)+(v.gzip?fs.statSync(path.join(pub,v.gzip)).size:0)}))};
 }
 function rootInputs(){
   return fs.readdirSync(root,{withFileTypes:true}).filter(e=>e.isFile()&&e.name!=='package-lock.json').map(e=>e.name).sort();
@@ -295,6 +298,9 @@ function main(){
       details=migrate(fs.readFileSync(path.join(legacy,'HOST_PvP.html'),'utf8'),fs.readFileSync(path.join(legacy,'server.js'),'utf8'),fs.readFileSync(path.join(legacy,'world.js'),'utf8'),source);
       fs.rmSync(legacy,{recursive:true,force:true});
     }
+    validateBeastSculptV379(source);
+    validateCreaturePresentationV383(source);
+    validateCreatureAudioV385(source);
     const out=path.join(temp,'out'),report=packageSource(source,out);
     if(freeze)fs.cpSync(source,frozen,{recursive:true,errorOnExist:true,force:false});
     write(path.join(out,'build-info.json'),JSON.stringify({fingerprint:freeze?fingerprint():key,...details,...report},null,2));

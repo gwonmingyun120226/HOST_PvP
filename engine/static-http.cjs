@@ -1,5 +1,6 @@
 'use strict';
-const fs=require('node:fs'),path=require('node:path');
+const fs=require('node:fs'),path=require('node:path'),zlib=require('node:zlib');
+const {pipeline}=require('node:stream');
 
 function acceptsGzip(header=''){
   const entries=String(header).split(',').map(item=>{
@@ -17,7 +18,8 @@ function createStaticHandler(root){
     if(!file.startsWith(path.resolve(root)+path.sep))throw Error('Invalid static asset path');
     const gzip=info.gzip?path.resolve(root,info.gzip):null;
     if(gzip&&!gzip.startsWith(path.resolve(root)+path.sep))throw Error('Invalid gzip path');
-    return [url,{...info,file,gzip,size:fs.statSync(file).size,gzipSize:gzip?fs.statSync(gzip).size:0}];
+    if(info.gzipOnly&&(!gzip||!Number.isSafeInteger(info.identityBytes)||info.identityBytes<=0))throw Error('Invalid compressed-only asset');
+    return [url,{...info,file,gzip,size:info.gzipOnly?info.identityBytes:fs.statSync(file).size,gzipSize:gzip?fs.statSync(gzip).size:0}];
   }));
   return function serve(req,res,pathname){
     if(req.method!=='GET'&&req.method!=='HEAD')return false;
@@ -31,10 +33,14 @@ function createStaticHandler(root){
     if(gz)headers['Content-Encoding']='gzip';
     res.writeHead(200,headers);
     if(req.method==='HEAD'){res.end();return true;}
-    const stream=fs.createReadStream(gz?item.gzip:item.file);
-    stream.on('error',err=>res.destroy(err));
-    res.on('close',()=>stream.destroy());
-    stream.pipe(res);
+    const stream=fs.createReadStream(gz||item.gzipOnly?item.gzip:item.file);
+    if(item.gzipOnly&&!gz){
+      pipeline(stream,zlib.createGunzip(),res,err=>{if(err&&!res.destroyed)res.destroy(err);});
+    }else{
+      stream.on('error',err=>res.destroy(err));
+      res.on('close',()=>stream.destroy());
+      stream.pipe(res);
+    }
     return true;
   };
 }
