@@ -224,6 +224,26 @@ function packageSource(source,out){
     console.log('V41.2 Tripo original SHA-256 verified: '+hash(glb)+'; 114726 vertices; 204790 triangles; 3 textures');
   }
 
+
+  // V41.3: preserve the exact original Stage 4 file and validate its rest-pose transform.
+  const tripo4Dir=path.join(source,'tripo-stage4');
+  if(fs.existsSync(tripo4Dir)){
+    const names=fs.readdirSync(tripo4Dir).sort();
+    if(names.length!==27||names.some((n,i)=>n!==String(i).padStart(2,'0')+'.part'))throw Error('Incomplete Stage 4 GLB chunks');
+    const glb=Buffer.concat(names.map(n=>fs.readFileSync(path.join(tripo4Dir,n))));
+    if(glb.length!==21133644||hash(glb)!=='18eb1a7b040162779947a1cc70866662815ad9b0ea0c1a5e87928a2579af5c07'||glb.readUInt32LE(0)!==0x46546c67)throw Error('Stage4 original integrity');
+    const jsonLength=glb.readUInt32LE(12),doc=JSON.parse(glb.toString('utf8',20,20+jsonLength)),bin=28+jsonLength;
+    if(doc.accessors[0].count!==266137||doc.accessors[3].count!==1503738||doc.images.length!==3)throw Error('Stage4 topology');
+    const get=(id,width)=>{const a=doc.accessors[id],v=doc.bufferViews[a.bufferView];return new Float32Array(glb.buffer,glb.byteOffset+bin+(v.byteOffset||0)+(a.byteOffset||0),a.count*width);};
+    const uv=get(2,2),r=require(path.join(source,'assets','stage4-rig-v413.js')).rigStage4V413(get(0,3),get(1,3),uv);
+    if(r.verts.length!==266137*8||r.weights.length!==266137*6||r.tailVertices<38000||r.tailVertices>45000||r.fullTail<28000||r.sourceTailLength<1.29||r.sourceTailLength>1.31||r.tailTip[2]>-1.58||r.bounds[2]>-2.20||r.bounds[0]<-.45||r.bounds[3]>.45)throw Error('Stage4 tail geometry validation '+JSON.stringify({tailVertices:r.tailVertices,fullTail:r.fullTail,bounds:r.bounds,tailTip:r.tailTip}));
+    const legCounts=[0,0,0,0];for(let i=0;i<266137;i++){let sum=0;for(let k=0;k<6;k++){const w=r.weights[i*6+k];if(!Number.isFinite(w)||w<0||w>1.00001)throw Error('Stage4 invalid weight');if(k<4){sum+=w;if(w>.25)legCounts[k]++;}}if(sum>1.00001)throw Error('Stage4 leg weight sum');for(let k=0;k<8;k++)if(!Number.isFinite(r.verts[i*8+k]))throw Error('Stage4 invalid vertex');if(r.verts[i*8+6]!==uv[i*2]||r.verts[i*8+7]!==uv[i*2+1])throw Error('Stage4 original UV changed');}
+    if(legCounts.some(n=>n<5000))throw Error('Stage4 missing limb weights '+legCounts);
+    const file='assets/tripo-stage4.'+hash(glb).slice(0,20)+'.glb';html=exact(html,'/assets/tripo-stage4.glb','/'+file);
+    emit('/'+file,file,glb,'model/gltf-binary',true,false);
+    console.log('V41.3 Tripo original verified: 266137 vertices, 501246 triangles, 3 original textures, unchanged UV; tail rig '+JSON.stringify({tailVertices:r.tailVertices,fullTail:r.fullTail,tailLength:r.sourceTailLength,tailTip:r.tailTip,bounds:r.bounds,legCounts}));
+  }
+
   emit('/','index.html',Buffer.from(html),'text/html; charset=utf-8',false,true);
   routes['/index.html']=routes['/'];
   write(path.join(pub,'manifest.json'),JSON.stringify({routes},null,2));
