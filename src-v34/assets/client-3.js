@@ -932,12 +932,12 @@ function initBeastsV410(){
   {width:1.06,depth:.98,shoulder:1.10,waist:.67,head:1.13,snout:.44,tail:1.45,armor:6,teeth:9,limb:1.02,hip:1.02}
  ];
  for(let stage=3;stage<=5;stage++)for(let lod=0;lod<4;lod++){
-  const q=beastShapeV375(stage),p=designs[stage-3],t=q.t,S=[32,22,14,8][lod],med=[18,14,10,6][lod],small=[10,8,6,5][lod],M=new Map(),features={};
+  const q=beastShapeV375(stage),p=designs[stage-3],t=q.t,S=[28,20,12,8][lod],med=[16,12,8,6][lod],small=[8,7,6,5][lod],M=new Map(),features={};
   const mesh=m=>{if(!M.has(m))M.set(m,{v:[],i:[]});return M.get(m);};
   // Closed, variable elliptical section loft; transport the frame along the curve.
   // Vertex normals are accumulated from actual surface triangles, not sphere approximations.
   function loft(m,points,g=0,sides=S,texture=.025,feature='core',tooth=false){
-   const b=mesh(m),P=[],N=[],I=[],rows=[],sub=lod===0&&sides>=14?2:1;
+   const b=mesh(m),P=[],N=[],I=[],rows=[],sub=lod===0&&sides>=24?2:1;
    const curve=(a,b,c,d,u,k)=>{const u2=u*u,u3=u2*u;const x=.5*(2*b[k]+(-a[k]+c[k])*u+(2*a[k]-5*b[k]+4*c[k]-d[k])*u2+(-a[k]+3*b[k]-3*c[k]+d[k])*u3);return k>=3?Math.max(.001,Math.min(Math.max(b[k],c[k])*1.15,x)):x;};
    for(let j=0;j<points.length-1;j++)for(let h=0;h<sub;h++){const a=points[Math.max(0,j-1)],b=points[j],c=points[j+1],d=points[Math.min(points.length-1,j+2)],u=h/sub;rows.push([...Array.from({length:5},(_,k)=>curve(a,b,c,d,u,k)),(b[5]||0)*(1-u)+(c[5]||0)*u]);}
    rows.push(points[points.length-1]);let U=null;
