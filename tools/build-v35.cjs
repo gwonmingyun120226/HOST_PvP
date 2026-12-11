@@ -249,7 +249,7 @@ function packageSource(source,out){
 
   // Stage 5 original uploaded GLB; fail the build if missing or changed.
   if(source===frozen){
-    const glb=fs.readFileSync(path.join(source,'tripo-stage5.glb'));
+    const glb=Buffer.concat(Array.from({length:27},(_,i)=>fs.readFileSync(path.join(source,'tripo-stage5',String(i).padStart(2,'0')+'.part'))));
     if(glb.length!==20955148||hash(glb)!=='888f422b9c7fd19ae3d591a62062a291fa6ec23c2ffc07868e3e9f6978ac295d'||glb.readUInt32LE(0)!==0x46546c67)throw Error('Stage5 original integrity');
     const jsonLength=glb.readUInt32LE(12),doc=JSON.parse(glb.toString('utf8',20,20+jsonLength)),bin=28+jsonLength;
     if(doc.accessors[0].count!==264252||doc.accessors[3].count!==1503918||doc.images.length!==3)throw Error('Stage5 topology');
