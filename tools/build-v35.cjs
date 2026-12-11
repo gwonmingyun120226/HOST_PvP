@@ -118,7 +118,7 @@ function packageSource(source,out){
   validateBeastSculptV379(source);
   validateCreaturePresentationV383(source);
   validateCreatureAudioV385(source);
-  const pub=path.join(out,'public'),routes={};
+  const pub=path.join(out,'public'),routes={};let archivePacking=null;
   let html=fs.readFileSync(path.join(source,'index.html'),'utf8');
   const type={'.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.bin':'application/octet-stream'};
   function emit(url,file,data,mime,immutable,compress){
@@ -129,7 +129,20 @@ function packageSource(source,out){
   }
   for(const name of fs.readdirSync(path.join(source,'assets')).sort()){
     const ext=path.extname(name);if(!type[ext]||!/^[-\w.]+$/.test(name))throw Error('Unsupported asset '+name);
-    const b=fs.readFileSync(path.join(source,'assets',name));
+    const input=path.join(source,'assets',name);let b;
+    if(name==='model.bin'&&source===frozen&&fs.existsSync(path.join(source,'assets','model-codec.js'))){
+      const candidate=path.join(out,'model-v389.tmp');mkdir(out);
+      const proc=cp.spawnSync(process.execPath,[path.join(root,'engine','model-pack.cjs'),input,candidate],{encoding:'utf8',timeout:240000,maxBuffer:1024*1024});
+      if(proc.status===0){
+        archivePacking=JSON.parse(proc.stdout.trim());
+        b=fs.readFileSync(archivePacking.applied?candidate:input);
+      }else{
+        console.warn('V38.9 lossless packing unavailable; preserving original archive:',proc.stderr||proc.error||proc.signal);
+        archivePacking={before:fs.statSync(input).size,after:fs.statSync(input).size,applied:false,fallback:true};
+        b=fs.readFileSync(input);
+      }
+      fs.rmSync(candidate,{force:true});
+    }else b=fs.readFileSync(input);
     if(ext==='.js')new vm.Script(b.toString('utf8'),{filename:name});
     const file='assets/'+path.basename(name,ext)+'.'+hash(b).slice(0,20)+ext;
     const old='/assets/'+name;
@@ -145,7 +158,7 @@ function packageSource(source,out){
   }
   fs.copyFileSync(path.join(root,'engine','static-http.cjs'),path.join(out,'static-http.cjs'));
   for(const name of ['warehouse-physics.js','movement.js','interior-layout.js','furniture-collision.js','equipment-state.js','seating.js','story-data.js']){const shared=path.join(source,'assets',name);if(fs.existsSync(shared))write(path.join(out,'assets',name),fs.readFileSync(shared));}
-  return {indexBytes:Buffer.byteLength(html),assets:Object.entries(routes).filter(([u])=>u.startsWith('/assets/')).map(([url,v])=>({url,bytes:fs.statSync(path.join(pub,v.file)).size,wireBytes:fs.statSync(path.join(pub,v.gzip||v.file)).size}))};
+  return {indexBytes:Buffer.byteLength(html),archivePacking,assets:Object.entries(routes).filter(([u])=>u.startsWith('/assets/')).map(([url,v])=>({url,bytes:fs.statSync(path.join(pub,v.file)).size,wireBytes:fs.statSync(path.join(pub,v.gzip||v.file)).size}))};
 }
 function rootInputs(){
   return fs.readdirSync(root,{withFileTypes:true}).filter(e=>e.isFile()&&e.name!=='package-lock.json').map(e=>e.name).sort();
@@ -159,7 +172,7 @@ function fingerprint(){
     }
   }
   function add(p,name){h.update(name+'\0');h.update(crypto.createHash('sha256').update(fs.readFileSync(p)).digest());}
-  add(__filename,'tools/build-v35.cjs');add(path.join(root,'engine/static-http.cjs'),'engine/static-http.cjs');
+  add(__filename,'tools/build-v35.cjs');add(path.join(root,'engine/static-http.cjs'),'engine/static-http.cjs');if(fs.existsSync(path.join(root,'engine/model-pack.cjs')))add(path.join(root,'engine/model-pack.cjs'),'engine/model-pack.cjs');
   if(fs.existsSync(frozen))walk(frozen,'src-v34/');else {for(const name of rootInputs())add(path.join(root,name),name);walk(path.join(root,'legacy-v34'),'legacy-v34/');}
   return h.digest('hex');
 }
