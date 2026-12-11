@@ -79,8 +79,26 @@ function validateBeastSculptV379(source){
  }
  console.log('V38 beast mesh and PBR region validation '+JSON.stringify(report));
 }
+function validateCreaturePresentationV383(source){
+ const js=fs.readFileSync(path.join(source,'assets','client-3.js'),'utf8');
+ const start=js.indexOf('const clampV383='),end=js.indexOf('function expandRackObjectsV34',start);
+ const g0=js.indexOf('const dx=delta(viewP.x,pose.x,ring.size)'),g1=js.indexOf("objects.push({k:'infected'+(stage+1)",g0);
+ if(start<0||end<0||g0<0||g1<0)throw Error('Presentation regression test anchors missing');
+ const gpu={},asset={infectedLOD:{}};
+ for(let st=1;st<=5;st++){const key=st>=3?'beast375_'+st:'infected'+st;gpu[key]=[{}];asset.infectedLOD[key]=[100];}
+ const pose={x:2,y:0,heading:0,duck:0,jumpZ:0};
+ const ctx={gpu,asset,p:{x:0,y:0,f:0},rings:[{size:100}],ring:{size:100},quality:1,mode:'lab',scare:null,lodHistoryV28:new Map(),infectedDetailLabel:'',lodV28:()=>0,delta:(a,b,period)=>((a-b+period/2)%period+period)%period-period/2,TAU:2*Math.PI,viewP:{x:0,y:0},pose,stage:0,dt:1/60,tall:1,crouchY:.82};
+ vm.runInNewContext(js.slice(start,end)+'\nfunction testGaze(){'+js.slice(g0,g1)+'\nreturn [pose.lookYawV382,pose.lookPitchV382];}',ctx);
+ for(let st=1;st<=5;st++){ctx.stage=st-1;for(const duck of [0,.5,1]){
+  const obj={k:'infected'+st,x:2,z:-6.5,sc:[.8,1,.8],pose:[duck]};
+  ctx.obj=obj;ctx.pose.duck=duck;const v=vm.runInNewContext('selectInfectedLOD(obj);testGaze();',ctx);
+  if(!v.every(Number.isFinite)||!obj.sc.every(Number.isFinite)||st>=3&&!obj.k.startsWith('beast375_'))throw Error('Presentation regression at '+st);
+ }}
+ console.log('V38.3 presentation regression: all five stages and three doorway poses passed');
+}
 function packageSource(source,out){
   validateBeastSculptV379(source);
+  validateCreaturePresentationV383(source);
   const pub=path.join(out,'public'),routes={};
   let html=fs.readFileSync(path.join(source,'index.html'),'utf8');
   const type={'.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.bin':'application/octet-stream'};
