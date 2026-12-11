@@ -54,7 +54,25 @@ function migrate(html,server,world,source){
   write(path.join(source,'world.js'),world);
   return {modelCount,scriptCount,styleCount,oldHtmlBytes:Buffer.byteLength(original)};
 }
+function validateBeastSculptV379(source){
+ const js=fs.readFileSync(path.join(source,'assets','client-3.js'),'utf8');
+ const start=js.indexOf('function beastShapeV375('),end=js.indexOf('function initExtras()',start);
+ if(start<0||end<0)throw Error('Beast generator missing');
+ const gpu={},asset={mats:[],infectedLOD:{infected3:[],infected4:[],infected5:[]}},report={};
+ const ctx={gpu,asset,TAU:Math.PI*2,norm:v=>{let n=Math.hypot(...v)||1;return v.map(x=>x/n);},cross:(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],dot:(a,b)=>a.reduce((n,x,i)=>n+x*b[i],0),addMat:(name,col)=>asset.mats.push({name,col})-1,makeMesh:(v,i,mat)=>{
+  if(!v.length||v.length%8||!i.length||i.length%3||!v.every(Number.isFinite)||!i.every(x=>Number.isInteger(x)&&x>=0&&x<v.length/8))throw Error('Invalid creature mesh');
+  for(let k=0;k<v.length;k+=8){const n=Math.hypot(v[k+3],v[k+4],v[k+5]);if(n<.98||n>1.02)throw Error('Invalid creature normal');}
+  return [{count:i.length,mat}];
+ }};
+ vm.runInNewContext(js.slice(start,end)+'\ninitBeastsV375();',ctx,{timeout:15000});
+ for(let st=3;st<=5;st++){const counts=asset.infectedLOD['infected'+st];if(counts.length!==4||counts.some(n=>!Number.isFinite(n)||n<=0)||counts.some((n,i)=>i>0&&n>=counts[i-1]))throw Error('Invalid beast LOD '+st);
+ for(let lod=0;lod<4;lod++){const suffix=lod?'L'+lod:'';if(gpu['infected'+st+suffix]!==gpu['beast375_'+st+suffix])throw Error('Beast mesh alias missing');}
+ if(counts[0]>50000)throw Error('Beast near LOD budget exceeded '+st+': '+counts[0]);report[st]=counts;
+ }
+ console.log('V37.9 beast mesh validation '+JSON.stringify(report));
+}
 function packageSource(source,out){
+  validateBeastSculptV379(source);
   const pub=path.join(out,'public'),routes={};
   let html=fs.readFileSync(path.join(source,'index.html'),'utf8');
   const type={'.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.bin':'application/octet-stream'};
