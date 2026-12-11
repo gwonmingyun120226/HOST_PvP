@@ -125,3 +125,6 @@ Restores detailed anatomical archive mesh rather than primitive replacement, app
 
 ## V37.3 Creature final polish candidate
 Analytic brush normal correction, LOD-dependent detail, smooth asymmetry, bounded quadruped joint angles and wrist compensation, creature audio compression, probe floor change fix. Existing anatomical meshes, WebGL2 renderer and gameplay retained. Not a verified commercial-ready art asset: browser visual, audio, performance and gameplay regression validation remain required.
+
+## V37.4 Quadruped correction
+Lower activation threshold for stages 3–5, lab walk activation, substantially increased forward spinal flexion, lowered wrist targets, rear stance offset and rig blending priority. Actual rendered ground contact remains unverified.
