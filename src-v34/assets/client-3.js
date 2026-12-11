@@ -783,7 +783,7 @@ function initBeastsV375(){
  if(lod<2&&side<0&&front)for(let j=0;j<2;j++)sweep(bone,[[x-.085,y-.07-j*.035,z-.055,.004,.004],[x-.118,y-.07-j*.035,z,.008,.008],[x-.09,y-.07-j*.035,z+.062,.004,.004]],g,8,.01);
  }
  // Imported deltoid anatomy bends around the back and shoulder while retaining the parasite outline.
- kit(fiber,'deltoid',0,(a,b,c)=>[q.frontX*.65+(a-.5)*.19+.10*Math.sin(Math.PI*c),q.fore+.055+(b-.5)*.16+.065*Math.sin(Math.PI*c),q.frontZ-.29+.41*c],true);
+ kit(fiber,'deltoid',0,(a,b,c)=>[q.frontX*.65+(a-.5)*.19+.10*Math.sin(Math.PI*c),q.fore+.055+(b-.5)*.16+.065*Math.sin(Math.PI*c),q.frontZ-.29+.41*c]);
  for(let j=0;j<2+stage-3;j++){
  const z=q.frontZ-.20+j*.055,x=q.frontX*.72+j*.012,y=q.fore+.10+.025*Math.sin(j*1.4);
  sweep(fiber,[[x*.65,y-.09,z-.13,.012,.013],[x,y,z-.095,.047+.01*t,.054],[x+.065,y+.09+.025*t,z-.015,.050+.014*t,.061],[x+.105,y+.045,z+.08,.043,.050],[x+.08,y-.045,z+.13,.023,.026],[x*.9,y-.10,z+.14,.004,.004]],0,Math.max(10,S>>1),.06);
