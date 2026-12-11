@@ -122,3 +122,6 @@ Replaces the rendered five infected models and their four LODs with new anatomic
 
 ## V37.2 Creature finish
 Restores detailed anatomical archive mesh rather than primitive replacement, applies continuous procedural sculpt brush displacement to biological vertices, retains PBR wetness and asymmetry, integrates forelimb two-link IK and rear limb IK into existing 24-bone rig. Layered synthesized creature breathing, roar, contact and joint sounds use distance attenuation, stereo pan and wall muffling. Not artist-sculpted replacement or recorded creature Foley. Browser fit, sound and contact quality need validation.
+
+## V37.3 Creature final polish candidate
+Analytic brush normal correction, LOD-dependent detail, smooth asymmetry, bounded quadruped joint angles and wrist compensation, creature audio compression, probe floor change fix. Existing anatomical meshes, WebGL2 renderer and gameplay retained. Not a verified commercial-ready art asset: browser visual, audio, performance and gameplay regression validation remain required.
