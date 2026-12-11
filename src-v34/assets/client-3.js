@@ -44,8 +44,8 @@ void main(){float yawV359=instanceModeV359==1?instanceOriginYawV359.w:ry;vec3 or
   bool lower=group>4.5;vec2 P=lower?B:A,Q=lower?C:B,PP=lower?BB:AA,QQ=lower?CC:BB;
   vec2 d0=normalize(Q-P),d1=normalize(QQ-PP);float co=dot(d0,d1),si=d0.x*d1.y-d0.y*d1.x;mat2 rot=mat2(co,si,-si,co);
   animated.yz=PP+rot*(pos.yz-P);animN.yz=rot*norm.yz;if(lower){float pad=1.-smoothstep(.07,.14,pos.y);animated.yz=mix(animated.yz,pos.yz+CC-C,pad);animN.yz=mix(animN.yz,norm.yz,pad);}
- }else{animated.y+=b+breath;if(group==0.){float chest=smoothstep(-.44,-.08,pos.z)*(1.-smoothstep(.32,.62,pos.z));animated.x*=1.+.075*idle*breathWave*chest;animated.y+=(pos.y-fore+.10)*.055*idle*breathWave*chest;}if(group==9.){animated.y+=.012*sin(creatureMotion.w*1.7)+.06*bodyPose.y;animated.z+=.07*bodyPose.y;}if(group==10.){float tail=smoothstep(.55,1.5,-pos.z);animated.x+=tail*.12*sin(phase*.72+pos.z*3.)*max(.2,motion);}}
- if(group==9.){vec3 pivot=vec3(0.,fore-.10,mix(.66,.76,t)-.23);vec3 q=animated-pivot;float cy=cos(gazeV382.x),sy=sin(gazeV382.x),cp=cos(gazeV382.y),sp=sin(gazeV382.y);mat2 pitchM=mat2(cp,-sp,sp,cp),yawM=mat2(cy,-sy,sy,cy);q.yz=pitchM*q.yz;q.xz=yawM*q.xz;animN.yz=pitchM*animN.yz;animN.xz=yawM*animN.xz;animated=pivot+q;}animated.y=max(.008,animated.y);
+ }else{animated.y+=b+breath;if(group==0.){float chest=smoothstep(-.44,-.08,pos.z)*(1.-smoothstep(.32,.62,pos.z));animated.x*=1.+.075*idle*breathWave*chest;animated.y+=(pos.y-fore+.10)*.055*idle*breathWave*chest;}if(group==9.||group==11.){animated.y+=.012*sin(creatureMotion.w*1.7)+.06*bodyPose.y;animated.z+=.07*bodyPose.y;}if(group==10.){float tail=smoothstep(.55,1.5,-pos.z);animated.x+=tail*.12*sin(phase*.72+pos.z*3.)*max(.2,motion);}}
+ if(group==11.){vec2 hinge=vec2(fore-.24,mix(.66,.76,t)-.19);float angle=.04+.045*sin(creatureMotion.w*2.5)+.20*clamp(bodyPose.y,0.,1.);float cJ=cos(angle),sJ=sin(angle);mat2 jM=mat2(cJ,sJ,-sJ,cJ);animated.yz=hinge+jM*(animated.yz-hinge);animN.yz=jM*animN.yz;}if(group==9.||group==11.){vec3 pivot=vec3(0.,fore-.10,mix(.66,.76,t)-.23);vec3 q=animated-pivot;float cy=cos(gazeV382.x),sy=sin(gazeV382.x),cp=cos(gazeV382.y),sp=sin(gazeV382.y);mat2 pitchM=mat2(cp,-sp,sp,cp),yawM=mat2(cy,-sy,sy,cy);q.yz=pitchM*q.yz;q.xz=yawM*q.xz;animN.yz=pitchM*animN.yz;animN.xz=yawM*animN.xz;animated=pivot+q;}animated.y=max(.008,animated.y);
 }else if(creatureMotion.x>0.){float st=creatureMotion.x-1.;float duck=clamp(bodyPose.x,0.,1.);float attack=clamp(bodyPose.y,0.,1.);float movement=clamp(creatureMotion.z,0.,1.45);float side=pos.x<0.?-1.:1.;float phase=creatureMotion.y+(side<0.?3.14159265:0.);float group=uv.x,weight=clamp(uv.y,0.,1.);float stride=sin(phase);float swing=smoothstep(0.,1.,max(0.,cos(phase)));float travel=min(1.,movement)*(1.-duck*.48);float pelvisDrop=(.24+.036*st)*duck+.035*min(movement,1.);vec3 hip=vec3(side*.12,.99,0.);vec3 knee=vec3(side*(.145+st*.0225),.54,.035+st*.024);vec3 ankle=vec3(side*(.15+st*.0275),.12,-.03-st*.01375);float l1=length((knee-hip).yz),l2=length((ankle-knee).yz);vec2 aim=vec2(.12+.105*swing*travel-(hip.y-pelvisDrop),ankle.z+.20*stride*travel);float d=clamp(length(aim),abs(l1-l2)+.003,l1+l2-.0003);float phi=atan(aim.y,-aim.x);float th=phi+acos(clamp((l1*l1+d*d-l2*l2)/(2.*l1*d),-1.,1.));float sh=th-acos(clamp((d*d-l1*l1-l2*l2)/(2.*l1*l2),-1.,1.));float rest1=atan(knee.z-hip.z,hip.y-knee.y),rest2=atan(ankle.z-knee.z,knee.y-ankle.y);float hipAngle=rest1-th,kneeAngle=rest2-sh-hipAngle;float kn=kneeAngle*(1.-smoothstep(.47,.65,pos.y));float an=-(hipAngle+kneeAngle)*(1.-smoothstep(.095,.185,pos.y));vec3 leg=bendX(bendX(bendX(pos,ankle,an),knee,kn),hip,hipAngle)-vec3(0,pelvisDrop,0);leg.y=max(.008,leg.y);vec3 legN=bendX(norm,vec3(0),hipAngle+kn+an);float spineAngle=1.16*duck+.13*attack;vec3 pelvis=vec3(0,.99,0.);vec3 upperPos=pos,upperN=norm;if(group>3.5&&group<4.5){float jawAngle=.60*smoothstep(.15,.66,bodyPose.z)*weight;vec3 jh=vec3(.00625*st,1.724+.027*st,.070+.038*st);upperPos=bendX(pos,jh,jawAngle);upperN=bendX(norm,vec3(0),jawAngle);}
 if(group>1.5&&group<2.5){vec3 sh=vec3(side*(.225+st*.01375),1.48+st*.0125,.035);vec3 el=vec3(side*(.30+(side>0.?st*.0375:st*.012)),1.12-(side>0.?st*.035:st*.012),.04+st*.014);float armStretch=side<0.?1.12-.08*st/4.:1.16-.12*st/4.;el.y=sh.y+(el.y-sh.y)*armStretch;float grab=bodyPose.z;float ea=(.27*duck+.42*attack+.55*grab)*(1.-smoothstep(el.y-.05,el.y+.08,pos.y));float sa=-.48*duck-.82*attack-1.05*grab;vec3 wrist=vec3(el.x,el.y-.32*armStretch,el.z+.015);float wristA=(.16*attack+.27*grab+.035*sin(creatureMotion.w*2.))* (1.-smoothstep(wrist.y-.055,wrist.y+.04,pos.y));upperPos=mix(pos,bendX(bendX(bendX(pos,wrist,wristA),el,ea),sh,sa),weight);upperN=normalize(mix(norm,bendX(norm,vec3(0),wristA+ea+sa),weight));upperPos.x+=side*.11*grab*weight;upperPos.z+=.16*grab*weight;}
 float torsoWeight=(group>1.5?1.:smoothstep(.88,1.12,pos.y));vec3 upper=bendX(upperPos,pelvis,spineAngle*torsoWeight)-vec3(0,pelvisDrop,0);upperN=bendX(upperN,vec3(0),spineAngle*torsoWeight);float legWeight=group>.5&&group<1.5?max(weight,1.-smoothstep(.76,.99,pos.y)):0.;animated=mix(upper,leg,legWeight);animN=normalize(mix(upperN,legN,legWeight));float calm=(1.-max(attack,bodyPose.z))*(1.-duck);float chest=smoothstep(1.06,1.34,pos.y)*(1.-smoothstep(1.51,1.65,pos.y))*(1.-legWeight);float breath=sin(creatureMotion.w*2.35+st*.2);animated.z+=.007*breath*chest*calm;animated.y+=.004*breath*chest*calm;float hw=smoothstep(1.56,1.68,pos.y)*(1.-legWeight);float neck=(.035*sin(creatureMotion.w*1.3)+.035*sin(creatureMotion.y)*min(movement,1.))*calm*hw;animated=bendX(animated,vec3(0,1.57-pelvisDrop,.03),neck);animN=bendX(animN,vec3(0),neck);float sway=.024*sin(creatureMotion.y)*min(movement,1.)*calm*smoothstep(.95,1.45,pos.y);float swc=cos(sway),sws=sin(sway);animated.xz=mat2(swc,sws,-sws,swc)*animated.xz;animN.xz=mat2(swc,sws,-sws,swc)*animN.xz;if(group>4.5){
@@ -103,12 +103,12 @@ if(bioKind>0&&bioKind<=10){
    R=mix(.58,.72,detail);R=mix(R,.48,wear*.50);float damp=smoothstep(.65,.87,wide)*smoothstep(.58,.85,mid);R=mix(R,.38,damp);bioWetV37=damp*.26;
    hh=(fine-.5)*.00024*aa-groove*.00052-pit*.00033-scratch*.00018;microAO=1.-groove*.10;
   }else if(bioKind==3||bioKind==8){
-   float fibers=sin(bp.x*146.+bp.z*98.+noise3(bp*vec3(14.,5.,14.))*5.);
+   float fibers=sin(bp.x*146.+bp.z*98.+noise3(bp*vec3(14.,5.,14.))*5.+.9*sin(bp.y*13.));
    float strand=smoothstep(.15,.88,fibers)*aa,channel=1.-smoothstep(.03,.09+fwidth(ridge),ridge);
    float fluid=smoothstep(.38,.78,wide*.57+mid*.43),clot=smoothstep(.46,.78,detail*.35+wide*.65);
    vec3 red=pow(vec3(142.,42.,42.)/255.,vec3(2.2)),deep=pow(vec3(58.,12.,15.)/255.,vec3(2.2)),fresh=pow(vec3(179.,58.,54.)/255.,vec3(2.2));
    b.rgb=mix(red,deep,channel*.52+clot*.22);b.rgb=mix(b.rgb,fresh,strand*.25);
-   R=mix(.30,.18,mid);R=mix(R,.09,fluid*.85);bioWetV37=mix(.32,.90,fluid);
+   R=mix(.18,.08,fluid);bioWetV37=mix(.30,.77,fluid);
    hh=(mid-.5)*.00042+strand*.00065-channel*.00037;microAO=1.-channel*.12;
    if(bioKind==8){vec3 edgeColor=pow(vec3(74.,14.,18.)/255.,vec3(2.2)),rim=pow(vec3(161.,74.,74.)/255.,vec3(2.2));b.rgb=mix(mix(rim,edgeColor,clot),deep,channel*.24);R=mix(.48,.35,clot);R=mix(R,.075,fluid);bioWetV37=mix(.20,.94,fluid);hh+=(clot-.5)*.0007;}
   }else if(bioKind==1){
@@ -125,10 +125,12 @@ if(bioKind>0&&bioKind<=10){
    R=bioKind==9?mix(.68,.82,detail):mix(.28,.40,mid);if(bioKind==10)R=mix(R,.23,wear*.40);
    hh=bioKind==9?(detail-.5)*.0010-groove*.00046:(striation*.00020-groove*.00018);microAO=1.-groove*.09;bioWetV37=.04;
   }else{
-   vec3 carapace=pow(vec3(85.,55.,51.)/255.,vec3(2.2)),blackShell=pow(vec3(42.,47.,43.)/255.,vec3(2.2));
-   float polish=smoothstep(.52,.82,mid),wet=smoothstep(.57,.84,wide);
-   b.rgb=mix(carapace,blackShell,age*.82);b.rgb*=mix(.75,1.18,detail);R=mix(.48,.30,polish);R=mix(R,.18,wet*.65);bioWetV37=.10+wet*.38;
-   hh=(detail-.5)*.00085-groove*.00044;microAO=1.-groove*.12;
+   vec3 carapace=pow(vec3(57.,40.,39.)/255.,vec3(2.2)),blackShell=pow(vec3(30.,29.,28.)/255.,vec3(2.2));
+   float wear=smoothstep(.55,.83,mid),pitting=smoothstep(.66,.89,fine)*aa,flake=abs(noise3(bp*vec3(21.,11.,18.))-.50);
+   float fracture=1.-smoothstep(.012,.044+fwidth(flake),flake);
+   b.rgb=mix(carapace,blackShell,age*.82);b.rgb*=mix(.70,1.22,detail);b.rgb*=1.-.24*fracture;
+   R=mix(.50,.75,detail);R=mix(R,.50,wear*.45);bioWetV37=.0;
+   hh=(detail-.5)*.0012-fracture*.00055-pitting*.00038;microAO=1.-fracture*.15;
   }
   detailRough=R-rough;
  }else if(bioKind==5){
@@ -213,7 +215,7 @@ function assetBytesV28(s){if(typeof Uint8Array.fromBase64==='function')return Ui
 function indexV28(buf,offset,bytes){let src=offset%4===0?new Uint32Array(buf,offset,bytes/4):new Uint32Array(buf.slice(offset,offset+bytes)),max=0;for(let v of src)max=Math.max(max,v);return max<=65535?{data:Uint16Array.from(src),type:gl.UNSIGNED_SHORT}:{data:src,type:gl.UNSIGNED_INT};}
 function perfPanelV28(now){if(!perfV28.show)return;let panel=document.getElementById('perfV28');if(!panel){panel=document.createElement('div');panel.id='perfV28';panel.style.cssText='position:fixed;right:16px;top:110px;z-index:4;pointer-events:none;background:#081016dc;color:#bce6dc;padding:10px 14px;border:1px solid #4c7377;border-radius:5px;font:12px/1.55 monospace;white-space:pre';document.body.append(panel);}
  panel.style.display=scare||medWake?'none':'block';if(now-perfV28.reportAt<250)return;perfV28.reportAt=now;
- panel.textContent=['HOST V38.5 · F8','FPS (frame interval): '+(1000/Math.max(1,perfV28.ms)).toFixed(1),'Render: '+cv.width+' × '+cv.height,'Dynamic scale: '+Math.round(scalesV28[perfV28.level]*100)+'%','Draws: '+perfV28.draws.toLocaleString(),'Instancing: '+(enableInstancingV359?'ON':'SAFE FALLBACK'),'Instancing saved: '+(perfV28.savedDrawsV359||0).toLocaleString(),'Frame tail: '+(perfV28.tailMs||0).toFixed(1)+' ms','Budget: '+['HIGH','BALANCED','BALANCED LOW','PERFORMANCE','SAFE'][perfV28.level],'Submitted tris: '+perfV28.triangles.toLocaleString(),'Model buffers: '+((perfV28.indexBytes+perfV28.vertexBytes)/1048576).toFixed(1)+' MiB','Texture estimate: '+(perfV28.textureBytes/1048576).toFixed(1)+' MiB','Surface detail: '+(surfaceDetailSizeV362?surfaceDetailSizeV362+' px':'procedural fallback'),'AA: edge-adaptive spatial',infectedDetailLabel||'Infected not in view'].join('\n');
+ panel.textContent=['HOST V38.6 · F8','FPS (frame interval): '+(1000/Math.max(1,perfV28.ms)).toFixed(1),'Render: '+cv.width+' × '+cv.height,'Dynamic scale: '+Math.round(scalesV28[perfV28.level]*100)+'%','Draws: '+perfV28.draws.toLocaleString(),'Instancing: '+(enableInstancingV359?'ON':'SAFE FALLBACK'),'Instancing saved: '+(perfV28.savedDrawsV359||0).toLocaleString(),'Frame tail: '+(perfV28.tailMs||0).toFixed(1)+' ms','Budget: '+['HIGH','BALANCED','BALANCED LOW','PERFORMANCE','SAFE'][perfV28.level],'Submitted tris: '+perfV28.triangles.toLocaleString(),'Model buffers: '+((perfV28.indexBytes+perfV28.vertexBytes)/1048576).toFixed(1)+' MiB','Texture estimate: '+(perfV28.textureBytes/1048576).toFixed(1)+' MiB','Surface detail: '+(surfaceDetailSizeV362?surfaceDetailSizeV362+' px':'procedural fallback'),'AA: edge-adaptive spatial',infectedDetailLabel||'Infected not in view'].join('\n');
 }
 document.addEventListener('keydown',e=>{if(e.code!=='F8'||e.repeat)return;e.preventDefault();perfV28.show=!perfV28.show;let panel=document.getElementById('perfV28');if(panel&&!perfV28.show)panel.style.display='none';});
 
@@ -667,11 +669,11 @@ function initBeastsV375(){
  const mat=(n,c,r)=>{let i=asset.mats.findIndex(m=>m.name===n);if(i<0){i=addMat(n,[...c,1]);asset.mats[i].rough=r;}return i;};
  const shell=mat('bio_shell',[.045,.058,.054],.39),fiber=mat('bio_fiber',[.112,.067,.061],.34),cloth=mat('bio_cloth',[.064,.085,.082],.85),bone=mat('bio_bone',[.43,.40,.31],.48),dark=mat('bio_dark',[.012,.014,.016],.76),skin=mat('bio_skin',[.245,.255,.218],.53),edge=mat('bio_edge38',[.08,.018,.021],.32),ankle=mat('bio_ankle38',[.063,.054,.048],.75),claw=mat('bio_claw38',[.027,.023,.020],.34);
  for(let stage=3;stage<=5;stage++)for(let lod=0;lod<4;lod++){
- const q=beastShapeV375(stage),t=q.t,S=[32,20,12,8][lod],M=new Map();
+ const q=beastShapeV375(stage),t=q.t,S=[28,18,12,8][lod],M=new Map();
  const mesh=m=>{if(!M.has(m))M.set(m,{v:[],i:[]});return M.get(m);};
  // Swept organic volumes, using local tangent frames; surface lobes are continuous along each sweep.
  function sweep(m,points,group=0,sides=S,detail=.025){
- const b=mesh(m),base=b.v.length/8,rows=[],sub=lod===0?3:lod===1?2:1;
+ const b=mesh(m),base=b.v.length/8,rows=[],sub=lod===0&&sides>=14?2:1;
  // Interpolated control rings with bounded radii and continuous tangent frame.
  const sample=(a,b,c,d,t,k)=>{const t2=t*t,t3=t2*t;let v=.5*((2*b[k])+(-a[k]+c[k])*t+(2*a[k]-5*b[k]+4*c[k]-d[k])*t2+(-a[k]+3*b[k]-3*c[k]+d[k])*t3);return k===3||k===4?Math.max(.001,Math.min(Math.max(b[k],c[k])*1.12,v)):v;};
  for(let j=0;j<points.length-1;j++)for(let z=0;z<sub;z++){let a=points[Math.max(0,j-1)],b=points[j],c=points[j+1],d=points[Math.min(points.length-1,j+2)],u=z/sub;rows.push([...Array.from({length:5},(_,k)=>sample(a,b,c,d,u,k)),(b[5]??0)*(1-u)+(c[5]??0)*u]);}rows.push(points[points.length-1]);
@@ -690,16 +692,27 @@ function initBeastsV375(){
  // Horizontal trunk: narrower hips, deep thorax, tapering neck. Forward is +Z.
  body(stage===3?skin:stage===4?fiber:shell,[[0,q.rear,-.72-.09*t,.004,.004],[0,q.rear+.01,-.61-.08*t,.15,.18],[0,q.rear+.04,-.40,.21,.19],[.012,q.rear+.07,-.17,.23,.21],[.025,q.fore-.025,.07,.27+.035*t,.25],[.025,q.fore,.28,.29+.04*t,.27],[.014,q.fore-.035,.46,.21,.19],[0,q.fore-.075,.55,.09,.10],[0,q.fore-.08,.59,.003,.003]]);
  body(fiber,[[0,q.rear-.13,-.49,.004,.004],[0,q.rear-.14,-.34,.13,.15],[0,q.fore-.17,-.02,.19,.18],[0,q.fore-.20,.24,.20,.19],[0,q.fore-.14,.43,.11,.13],[0,q.fore-.11,.49,.004,.004]],Math.max(8,S>>1));
- // Long alien cranial dome, forward-facing jaw, no upright human head.
- const hy=q.fore-.11;
- sweep(stage<5?bone:shell,[[0,hy+.035,q.headZ-.35,.003,.003],[0,hy+.06,q.headZ-.25,.14,.13],[0,hy+.07,q.headZ-.09,.16+.025*t,.16],[.018,hy+.015,q.headZ+.09,.13,.13],[.012,hy-.015,q.headZ+.23,.085,.08],[0,hy-.02,q.headZ+.28,.004,.004]],9,S,.025);
- sweep(dark,[[0,hy-.055,q.headZ-.07,.003,.003],[0,hy-.10,q.headZ+.04,.10,.065],[0,hy-.10,q.headZ+.22,.068,.045],[0,hy-.08,q.headZ+.26,.003,.003]],9,Math.max(8,S>>1));
- sweep(stage===3?skin:shell,[[0,hy-.10,q.headZ-.10,.003,.003],[0,hy-.145,q.headZ+.01,.095,.055],[0,hy-.14,q.headZ+.17,.077,.035],[0,hy-.085,q.headZ+.26,.003,.003]],9,Math.max(8,S>>1));
- // Recessed gum rims embed the teeth along the jaw, with distinct upper/lower sockets.
+ // Sculpted open oral silhouette: upper cranium, separate mandible, recessed palate and rooted dentition.
+ const hy=q.fore-.11,hz=q.headZ,headMat=stage<5?bone:shell,med=Math.max(8,S>>1),small=Math.max(6,S>>2);
+ sweep(headMat,[[0,hy+.035,hz-.35,.003,.003],[0,hy+.072,hz-.25,.14,.12],[0,hy+.10,hz-.09,.16+.025*t,.13],[.012,hy+.065,hz+.09,.132,.095],[.009,hy+.035,hz+.23,.083,.057],[0,hy+.022,hz+.28,.004,.004]],9,S,.026);
+ // Keep the dark inner throat behind the visible gap instead of filling the mouth with a solid volume.
+ sweep(dark,[[0,hy-.085,hz-.26,.002,.002],[0,hy-.105,hz-.17,.091,.087],[0,hy-.115,hz-.095,.072,.071],[0,hy-.12,hz-.035,.003,.003]],9,med,.02);
+ sweep(dark,[[0,hy-.047,hz-.12,.003,.003],[0,hy-.043,hz+.015,.091,.022],[0,hy-.034,hz+.17,.067,.017],[0,hy-.028,hz+.25,.003,.003]],9,med,.018);
+ // Group 11 is the jaw hinge; every lower tooth and gum follows it.
+ sweep(stage===3?skin:shell,[[0,hy-.13,hz-.23,.004,.004],[0,hy-.184,hz-.105,.094,.042],[0,hy-.221,hz+.045,.093,.037],[0,hy-.208,hz+.17,.075,.030],[0,hy-.155,hz+.26,.004,.004]],11,med,.025);
  for(const side of [-1,1]){
- sweep(edge,[[side*.035,hy-.055,q.headZ-.085,.006,.006],[side*.085,hy-.054,q.headZ+.015,.018,.021],[side*.074,hy-.065,q.headZ+.12,.017,.018],[side*.045,hy-.055,q.headZ+.245,.006,.008]],9,Math.max(8,S>>1),.03);
- sweep(edge,[[side*.035,hy-.112,q.headZ-.075,.005,.005],[side*.080,hy-.125,q.headZ+.025,.014,.019],[side*.065,hy-.123,q.headZ+.14,.012,.015],[side*.035,hy-.087,q.headZ+.24,.005,.006]],9,Math.max(8,S>>1),.03);
- for(let j=0;j<5;j++){const z=q.headZ+.022+j*.031,x=side*(.065-.004*j);sweep(bone,[[x,hy-.123,z,.009,.009],[x,hy-.105,z+.009,.006,.006],[x*.96,hy-.086,z+.013,.0015,.0015]],9,Math.max(6,S>>2),.012);}
+  const x=side;
+  sweep(edge,[[x*.041,hy-.057,hz-.13,.004,.006],[x*.097,hy-.045,hz-.035,.019,.019],[x*.092,hy-.039,hz+.075,.018,.017],[x*.069,hy-.035,hz+.19,.015,.013],[x*.026,hy-.029,hz+.252,.004,.004]],9,med,.025);
+  sweep(edge,[[x*.040,hy-.151,hz-.14,.006,.006],[x*.083,hy-.178,hz-.025,.016,.021],[x*.082,hy-.186,hz+.07,.018,.017],[x*.063,hy-.178,hz+.175,.014,.014],[x*.025,hy-.15,hz+.245,.004,.004]],11,med,.03);
+  const teeth=6+stage-3;
+  for(let j=0;j<teeth;j++){const u=j/(teeth-1),z=hz-.025+u*.241,xx=x*(.088-.046*u),len=(.041+.035*Math.sin(Math.PI*u)+.010*Math.sin(j*2.4+side))*(1+.12*t),r=.012+.004*Math.sin(Math.PI*u);
+   sweep(bone,[[xx,hy-.040,z,r,r*.85],[xx,hy-.065,z+.006,r*.76,r*.62],[xx*.92,hy-.045-len,z+.022,r*.30,r*.35],[xx*.89,hy-.056-len,z+.028,.0015,.0015]],9,small,.009);
+   sweep(bone,[[xx*.91,hy-.19+u*.026,z+.009,r*.90,r*.75],[xx*.89,hy-.165+u*.023,z+.014,r*.64,r*.57],[xx*.84,hy-.186+u*.026+len*.67,z+.001,.0016,.0016]],11,small,.009);
+  }
+  // Overlapping jaw hinge musculature remains behind the tooth row.
+  for(let j=0;j<(lod<2?3:1);j++){const dz=j*.036;
+   sweep(fiber,[[x*.073,hy+.015,hz-.215+dz,.006,.008],[x*.132,hy-.045,hz-.165+dz,.021,.014],[x*.112,hy-.119,hz-.135+dz,.018,.012],[x*.090,hy-.167,hz-.102+dz,.004,.004]],9,small,.03);
+  }
  }
  // Back plates and tapered spines, increasingly alien by stage.
  for(let j=0;j<5+stage;j++){const z=-.48+j*.105,y=q.rear+.17+(q.fore-q.rear)*Math.min(1,j/7),x=.045*Math.sin(j*1.7);body(stage<5?bone:shell,[[x,y-.08,z,.065,.075],[x,y+.035,z-.015,.055,.065],[x+.018,y+.12+.06*t,z-.07,.028,.035],[x+.028,y+.16+.09*t,z-.12,.002,.002]],Math.max(6,S>>1));}
@@ -715,7 +728,7 @@ function initBeastsV375(){
  sweep(shell,[[x*.75,q.fore-.035,z-.17,.003,.003],[x,q.fore+.05,z-.10,.085,.08],[x*1.06,q.fore+.13,z,.07,.065],[x*1.13,q.fore+.20+.06*t,z-.07,.032,.032],[x*1.17,q.fore+.24+.10*t,z-.15,.002,.002]],0,Math.max(10,S>>1),.04);
  if(stage===5)sweep(shell,[[side*.10,hy+.05,q.headZ-.16,.04,.04],[side*.18,hy+.10,q.headZ-.18,.035,.031],[side*.22,hy+.14,q.headZ-.30,.018,.017],[side*.24,hy+.17,q.headZ-.42,.002,.002]],9,Math.max(8,S>>1));
  }
- for(const side of [-1,1])for(let j=0;j<5+stage-3;j++){const z=q.headZ+.015+j*.029,x=side*(.071-.003*j);sweep(bone,[[x,hy-.058,z,.011,.011],[x*.98,hy-.092-.009*t,z+.008,.008,.008],[x*.95,hy-.109-.012*t,z+.014,.002,.002]],9,Math.max(6,S>>2),.018);}
+
  // A single torn fabric strip and crew badge embedded in flank, not a human torso.
  if(stage<5)body(cloth,[[-.17,q.rear+.06,-.48,.004,.004],[-.21,q.rear+.08,-.30,.035,.12],[-.24,q.fore-.04,-.08,.024,.14],[-.21,q.fore-.08,.10,.003,.003]],Math.max(8,S>>1));
  // Limbs use their own rest coordinates: Y along the two connected segments, group 1..4, 5..8 for distal claws.
@@ -725,8 +738,8 @@ function initBeastsV375(){
  sweep(stage===3?(front&&side>0?fiber:skin):stage===4&&side<0?skin:shell,[[x*.85,y+.07,z,.045,.05,0],[x,y,z,r,r*.89,0],[x*1.08,y*.78,(z+elbowZ)*.5,r*.84,r*.78,.48],[x*1.10,elbowY,elbowZ,r*.62,r*.67,1]],g,S,.04);
  sweep(stage===3?(front&&side>0?fiber:skin):stage===4&&front&&side>0?fiber:shell,[[x*1.10,elbowY,elbowZ,r*.63,r*.68,0],[x*1.12,elbowY*.60,(elbowZ+footZ)*.5,r*.47,r*.48,.5],[x*1.12,.09,footZ,r*.39,r*.40,1]],g+4,S,.035);
  // Local anatomy bundles follow the same limb group transforms, rather than floating on the surface.
- if(front&&side>0&&stage<5){
- for(let j=0;j<(lod<2?4:2);j++){const angle=j*1.57+.35,dx=Math.cos(angle),dz=Math.sin(angle),rr=r*.78;
+ if(front&&side>0){
+ for(let j=0;j<(lod===0?6:lod===1?4:2);j++){const angle=j*TAU/(lod===0?6:lod===1?4:2)+.35,dx=Math.cos(angle),dz=Math.sin(angle),rr=r*.84;
  sweep(fiber,[[x+dx*rr*.6,y-.025,z+dz*rr*.6,.008,.009],[x*1.04+dx*rr,y*.83,z+dz*rr,.025,.027],[x*1.09+dx*r*.57,elbowY+.04,elbowZ+dz*r*.57,.017,.019],[x*1.10+dx*r*.49,elbowY,elbowZ+dz*r*.49,.005,.006]],g,Math.max(6,S>>2),.035);
  sweep(j===0?bone:fiber,[[x*1.10+dx*r*.50,elbowY,elbowZ+dz*r*.50,.008,.009],[x*1.12+dx*r*.40,elbowY*.60,(elbowZ+footZ)*.5+dz*r*.40,.015,.016],[x*1.12+dx*r*.29,.12,footZ+dz*r*.29,.006,.006]],g+4,Math.max(6,S>>2),.025);
  }
@@ -737,7 +750,7 @@ function initBeastsV375(){
  }
  // Surviving workwear is shaped around the upper leg and shoulder, with layered seam piping.
  if(stage<5)for(let k=0;k<4;k++){
- const front=k<2,side=k%2?1:-1;if(stage===4&&side>0)continue;
+ const front=k<2,side=k%2?1:-1;if(front&&side>0||stage===4&&side>0)continue;
  const x=side*(front?q.frontX:q.rearX),z=front?q.frontZ:q.rearZ,y=front?q.fore:q.rear,g=k+1,w=front?.134:.116;
  sweep(cloth,[[x*.88,y+.065,z,.025,.025],[x,y+.025,z,w*.92,w],[x*1.04,y-.07,z-.025,w,w*.94],[x*1.07,y-.17,z+(front?-.05:.05),w*.76,w*.70],[x*1.08,y-.20,z+(front?-.06:.06),.013,.016]],g,Math.max(10,S>>1),.055);
  if(lod<2&&side<0&&front)for(let j=0;j<2;j++)sweep(bone,[[x-.085,y-.07-j*.035,z-.055,.004,.004],[x-.118,y-.07-j*.035,z,.008,.008],[x-.09,y-.07-j*.035,z+.062,.004,.004]],g,8,.01);
@@ -751,7 +764,7 @@ function initBeastsV375(){
  sweep(shell,[[0,q.rear,-.55,.10,.10],[0,q.rear-.02,-.78,.075,.07],[.035,q.rear-.09,-1.00-.10*t,.05,.05],[.08,q.rear-.19,-1.19-.16*t,.027,.025],[.11,q.rear-.23,-1.38-.20*t,.002,.002]],10,S,.035);
  // Measure conservative animated height envelope from every generated LOD, including head rotation.
  const pivotY=q.fore-.10,pivotZ=q.headZ-.23;let top=0;
- for(const part of M.values())for(let i=0;i<part.v.length;i+=8){const y=part.v[i+1],z=part.v[i+2],group=part.v[i+6];let bound=y+.085;if(group===9)bound=pivotY+Math.hypot(y-pivotY,z-pivotZ)+.16;else if(group>=1&&group<=8)bound=y+.32;top=Math.max(top,bound);}
+ for(const part of M.values())for(let i=0;i<part.v.length;i+=8){const y=part.v[i+1],z=part.v[i+2],group=part.v[i+6];let bound=y+.085;if(group===9||group===11)bound=pivotY+Math.hypot(y-pivotY,z-pivotZ)+.20;else if(group>=1&&group<=8)bound=y+.32;top=Math.max(top,bound);}
  (asset.beastHeightV384||={})[stage]=Math.max(asset.beastHeightV384[stage]||0,top);
  const name='beast375_'+stage+(lod?'L'+lod:''),legacy='infected'+stage+(lod?'L'+lod:'');gpu[name]=Array.from(M.entries()).flatMap(([m,b])=>makeMesh(b.v,b.i,m));if(!gpu[name].length)throw Error('Beast mesh missing: '+name);gpu[legacy]=gpu[name];(asset.infectedLOD['beast375_'+stage]||=[])[lod]=gpu[name].reduce((n,p)=>n+p.count/3,0);asset.infectedLOD['infected'+stage][lod]=asset.infectedLOD['beast375_'+stage][lod];
  }
