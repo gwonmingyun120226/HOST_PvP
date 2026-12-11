@@ -110,3 +110,6 @@ Deterministic 20% active overhead lighting circuits, localized downward illumina
 
 ## V36.4 PBR and contact occlusion
 Reuses the mipmapped 2K surface detail channels for spatial roughness variation; material-specific painted metal and exposed steel response, wet dielectric specular layer, roughness-driven reflection mip selection and derivative-based specular antialiasing. Panel seam, tread and contact AO enhanced together with existing depth-based micro AO. Dark overhead circuits retained. No additional network textures or render passes. Real-device visual and frame-time validation remains necessary.
+
+## V36.5 Abandoned maintenance atmosphere
+Seeded asymmetric maintenance clusters with low-poly toolbox, loose tools, bent vent grille, coiled cable, one-sided warning/tape/oil decals and irregular reflective coolant puddles. Cosmetic placement checks walkable tiles and avoids doors, lifts and interaction spots. Existing distance-culling and material batching retained. Depth-dependent haze and height-biased scattering reuse the existing post pass. No new external model downloads or physics changes. Specific ramp geometry is not altered; fog is depth/height based, not ramp-tagged. Actual GPU and visual validation remain necessary.
