@@ -163,3 +163,6 @@ V38.2 introduced three JavaScript clamp calls in render3D/selectInfectedLOD outs
 
 ## V38.4 Head-only tracking and clearance
 Body uses locomotion heading only. Head yaw limited to ±55 degrees for humanoids, ±35 for beasts; upward/downward pitch 25/35 and 20/30 degrees respectively. Smooth bounded interpolation. Measured conservative mesh height envelope across all LODs controls independent vertical scale, target 1.60 m above floor and 1.26 m near doors; subtract jump displacement. Width/length scale and original gameplay collision unchanged. Regression checks finite gaze, fixed heading and limits; physical browser clearance not yet verified.
+
+## V38.5 Creature motion pass 5
+Asymmetric injured forelimb stride/stance/lift, chase crouch and longer strides, rib/chest idle breathing and limited idle head scan. Solo story patrol speed is 70% of existing chase speed with smooth acceleration; multiplayer authoritative speed unchanged. Local fixture flicker within 12 world units, shared with atmospheric lighting, respects blackout and intro. Contact-phase claw/organic scraping sounds and breath cycle using Web Audio HRTF with distance and wall attenuation. Procedural sounds, not recorded samples; no Roblox Luau runtime. Existing mesh, neck limits and height caps retained. Browser playback/visual verification outstanding.
