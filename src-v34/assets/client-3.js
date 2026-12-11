@@ -102,15 +102,17 @@ if(bioKind>0&&bioKind<=10){
    b.rgb=mix(mix(ivory,grey,wide),stain,dirt*.48);b.rgb=mix(b.rgb,pow(vec3(141.,132.,120.)/255.,vec3(2.2)),groove*.45+pit*.14);
    R=mix(.58,.72,detail);R=mix(R,.48,wear*.50);float damp=smoothstep(.65,.87,wide)*smoothstep(.58,.85,mid);R=mix(R,.38,damp);bioWetV37=damp*.26;
    hh=(fine-.5)*.00024*aa-groove*.00052-pit*.00033-scratch*.00018;microAO=1.-groove*.10;
+   // Actual imported teeth carry an independent enamel surface marker, unlike skull bone.
+   if(tc.y>.95&&(abs(tc.x-9.)<.1||abs(tc.x-11.)<.1)){vec3 enamel=pow(vec3(222.,214.,190.)/255.,vec3(2.2)),root=pow(vec3(133.,103.,80.)/255.,vec3(2.2));float str=sin(bp.y*240.+bp.z*31.);b.rgb=mix(enamel,root,dirt*.35+groove*.13);R=mix(.38,.59,detail);bioWetV37=.17+.16*damp;hh=(fine-.5)*.00010*aa+str*.00007*aa;microAO=1.-groove*.07;}
   }else if(bioKind==3||bioKind==8){
    float fibers=sin(bp.x*146.+bp.z*98.+noise3(bp*vec3(14.,5.,14.))*5.+.9*sin(bp.y*13.));
    float strand=smoothstep(.15,.88,fibers)*aa,channel=1.-smoothstep(.03,.09+fwidth(ridge),ridge);
    float fluid=smoothstep(.38,.78,wide*.57+mid*.43),clot=smoothstep(.46,.78,detail*.35+wide*.65);
    vec3 red=pow(vec3(142.,42.,42.)/255.,vec3(2.2)),deep=pow(vec3(58.,12.,15.)/255.,vec3(2.2)),fresh=pow(vec3(179.,58.,54.)/255.,vec3(2.2));
    b.rgb=mix(red,deep,channel*.52+clot*.22);b.rgb=mix(b.rgb,fresh,strand*.25);
-   R=mix(.18,.08,fluid);bioWetV37=mix(.30,.77,fluid);
+   R=mix(.39,.19,fluid);bioWetV37=mix(.19,.56,fluid);
    hh=(mid-.5)*.00042+strand*.00065-channel*.00037;microAO=1.-channel*.12;
-   if(bioKind==8){vec3 edgeColor=pow(vec3(74.,14.,18.)/255.,vec3(2.2)),rim=pow(vec3(161.,74.,74.)/255.,vec3(2.2));b.rgb=mix(mix(rim,edgeColor,clot),deep,channel*.24);R=mix(.48,.35,clot);R=mix(R,.075,fluid);bioWetV37=mix(.20,.94,fluid);hh+=(clot-.5)*.0007;}
+   if(bioKind==8){vec3 edgeColor=pow(vec3(74.,14.,18.)/255.,vec3(2.2)),rim=pow(vec3(161.,74.,74.)/255.,vec3(2.2));b.rgb=mix(mix(rim,edgeColor,clot),deep,channel*.24);R=mix(.48,.35,clot);R=mix(R,.16,fluid);bioWetV37=mix(.20,.68,fluid);hh+=(clot-.5)*.0007;}
   }else if(bioKind==1){
    vec3 pale=pow(vec3(207.,203.,197.)/255.,vec3(2.2)),ash=pow(vec3(190.,183.,175.)/255.,vec3(2.2)),vein=pow(vec3(109.,126.,143.)/255.,vec3(2.2)),bruise=pow(vec3(106.,90.,104.)/255.,vec3(2.2));
    float vline=abs(noise3(bp*vec3(16.,7.,17.))-.50);float veins=(1.-smoothstep(.012,.046+fwidth(vline),vline))*smoothstep(.40,.67,wide);
@@ -133,7 +135,7 @@ if(bioKind>0&&bioKind<=10){
    hh=(detail-.5)*.0012-fracture*.00055-pitting*.00038;microAO=1.-fracture*.15;
    if(shellKitReadyV387==1){vec2 yz=bp.yz*3.6,xz=bp.xz*3.6,xy=bp.xy*3.6;
     vec2 map=textureGrad(shellKitMapV387,yz,dFdx(yz),dFdy(yz)).rg*blend.x+textureGrad(shellKitMapV387,xz,dFdx(xz),dFdy(xz)).rg*blend.y+textureGrad(shellKitMapV387,xy,dFdx(xy),dFdy(xy)).rg*blend.z;
-    R=mix(R,.50+.25*map.g,.77);hh+=.0022*(map.r-.5);b.rgb*=mix(.80,1.14,map.r);
+    R=mix(R,.56+.30*map.g,.77);hh+=.0022*(map.r-.5);b.rgb*=mix(.84,1.18,map.r);
    }
   }
   detailRough=R-rough;
@@ -219,7 +221,7 @@ function assetBytesV28(s){if(typeof Uint8Array.fromBase64==='function')return Ui
 function indexV28(buf,offset,bytes){let src=offset%4===0?new Uint32Array(buf,offset,bytes/4):new Uint32Array(buf.slice(offset,offset+bytes)),max=0;for(let v of src)max=Math.max(max,v);return max<=65535?{data:Uint16Array.from(src),type:gl.UNSIGNED_SHORT}:{data:src,type:gl.UNSIGNED_INT};}
 function perfPanelV28(now){if(!perfV28.show)return;let panel=document.getElementById('perfV28');if(!panel){panel=document.createElement('div');panel.id='perfV28';panel.style.cssText='position:fixed;right:16px;top:110px;z-index:4;pointer-events:none;background:#081016dc;color:#bce6dc;padding:10px 14px;border:1px solid #4c7377;border-radius:5px;font:12px/1.55 monospace;white-space:pre';document.body.append(panel);}
  panel.style.display=scare||medWake?'none':'block';if(now-perfV28.reportAt<250)return;perfV28.reportAt=now;
- panel.textContent=['HOST V38.7 · F8','FPS (frame interval): '+(1000/Math.max(1,perfV28.ms)).toFixed(1),'Render: '+cv.width+' × '+cv.height,'Dynamic scale: '+Math.round(scalesV28[perfV28.level]*100)+'%','Draws: '+perfV28.draws.toLocaleString(),'Instancing: '+(enableInstancingV359?'ON':'SAFE FALLBACK'),'Instancing saved: '+(perfV28.savedDrawsV359||0).toLocaleString(),'Frame tail: '+(perfV28.tailMs||0).toFixed(1)+' ms','Budget: '+['HIGH','BALANCED','BALANCED LOW','PERFORMANCE','SAFE'][perfV28.level],'Submitted tris: '+perfV28.triangles.toLocaleString(),'Model buffers: '+((perfV28.indexBytes+perfV28.vertexBytes)/1048576).toFixed(1)+' MiB','Texture estimate: '+(perfV28.textureBytes/1048576).toFixed(1)+' MiB','Surface detail: '+(surfaceDetailSizeV362?surfaceDetailSizeV362+' px':'procedural fallback'),'AA: edge-adaptive spatial',infectedDetailLabel||'Infected not in view'].join('\n');
+ panel.textContent=['HOST V38.7 RC1 · F8','FPS (frame interval): '+(1000/Math.max(1,perfV28.ms)).toFixed(1),'Render: '+cv.width+' × '+cv.height,'Dynamic scale: '+Math.round(scalesV28[perfV28.level]*100)+'%','Draws: '+perfV28.draws.toLocaleString(),'Instancing: '+(enableInstancingV359?'ON':'SAFE FALLBACK'),'Instancing saved: '+(perfV28.savedDrawsV359||0).toLocaleString(),'Frame tail: '+(perfV28.tailMs||0).toFixed(1)+' ms','Budget: '+['HIGH','BALANCED','BALANCED LOW','PERFORMANCE','SAFE'][perfV28.level],'Submitted tris: '+perfV28.triangles.toLocaleString(),'Model buffers: '+((perfV28.indexBytes+perfV28.vertexBytes)/1048576).toFixed(1)+' MiB','Texture estimate: '+(perfV28.textureBytes/1048576).toFixed(1)+' MiB','Surface detail: '+(surfaceDetailSizeV362?surfaceDetailSizeV362+' px':'procedural fallback'),'AA: edge-adaptive spatial',infectedDetailLabel||'Infected not in view'].join('\n');
 }
 document.addEventListener('keydown',e=>{if(e.code!=='F8'||e.repeat)return;e.preventDefault();perfV28.show=!perfV28.show;let panel=document.getElementById('perfV28');if(panel&&!perfV28.show)panel.style.display='none';});
 
@@ -648,7 +650,7 @@ async function initShellKitMapV387(){
   const images=await Promise.all([decode(HOST_SHELL_HEIGHT_V387),decode(HOST_SHELL_ROUGH_V387)]),size=Math.min(1024,gl.getParameter(gl.MAX_TEXTURE_SIZE)),canvas=document.createElement('canvas');canvas.width=canvas.height=size;
   const ctx=canvas.getContext('2d',{willReadFrequently:true}),data=new Uint8Array(size*size*2);
   for(let j=0;j<2;j++){ctx.clearRect(0,0,size,size);ctx.drawImage(images[j],0,0,size,size);const pixels=ctx.getImageData(0,0,size,size).data;for(let i=0;i<size*size;i++)data[i*2+j]=pixels[i*4];images[j].close();}
-  gl.useProgram(prog);gl.activeTexture(gl.TEXTURE12);tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RG8,size,size,0,gl.RG,gl.UNSIGNED_BYTE,data);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.REPEAT);gl.generateMipmap(gl.TEXTURE_2D);setAnisoV362(gl.TEXTURE_2D,8);i1('shellKitReadyV387',1);perfV28.textureBytes+=Math.ceil(data.length*4/3);
+  gl.useProgram(prog);gl.activeTexture(gl.TEXTURE12);tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RG8,size,size,0,gl.RG,gl.UNSIGNED_BYTE,data);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.REPEAT);gl.generateMipmap(gl.TEXTURE_2D);setAnisoV362(gl.TEXTURE_2D,8);if(gl.getError()!==gl.NO_ERROR)throw Error('CC0 shell texture upload failed');i1('shellKitReadyV387',1);perfV28.textureBytes+=Math.ceil(data.length*4/3);
  }catch(e){console.warn('CC0 shell map decode failed',e);gl.useProgram(prog);i1('shellKitReadyV387',0);if(tex)gl.deleteTexture(tex);}finally{gl.activeTexture(gl.TEXTURE0);}
 }
 function finishCreatureMaterialsV372(){
@@ -680,6 +682,18 @@ function beastShapeV375(stage){
  const t=(stage-3)/2,fore=.80+.07*t,rear=.72+.035*t;
  return {t,fore,rear,frontZ:.37+.08*t,rearZ:-.47-.08*t,frontX:.24+.055*t,rearX:.20+.035*t,headZ:.66+.10*t};
 }
+// V38.7 creature release candidate: refine imported canine mesh without replacing its source.
+function refineCanineV387(src){
+ const P=Array.from({length:src.p.length/3},(_,i)=>src.p.slice(i*3,i*3+3).map(x=>x/10000)),edges=new Map(),neighbors=P.map(()=>new Set());
+ const key=(a,b)=>a<b?a+':'+b:b+':'+a;
+ const edge=(a,b,o)=>{const k=key(a,b);if(!edges.has(k))edges.set(k,{a,b,opp:[]});edges.get(k).opp.push(o);neighbors[a].add(b);neighbors[b].add(a);};
+ for(let i=0;i<src.i.length;i+=3){const [a,b,c]=src.i.slice(i,i+3);edge(a,b,c);edge(b,c,a);edge(c,a,b);}
+ // Bounded Loop-style smoothing preserves the tooth root and tapered crown.
+ const Q=P.map((p,i)=>{const ns=[...neighbors[i]],boundary=ns.filter(j=>edges.get(key(i,j)).opp.length!==2);if(!ns.length||boundary.length)return p.slice();const beta=ns.length===3?3/16:3/(8*ns.length);return p.map((x,d)=>x*.65+.35*((1-ns.length*beta)*x+beta*ns.reduce((s,j)=>s+P[j][d],0)));});
+ for(const e of edges.values()){e.index=Q.length;Q.push(P[e.a].map((x,d)=>{const midpoint=(x+P[e.b][d])*.5;return e.opp.length===2?midpoint*.45+.55*(.375*(x+P[e.b][d])+.125*(P[e.opp[0]][d]+P[e.opp[1]][d])):midpoint;}));}
+ const I=[];for(let i=0;i<src.i.length;i+=3){const [a,b,c]=src.i.slice(i,i+3),ab=edges.get(key(a,b)).index,bc=edges.get(key(b,c)).index,ca=edges.get(key(c,a)).index;I.push(a,ab,ca,b,bc,ab,c,ca,bc,ab,bc,ca);}
+ return {p:Q.flatMap(p=>p.map(x=>Math.round(x*10000))),i:I};
+}
 function initBeastsV375(){
  const mat=(n,c,r)=>{let i=asset.mats.findIndex(m=>m.name===n);if(i<0){i=addMat(n,[...c,1]);asset.mats[i].rough=r;}return i;};
  const shell=mat('bio_shell',[.045,.058,.054],.39),fiber=mat('bio_fiber',[.112,.067,.061],.34),cloth=mat('bio_cloth',[.064,.085,.082],.85),bone=mat('bio_bone',[.43,.40,.31],.48),dark=mat('bio_dark',[.012,.014,.016],.76),skin=mat('bio_skin',[.245,.255,.218],.53),edge=mat('bio_edge38',[.08,.018,.021],.32),ankle=mat('bio_ankle38',[.063,.054,.048],.75),claw=mat('bio_claw38',[.027,.023,.020],.34);
@@ -688,11 +702,11 @@ function initBeastsV375(){
  const mesh=m=>{if(!M.has(m))M.set(m,{v:[],i:[]});return M.get(m);};
  const imported={};
  function kit(m,id,group,warp,flip=false){
-  const src=HOST_KIT_V387[id].lods[lod],b=mesh(m),base=b.v.length/8,P=[],N=[];
+  const raw=HOST_KIT_V387[id].lods[lod],src=id==='tooth'&&lod===0?refineCanineV387(raw):raw,b=mesh(m),base=b.v.length/8,P=[],N=[];
   for(let i=0;i<src.p.length;i+=3){P.push(warp(src.p[i]/10000,src.p[i+1]/10000,src.p[i+2]/10000));N.push([0,0,0]);}
   let count=0;
   for(let i=0;i<src.i.length;i+=3){const a=src.i[i],c=src.i[i+(flip?2:1)],d=src.i[i+(flip?1:2)],nn=cross(P[c].map((v,k)=>v-P[a][k]),P[d].map((v,k)=>v-P[a][k]));if(Math.hypot(...nn)<1e-10)continue;for(const v of [a,c,d])for(let k=0;k<3;k++)N[v][k]+=nn[k];b.i.push(base+a,base+c,base+d);count++;}
-  for(let i=0;i<P.length;i++){const n=norm(N[i]);b.v.push(...P[i],...(Math.hypot(...n)>.5?n:[0,1,0]),group,0);}
+  for(let i=0;i<P.length;i++){const n=norm(N[i]);b.v.push(...P[i],...(Math.hypot(...n)>.5?n:[0,1,0]),group,id==='tooth'?1:0);}
   if(!count)throw Error('Imported mesh empty: '+id);imported[id]=(imported[id]||0)+count;
  }
  // Swept organic volumes, using local tangent frames; surface lobes are continuous along each sweep.
@@ -711,6 +725,8 @@ function initBeastsV375(){
  // Surface normals from longitudinal and circumferential derivatives, including changing radius.
  for(let j=0;j<rows.length;j++)for(let i=0;i<=sides;i++){const k=i%sides,p=rings[j][k],l=rings[j][(k+sides-1)%sides],r=rings[j][(k+1)%sides],a=rings[Math.max(0,j-1)][k],c=rings[Math.min(rows.length-1,j+1)][k],normal=norm(cross(r.map((x,k)=>x-l[k]),c.map((x,k)=>x-a[k])));b.v.push(...p,...normal,group,rows[j][5]??0);}
  for(let j=0;j<rows.length-1;j++)for(let i=0;i<sides;i++){const a=base+j*(sides+1)+i,c=a+sides+1;b.i.push(a,a+1,c,a+1,c+1,c);}
+ // Close swept anatomy at both ends: no see-through holes at tips or separated joints.
+ for(const end of [0,rows.length-1]){const start=end===0,p=rows[end],near=rows[start?1:end-1],n=norm(p.slice(0,3).map((x,k)=>x-near[k])),center=b.v.length/8;b.v.push(...p.slice(0,3),...n,group,p[5]??0);const ring=base+end*(sides+1);for(let i=0;i<sides;i++){if(start)b.i.push(center,ring+i+1,ring+i);else b.i.push(center,ring+i,ring+i+1);}}
  }
  const body=(m,points,n=S)=>sweep(m,points,0,n,.035);
  // Horizontal trunk: narrower hips, deep thorax, tapering neck. Forward is +Z.
@@ -731,7 +747,7 @@ function initBeastsV375(){
   const teeth=6+stage-3;
   for(let j=0;j<teeth;j++){const u=j/(teeth-1),z=hz-.025+u*.241,xx=x*(.088-.046*u),len=(.041+.035*Math.sin(Math.PI*u)+.010*Math.sin(j*2.4+side))*(1+.12*t),r=.012+.004*Math.sin(Math.PI*u);
    // Actual anatomical canine crown/root transformed into each irregular tooth socket.
-   const toothWarp=(lower)=> (a,b,c)=>{const taper=1-.64*Math.pow(c,2.5),w=r*2.15*taper;return [xx*(1-.09*c)+(a-.5)*w,(lower?hy-.191+u*.026:hy-.030)+(lower?1:-1)*c*len*(lower?.84:1.18),z+(b-.5)*w*.89+c*c*.026];};
+   const toothWarp=(lower)=> (a,b,c)=>{const taper=1-.68*Math.pow(c,2.2),w=r*2.02*taper,lean=.012*Math.sin(j*2.17+side*1.9+(lower?1.5:0)),tilt=.17*Math.sin(j*1.83+side),px=(a-.5)*w,pz=(b-.5)*w*.90,offset=lower?hy-.191+u*.026:hy-.030;return [xx*(1-.07*c)+px*Math.cos(tilt)-pz*Math.sin(tilt)+lean*c,offset+(lower?1:-1)*c*len*(lower?.86:1.17),z+pz*Math.cos(tilt)+px*Math.sin(tilt)+c*c*(.019+.008*Math.sin(j*1.3+side))];};
    kit(bone,'tooth',9,toothWarp(false));kit(bone,'tooth',11,toothWarp(true),true);
   }
   // Overlapping jaw hinge musculature remains behind the tooth row.
