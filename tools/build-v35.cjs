@@ -65,7 +65,15 @@ function validateBeastSculptV379(source){
   const groups=new Set();for(let k=0;k<v.length;k+=8)groups.add(v[k+6]);return [{count:i.length,mat,groups}];
  }};
  const kitSource=fs.readFileSync(path.join(source,'assets','creature-kit-v387.js'),'utf8');
- vm.runInNewContext(kitSource+'\n'+js.slice(start,end)+'\ninitBeastsV375();',ctx,{timeout:15000});
+ const identityStart=js.indexOf('const HOST_IDENTITY_V401=');
+ if(identityStart<0||identityStart>start)throw Error('Missing identity lock');
+ vm.runInNewContext(kitSource+'\n'+js.slice(identityStart,end)+'\ninitBeastsV375();',ctx,{timeout:15000});
+ const identity=vm.runInNewContext('HOST_IDENTITY_V401',ctx);
+ if(identity.length!==5||new Set(identity.map(p=>p.label)).size!==5)throw Error('Stage identity missing');
+ for(let i=0;i<5;i++){const p=identity[i];if(p.rough.length!==5||p.rough.some(v=>!Number.isFinite(v)||v<.3||v>1))throw Error('Identity roughness');
+ if(i&&p.shell[0]>=identity[i-1].shell[0])throw Error('Shell progression');}
+ for(let st=1;st<=5;st++)for(let lod=0;lod<4;lod++){const key=(st<3?'infected':'beast375_')+st+(lod?'L'+lod:'');const result=vm.runInNewContext('creatureMaterialV401('+JSON.stringify(key)+',{name:"bio_shell"})',ctx);if(!result||result.col[0]!==identity[st-1].shell[0])throw Error('Stage palette or LOD mismatch '+key);}
+ console.log('V40.1 identity lock: five distinct biological palettes, 20 stage/LOD material mappings passed');
  for(let st=3;st<=5;st++)for(let lod=0;lod<4;lod++){const used=asset.beastKitV387?.[st+':'+lod];for(const key of ['tooth','gumUpper','gumLower','biceps','brachialis','deltoid'])if(!used||!Number.isInteger(used[key])||used[key]<10)throw Error('External source geometry missing '+st+':'+lod+' '+key);}
  for(const kind of ['height','rough']){const js=fs.readFileSync(path.join(source,'assets','creature-'+kind+'-v387.js'),'utf8'),data=js.match(/="([A-Za-z0-9+/=]+)";/);if(!data)throw Error('External PBR payload missing');const b=Buffer.from(data[1],'base64');if(b.length<100000||b[0]!==255||b[1]!==216||b[b.length-2]!==255||b[b.length-1]!==217)throw Error('External PBR JPEG invalid '+kind);}
  console.log('V38.7 verified external anatomical mesh instances across all 12 LODs '+JSON.stringify(asset.beastKitV387));
