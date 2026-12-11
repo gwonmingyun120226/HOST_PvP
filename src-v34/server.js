@@ -72,7 +72,9 @@ function storyHunter(r,dt){
  const g=h.path?.[0]||goal;h.a=Math.atan2(g.y-h.y,w.delta(g.x,h.x,ring.size));h.keys={w:true,crouch:r.capacity<=2};
 }
 
-const serveStatic=require('./static-http.cjs').createStaticHandler(path.join(__dirname,'public'));
+// Initialize only for HTTP static requests; gameplay unit tests import the source without a build.
+let staticHandler;
+function serveStatic(req,res,pathname){if(!staticHandler)staticHandler=require('./static-http.cjs').createStaticHandler(path.join(__dirname,'public'));return staticHandler(req,res,pathname);}
 const spaceSourcesV35=Object.freeze({earth:['https://svs.gsfc.nasa.gov/vis/a000000/a002900/a002915/bluemarble-2048.png','image/png'],stars:['https://svs.gsfc.nasa.gov/vis/a000000/a003800/a003895/starmap_4k.jpg','image/jpeg'],sun:['https://svs.gsfc.nasa.gov/vis/a000000/a003800/a003897/HMIsunspot.01900.jpg','image/jpeg']});
 const spaceCacheV35=new Map();
 async function spacePhotoV35(name,res){const source=Object.hasOwn(spaceSourcesV35,name)?spaceSourcesV35[name]:null;if(!source){res.writeHead(404);return res.end();}try{if(!spaceCacheV35.has(name)){const pending=(async()=>{const response=await fetch(source[0],{signal:AbortSignal.timeout(15000),redirect:'error'});if(!response.ok||!response.headers.get('content-type')?.startsWith('image/'))throw Error('NASA image unavailable');const b=Buffer.from(await response.arrayBuffer());if(b.length>5000000||b.length<1000)throw Error('Image size invalid');return b;})();spaceCacheV35.set(name,pending);pending.catch(()=>spaceCacheV35.delete(name));}const body=await spaceCacheV35.get(name);res.writeHead(200,{'Content-Type':source[1],'Content-Length':body.length,'Cache-Control':'public,max-age=604800','X-Content-Type-Options':'nosniff'});res.end(body);}catch(e){res.writeHead(503,{'Cache-Control':'no-store'});res.end('Space photo temporarily unavailable');}}
