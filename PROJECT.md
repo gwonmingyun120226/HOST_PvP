@@ -116,3 +116,6 @@ Seeded asymmetric maintenance clusters with low-poly toolbox, loose tools, bent 
 
 ## V37 Parasitic Evolution
 Existing five infected models and LODs retained, with stage-dependent asymmetric limb deformation, attached shell/fiber clusters, workwear ID and belt details, biological palette, wet dielectric coat and approximate subsurface response, subtle tissue pulsation and low pursuit posture blending. Existing 24-bone rig, hitboxes, networking, attack mechanics and environment unchanged. This is a procedural visual renewal, not newly sculpted AAA assets or a true four-contact IK quadruped animation. Browser GLSL compilation, actual visual fit, animation contacts and FPS require device validation.
+
+## V37.1 Full procedural creature mesh replacement
+Replaces the rendered five infected models and their four LODs with new anatomical procedural meshes, independent jaw, asymmetric chest and arm structures, workwear and exoskeleton. Existing 24-bone rig, original archive, game hitboxes and environment retained. This is a procedural model replacement, not a photogrammetry or artist-sculpted AAA model; original archive still downloads, and visual quality, rig fit and performance require browser testing.
