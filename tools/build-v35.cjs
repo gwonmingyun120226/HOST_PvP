@@ -168,9 +168,6 @@ function validateCreatureAudioV385(source){
  console.log('V38.5 creature audio phase and floor isolation passed');
 }
 function packageSource(source,out){
-  validateBeastSculptV379(source);
-  validateCreaturePresentationV383(source);
-  validateCreatureAudioV385(source);
   const pub=path.join(out,'public'),routes={};let archivePacking=null;
   let html=fs.readFileSync(path.join(source,'index.html'),'utf8');
   const type={'.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.bin':'application/octet-stream'};
@@ -301,6 +298,9 @@ function main(){
       details=migrate(fs.readFileSync(path.join(legacy,'HOST_PvP.html'),'utf8'),fs.readFileSync(path.join(legacy,'server.js'),'utf8'),fs.readFileSync(path.join(legacy,'world.js'),'utf8'),source);
       fs.rmSync(legacy,{recursive:true,force:true});
     }
+    validateBeastSculptV379(source);
+    validateCreaturePresentationV383(source);
+    validateCreatureAudioV385(source);
     const out=path.join(temp,'out'),report=packageSource(source,out);
     if(freeze)fs.cpSync(source,frozen,{recursive:true,errorOnExist:true,force:false});
     write(path.join(out,'build-info.json'),JSON.stringify({fingerprint:freeze?fingerprint():key,...details,...report},null,2));
