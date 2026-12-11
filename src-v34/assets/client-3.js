@@ -149,7 +149,7 @@ function assetBytesV28(s){if(typeof Uint8Array.fromBase64==='function')return Ui
 function indexV28(buf,offset,bytes){let src=offset%4===0?new Uint32Array(buf,offset,bytes/4):new Uint32Array(buf.slice(offset,offset+bytes)),max=0;for(let v of src)max=Math.max(max,v);return max<=65535?{data:Uint16Array.from(src),type:gl.UNSIGNED_SHORT}:{data:src,type:gl.UNSIGNED_INT};}
 function perfPanelV28(now){if(!perfV28.show)return;let panel=document.getElementById('perfV28');if(!panel){panel=document.createElement('div');panel.id='perfV28';panel.style.cssText='position:fixed;right:16px;top:110px;z-index:4;pointer-events:none;background:#081016dc;color:#bce6dc;padding:10px 14px;border:1px solid #4c7377;border-radius:5px;font:12px/1.55 monospace;white-space:pre';document.body.append(panel);}
  panel.style.display=scare||medWake?'none':'block';if(now-perfV28.reportAt<250)return;perfV28.reportAt=now;
- panel.textContent=['HOST V37.7 · F8','FPS (frame interval): '+(1000/Math.max(1,perfV28.ms)).toFixed(1),'Render: '+cv.width+' × '+cv.height,'Dynamic scale: '+Math.round(scalesV28[perfV28.level]*100)+'%','Draws: '+perfV28.draws.toLocaleString(),'Instancing: '+(enableInstancingV359?'ON':'SAFE FALLBACK'),'Instancing saved: '+(perfV28.savedDrawsV359||0).toLocaleString(),'Frame tail: '+(perfV28.tailMs||0).toFixed(1)+' ms','Budget: '+['HIGH','BALANCED','BALANCED LOW','PERFORMANCE','SAFE'][perfV28.level],'Submitted tris: '+perfV28.triangles.toLocaleString(),'Model buffers: '+((perfV28.indexBytes+perfV28.vertexBytes)/1048576).toFixed(1)+' MiB','Texture estimate: '+(perfV28.textureBytes/1048576).toFixed(1)+' MiB','Surface detail: '+(surfaceDetailSizeV362?surfaceDetailSizeV362+' px':'procedural fallback'),'AA: edge-adaptive spatial',infectedDetailLabel||'Infected not in view'].join('\n');
+ panel.textContent=['HOST V37.8 · F8','FPS (frame interval): '+(1000/Math.max(1,perfV28.ms)).toFixed(1),'Render: '+cv.width+' × '+cv.height,'Dynamic scale: '+Math.round(scalesV28[perfV28.level]*100)+'%','Draws: '+perfV28.draws.toLocaleString(),'Instancing: '+(enableInstancingV359?'ON':'SAFE FALLBACK'),'Instancing saved: '+(perfV28.savedDrawsV359||0).toLocaleString(),'Frame tail: '+(perfV28.tailMs||0).toFixed(1)+' ms','Budget: '+['HIGH','BALANCED','BALANCED LOW','PERFORMANCE','SAFE'][perfV28.level],'Submitted tris: '+perfV28.triangles.toLocaleString(),'Model buffers: '+((perfV28.indexBytes+perfV28.vertexBytes)/1048576).toFixed(1)+' MiB','Texture estimate: '+(perfV28.textureBytes/1048576).toFixed(1)+' MiB','Surface detail: '+(surfaceDetailSizeV362?surfaceDetailSizeV362+' px':'procedural fallback'),'AA: edge-adaptive spatial',infectedDetailLabel||'Infected not in view'].join('\n');
 }
 document.addEventListener('keydown',e=>{if(e.code!=='F8'||e.repeat)return;e.preventDefault();perfV28.show=!perfV28.show;let panel=document.getElementById('perfV28');if(panel&&!perfV28.show)panel.style.display='none';});
 
@@ -600,7 +600,7 @@ function beastShapeV375(stage){
 }
 function initBeastsV375(){
  const mat=(n,c,r)=>{let i=asset.mats.findIndex(m=>m.name===n);if(i<0){i=addMat(n,[...c,1]);asset.mats[i].rough=r;}return i;};
- const shell=mat('bio_shell',[.045,.058,.054],.39),fiber=mat('bio_fiber',[.112,.067,.061],.34),cloth=mat('bio_cloth',[.064,.085,.082],.85),bone=mat('bio_bone',[.43,.40,.31],.48),dark=mat('bio_dark',[.012,.014,.016],.76);
+ const shell=mat('bio_shell',[.045,.058,.054],.39),fiber=mat('bio_fiber',[.112,.067,.061],.34),cloth=mat('bio_cloth',[.064,.085,.082],.85),bone=mat('bio_bone',[.43,.40,.31],.48),dark=mat('bio_dark',[.012,.014,.016],.76),skin=mat('bio_skin',[.245,.255,.218],.53);
  for(let stage=3;stage<=5;stage++)for(let lod=0;lod<4;lod++){
  const q=beastShapeV375(stage),t=q.t,S=[36,24,14,8][lod],M=new Map();
  const mesh=m=>{if(!M.has(m))M.set(m,{v:[],i:[]});return M.get(m);};
@@ -615,19 +615,19 @@ function initBeastsV375(){
  }
  const body=(m,points,n=S)=>sweep(m,points,0,n,.035);
  // Horizontal trunk: narrower hips, deep thorax, tapering neck. Forward is +Z.
- body(shell,[[0,q.rear,-.72-.09*t,.004,.004],[0,q.rear+.01,-.61-.08*t,.15,.18],[0,q.rear+.04,-.40,.21,.19],[.012,q.rear+.07,-.17,.23,.21],[.025,q.fore-.025,.07,.27+.035*t,.25],[.025,q.fore,.28,.29+.04*t,.27],[.014,q.fore-.035,.46,.21,.19],[0,q.fore-.075,.55,.09,.10],[0,q.fore-.08,.59,.003,.003]]);
+ body(stage===3?skin:stage===4?fiber:shell,[[0,q.rear,-.72-.09*t,.004,.004],[0,q.rear+.01,-.61-.08*t,.15,.18],[0,q.rear+.04,-.40,.21,.19],[.012,q.rear+.07,-.17,.23,.21],[.025,q.fore-.025,.07,.27+.035*t,.25],[.025,q.fore,.28,.29+.04*t,.27],[.014,q.fore-.035,.46,.21,.19],[0,q.fore-.075,.55,.09,.10],[0,q.fore-.08,.59,.003,.003]]);
  body(fiber,[[0,q.rear-.13,-.49,.004,.004],[0,q.rear-.14,-.34,.13,.15],[0,q.fore-.17,-.02,.19,.18],[0,q.fore-.20,.24,.20,.19],[0,q.fore-.14,.43,.11,.13],[0,q.fore-.11,.49,.004,.004]],Math.max(8,S>>1));
  // Long alien cranial dome, forward-facing jaw, no upright human head.
  const hy=q.fore-.11;
- sweep(shell,[[0,hy+.035,q.headZ-.35,.003,.003],[0,hy+.06,q.headZ-.25,.14,.13],[0,hy+.07,q.headZ-.09,.16+.025*t,.16],[.018,hy+.015,q.headZ+.09,.13,.13],[.012,hy-.015,q.headZ+.23,.085,.08],[0,hy-.02,q.headZ+.28,.004,.004]],9,S,.025);
+ sweep(stage<5?bone:shell,[[0,hy+.035,q.headZ-.35,.003,.003],[0,hy+.06,q.headZ-.25,.14,.13],[0,hy+.07,q.headZ-.09,.16+.025*t,.16],[.018,hy+.015,q.headZ+.09,.13,.13],[.012,hy-.015,q.headZ+.23,.085,.08],[0,hy-.02,q.headZ+.28,.004,.004]],9,S,.025);
  sweep(dark,[[0,hy-.055,q.headZ-.07,.003,.003],[0,hy-.10,q.headZ+.04,.10,.065],[0,hy-.10,q.headZ+.22,.068,.045],[0,hy-.08,q.headZ+.26,.003,.003]],9,Math.max(8,S>>1));
- sweep(shell,[[0,hy-.10,q.headZ-.10,.003,.003],[0,hy-.145,q.headZ+.01,.095,.055],[0,hy-.14,q.headZ+.17,.077,.035],[0,hy-.085,q.headZ+.26,.003,.003]],9,Math.max(8,S>>1));
+ sweep(stage===3?skin:shell,[[0,hy-.10,q.headZ-.10,.003,.003],[0,hy-.145,q.headZ+.01,.095,.055],[0,hy-.14,q.headZ+.17,.077,.035],[0,hy-.085,q.headZ+.26,.003,.003]],9,Math.max(8,S>>1));
  // Back plates and tapered spines, increasingly alien by stage.
- for(let j=0;j<5+stage;j++){const z=-.48+j*.105,y=q.rear+.17+(q.fore-q.rear)*Math.min(1,j/7),x=.045*Math.sin(j*1.7);body(shell,[[x,y-.08,z,.065,.075],[x,y+.035,z-.015,.055,.065],[x+.018,y+.12+.06*t,z-.07,.028,.035],[x+.028,y+.16+.09*t,z-.12,.002,.002]],Math.max(6,S>>1));}
+ for(let j=0;j<5+stage;j++){const z=-.48+j*.105,y=q.rear+.17+(q.fore-q.rear)*Math.min(1,j/7),x=.045*Math.sin(j*1.7);body(stage<5?bone:shell,[[x,y-.08,z,.065,.075],[x,y+.035,z-.015,.055,.065],[x+.018,y+.12+.06*t,z-.07,.028,.035],[x+.028,y+.16+.09*t,z-.12,.002,.002]],Math.max(6,S>>1));}
  // Layered rib-like carapace and connective tissue: stage 3 retains organic skin, later stages acquire thicker armour.
  for(const side of [-1,1])for(let j=0;j<4+stage-3;j++){
  const z=-.29+j*.13,y=q.fore-.07,x=side*(.17+.04*Math.sin(j*.8)),w=.028+.012*t;
- sweep(stage===3&&j%2===0?fiber:shell,[[x*.65,y+.13,z-.03,.003,.003],[x,y+.09,z,w,.065],[x*1.37,y-.015,z+.025,w*1.08,.075],[x*1.29,y-.13,z+.065,w*.75,.046],[x*.90,y-.21,z+.09,.003,.003]],0,Math.max(8,S>>1),.045);
+ sweep(stage===3?bone:stage===4&&j%2===0?bone:shell,[[x*.65,y+.13,z-.03,.003,.003],[x,y+.09,z,w,.065],[x*1.37,y-.015,z+.025,w*1.08,.075],[x*1.29,y-.13,z+.065,w*.75,.046],[x*.90,y-.21,z+.09,.003,.003]],0,Math.max(8,S>>1),.045);
  }
  // Stage 4 develops a second shoulder carapace; stage 5 grows lateral horn ridges.
  if(stage>=4)for(const side of [-1,1]){
@@ -642,11 +642,23 @@ function initBeastsV375(){
  for(let k=0;k<4;k++){
  const front=k<2,side=k%2?1:-1,x=side*(front?q.frontX:q.rearX),z=front?q.frontZ:q.rearZ,y=front?q.fore:q.rear,wide=front?(side>0?1.16:1):.83,r=.115*wide*(1+.13*t),g=k+1;
  const elbowY=y*.52,elbowZ=z+(front?-.13:.15),footZ=z+(front?.12:-.13);
- sweep(front&&side>0?fiber:shell,[[x*.85,y+.07,z,.045,.05,0],[x,y,z,r,r*.89,0],[x*1.08,y*.78,(z+elbowZ)*.5,r*.84,r*.78,.48],[x*1.10,elbowY,elbowZ,r*.62,r*.67,1]],g,S,.04);
- sweep(shell,[[x*1.10,elbowY,elbowZ,r*.63,r*.68,0],[x*1.12,elbowY*.60,(elbowZ+footZ)*.5,r*.47,r*.48,.5],[x*1.12,.09,footZ,r*.39,r*.40,1]],g+4,S,.035);
+ sweep(stage===3?(front&&side>0?fiber:skin):stage===4&&side<0?skin:shell,[[x*.85,y+.07,z,.045,.05,0],[x,y,z,r,r*.89,0],[x*1.08,y*.78,(z+elbowZ)*.5,r*.84,r*.78,.48],[x*1.10,elbowY,elbowZ,r*.62,r*.67,1]],g,S,.04);
+ sweep(stage===3?(side<0?skin:fiber):stage===4&&front&&side<0?fiber:shell,[[x*1.10,elbowY,elbowZ,r*.63,r*.68,0],[x*1.12,elbowY*.60,(elbowZ+footZ)*.5,r*.47,r*.48,.5],[x*1.12,.09,footZ,r*.39,r*.40,1]],g+4,S,.035);
  // Foot pads and three hooked claws are rigidly attached to the distal segment.
  sweep(shell,[[x*1.12,.09,footZ-.055,.004,.004,1],[x*1.12,.065,footZ,.067*wide,.052,1],[x*1.12,.055,footZ+.085,.063*wide,.038,1],[x*1.12,.04,footZ+.12,.004,.004,1]],g+4,Math.max(8,S>>1));
  for(let j=-1;j<=1;j++)sweep(bone,[[x*1.12+j*.04,.056,footZ+.075,.019,.018,1],[x*1.12+j*.05,.038,footZ+.145,.013,.013,1],[x*1.12+j*.055,.012,footZ+.18+.02*t,.002,.002,1]],g+4,Math.max(6,S>>1));
+ }
+ // Surviving workwear is shaped around the upper leg and shoulder, with layered seam piping.
+ if(stage<5)for(let k=0;k<4;k++){
+ const front=k<2,side=k%2?1:-1;if(stage===4&&side>0)continue;
+ const x=side*(front?q.frontX:q.rearX),z=front?q.frontZ:q.rearZ,y=front?q.fore:q.rear,g=k+1,w=front?.134:.116;
+ sweep(cloth,[[x*.88,y+.065,z,.025,.025],[x,y+.025,z,w*.92,w],[x*1.04,y-.07,z-.025,w,w*.94],[x*1.07,y-.17,z+(front?-.05:.05),w*.76,w*.70],[x*1.08,y-.20,z+(front?-.06:.06),.013,.016]],g,Math.max(10,S>>1),.055);
+ if(lod<2&&side<0&&front)for(let j=0;j<2;j++)sweep(bone,[[x-.085,y-.07-j*.035,z-.055,.004,.004],[x-.118,y-.07-j*.035,z,.008,.008],[x-.09,y-.07-j*.035,z+.062,.004,.004]],g,8,.01);
+ }
+ // Asymmetrical shoulder parasite, embedded curved tissue ridges rather than floating spherical accessories.
+ for(let j=0;j<3+stage-3;j++){
+ const z=q.frontZ-.20+j*.055,x=q.frontX*.72+j*.012,y=q.fore+.10+.025*Math.sin(j*1.4);
+ sweep(fiber,[[x*.65,y-.09,z-.13,.012,.013],[x,y,z-.095,.047+.01*t,.054],[x+.065,y+.09+.025*t,z-.015,.050+.014*t,.061],[x+.105,y+.045,z+.08,.043,.050],[x+.08,y-.045,z+.13,.023,.026],[x*.9,y-.10,z+.14,.004,.004]],0,Math.max(10,S>>1),.06);
  }
  // Long tapered stabilising tail; slight motion driven independently from trunk.
  sweep(shell,[[0,q.rear,-.55,.10,.10],[0,q.rear-.02,-.78,.075,.07],[.035,q.rear-.09,-1.00-.10*t,.05,.05],[.08,q.rear-.19,-1.19-.16*t,.027,.025],[.11,q.rear-.23,-1.38-.20*t,.002,.002]],10,S,.035);
