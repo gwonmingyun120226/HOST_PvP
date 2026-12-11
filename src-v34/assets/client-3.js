@@ -107,9 +107,9 @@ if(bioKind>0&&bioKind<8){
   }else if(bioKind==2){
    b.rgb*=mix(.70,1.28,mid);float wear=smoothstep(.59,.86,low)*smoothstep(.5,.8,tex.b);b.rgb=mix(b.rgb,b.rgb*vec3(1.47,1.29,1.12),wear*.58);detailRough-=wear*.085;bioWetV37=.08+.22*wear;if(creatureMotion.x>=3.){float plates=smoothstep(.42,.72,noise3(bp*vec3(17.,9.,13.)));float maturity=clamp((creatureMotion.x-3.)*.5,0.,1.);b.rgb*=mix(vec3(.86,.88,.81),vec3(1.13,1.06,1.0),plates)*mix(1.,.70,maturity);detailRough+=mix(.07,-.11,maturity)*plates;bioWetV37+=maturity*.18*plates;}hh=(tex.b-.5)*.0015;microAO=mix(.78,1.,smoothstep(.22,.64,tex.b));
   }else if(bioKind==3){
-   float wet=smoothstep(.38,.75,mid);bioWetV37=.35+.50*wet;b.rgb*=mix(.70,1.13,low);detailRough-=wet*.16;hh=(tex.b-.5)*.00095;microAO=mix(.83,1.,tex.b);
+   float wet=smoothstep(.38,.75,mid);bioWetV37=.35+.50*wet;b.rgb*=mix(.70,1.13,low);detailRough-=wet*.16;hh=(tex.b-.5)*.00095;microAO=mix(.83,1.,tex.b);if(creatureMotion.x>=3.){float fiberWave=sin(bp.x*142.+bp.z*115.+noise3(bp*18.)*5.);float strands=smoothstep(.25,.85,fiberWave);float aa=1.-smoothstep(.25,1.5,fwidth(bp.x*142.+bp.z*115.));hh+=strands*.0006*aa;b.rgb*=1.-.15*strands*aa;detailRough+=.07*strands*aa;}
   }else if(bioKind==4){
-   b.rgb*=mix(vec3(.87,.82,.68),vec3(1.06,1.04,.98),low);detailRough*=.65;hh=(tex.b-.5)*.00020;
+   b.rgb*=mix(vec3(.87,.82,.68),vec3(1.06,1.04,.98),low);detailRough*=.65;hh=(tex.b-.5)*.00020;if(creatureMotion.x>=3.){float line=abs(noise3(bp*vec3(36.,21.,31.))-.50),crack=1.-smoothstep(.009,.027+fwidth(line),line);b.rgb*=1.-.23*crack;hh-=crack*.00042;detailRough+=crack*.11;}
   }else if(bioKind==6){
    detailRough=-.055;hh=0.;b.rgb*=mix(.85,1.10,mid);
   }else{detailRough-=.06;hh=(tex.b-.5)*.00032;b.rgb*=mix(.55,.95,mid);}
@@ -149,7 +149,7 @@ function assetBytesV28(s){if(typeof Uint8Array.fromBase64==='function')return Ui
 function indexV28(buf,offset,bytes){let src=offset%4===0?new Uint32Array(buf,offset,bytes/4):new Uint32Array(buf.slice(offset,offset+bytes)),max=0;for(let v of src)max=Math.max(max,v);return max<=65535?{data:Uint16Array.from(src),type:gl.UNSIGNED_SHORT}:{data:src,type:gl.UNSIGNED_INT};}
 function perfPanelV28(now){if(!perfV28.show)return;let panel=document.getElementById('perfV28');if(!panel){panel=document.createElement('div');panel.id='perfV28';panel.style.cssText='position:fixed;right:16px;top:110px;z-index:4;pointer-events:none;background:#081016dc;color:#bce6dc;padding:10px 14px;border:1px solid #4c7377;border-radius:5px;font:12px/1.55 monospace;white-space:pre';document.body.append(panel);}
  panel.style.display=scare||medWake?'none':'block';if(now-perfV28.reportAt<250)return;perfV28.reportAt=now;
- panel.textContent=['HOST V37.8 · F8','FPS (frame interval): '+(1000/Math.max(1,perfV28.ms)).toFixed(1),'Render: '+cv.width+' × '+cv.height,'Dynamic scale: '+Math.round(scalesV28[perfV28.level]*100)+'%','Draws: '+perfV28.draws.toLocaleString(),'Instancing: '+(enableInstancingV359?'ON':'SAFE FALLBACK'),'Instancing saved: '+(perfV28.savedDrawsV359||0).toLocaleString(),'Frame tail: '+(perfV28.tailMs||0).toFixed(1)+' ms','Budget: '+['HIGH','BALANCED','BALANCED LOW','PERFORMANCE','SAFE'][perfV28.level],'Submitted tris: '+perfV28.triangles.toLocaleString(),'Model buffers: '+((perfV28.indexBytes+perfV28.vertexBytes)/1048576).toFixed(1)+' MiB','Texture estimate: '+(perfV28.textureBytes/1048576).toFixed(1)+' MiB','Surface detail: '+(surfaceDetailSizeV362?surfaceDetailSizeV362+' px':'procedural fallback'),'AA: edge-adaptive spatial',infectedDetailLabel||'Infected not in view'].join('\n');
+ panel.textContent=['HOST V37.9 · F8','FPS (frame interval): '+(1000/Math.max(1,perfV28.ms)).toFixed(1),'Render: '+cv.width+' × '+cv.height,'Dynamic scale: '+Math.round(scalesV28[perfV28.level]*100)+'%','Draws: '+perfV28.draws.toLocaleString(),'Instancing: '+(enableInstancingV359?'ON':'SAFE FALLBACK'),'Instancing saved: '+(perfV28.savedDrawsV359||0).toLocaleString(),'Frame tail: '+(perfV28.tailMs||0).toFixed(1)+' ms','Budget: '+['HIGH','BALANCED','BALANCED LOW','PERFORMANCE','SAFE'][perfV28.level],'Submitted tris: '+perfV28.triangles.toLocaleString(),'Model buffers: '+((perfV28.indexBytes+perfV28.vertexBytes)/1048576).toFixed(1)+' MiB','Texture estimate: '+(perfV28.textureBytes/1048576).toFixed(1)+' MiB','Surface detail: '+(surfaceDetailSizeV362?surfaceDetailSizeV362+' px':'procedural fallback'),'AA: edge-adaptive spatial',infectedDetailLabel||'Infected not in view'].join('\n');
 }
 document.addEventListener('keydown',e=>{if(e.code!=='F8'||e.repeat)return;e.preventDefault();perfV28.show=!perfV28.show;let panel=document.getElementById('perfV28');if(panel&&!perfV28.show)panel.style.display='none';});
 
@@ -602,16 +602,24 @@ function initBeastsV375(){
  const mat=(n,c,r)=>{let i=asset.mats.findIndex(m=>m.name===n);if(i<0){i=addMat(n,[...c,1]);asset.mats[i].rough=r;}return i;};
  const shell=mat('bio_shell',[.045,.058,.054],.39),fiber=mat('bio_fiber',[.112,.067,.061],.34),cloth=mat('bio_cloth',[.064,.085,.082],.85),bone=mat('bio_bone',[.43,.40,.31],.48),dark=mat('bio_dark',[.012,.014,.016],.76),skin=mat('bio_skin',[.245,.255,.218],.53);
  for(let stage=3;stage<=5;stage++)for(let lod=0;lod<4;lod++){
- const q=beastShapeV375(stage),t=q.t,S=[36,24,14,8][lod],M=new Map();
+ const q=beastShapeV375(stage),t=q.t,S=[32,20,12,8][lod],M=new Map();
  const mesh=m=>{if(!M.has(m))M.set(m,{v:[],i:[]});return M.get(m);};
  // Swept organic volumes, using local tangent frames; surface lobes are continuous along each sweep.
  function sweep(m,points,group=0,sides=S,detail=.025){
- const b=mesh(m),base=b.v.length/8;
- for(let j=0;j<points.length;j++){
- const p=points[j],a=points[Math.max(0,j-1)],c=points[Math.min(points.length-1,j+1)],axis=norm([c[0]-a[0],c[1]-a[1],c[2]-a[2]]),U=norm(cross(axis,Math.abs(axis[0])>.94?[0,0,1]:[1,0,0])),V=norm(cross(axis,U));
- for(let i=0;i<=sides;i++){const ang=TAU*i/sides,co=Math.cos(ang),si=Math.sin(ang),r=1+detail*(Math.sin(ang*5+j*.46)+.5*Math.cos(ang*9-j*.37)),n=norm(U.map((x,k)=>x*co/Math.max(.001,p[3])+V[k]*si/Math.max(.001,p[4])));b.v.push(...p.slice(0,3).map((x,k)=>x+r*(U[k]*co*p[3]+V[k]*si*p[4])),...n,group,p[5]??0);}
+ const b=mesh(m),base=b.v.length/8,rows=[],sub=lod===0?3:lod===1?2:1;
+ // Interpolated control rings with bounded radii and continuous tangent frame.
+ const sample=(a,b,c,d,t,k)=>{const t2=t*t,t3=t2*t;let v=.5*((2*b[k])+(-a[k]+c[k])*t+(2*a[k]-5*b[k]+4*c[k]-d[k])*t2+(-a[k]+3*b[k]-3*c[k]+d[k])*t3);return k===3||k===4?Math.max(.001,Math.min(Math.max(b[k],c[k])*1.12,v)):v;};
+ for(let j=0;j<points.length-1;j++)for(let z=0;z<sub;z++){let a=points[Math.max(0,j-1)],b=points[j],c=points[j+1],d=points[Math.min(points.length-1,j+2)],u=z/sub;rows.push([...Array.from({length:5},(_,k)=>sample(a,b,c,d,u,k)),(b[5]??0)*(1-u)+(c[5]??0)*u]);}rows.push(points[points.length-1]);
+ const rings=[];let oldU=null;
+ for(let j=0;j<rows.length;j++){
+ const p=rows[j],a=rows[Math.max(0,j-1)],c=rows[Math.min(rows.length-1,j+1)],axis=norm(c.slice(0,3).map((x,k)=>x-a[k]));
+ let U=oldU?norm(oldU.map((x,k)=>x-axis[k]*dot(oldU,axis))):norm(cross(axis,Math.abs(axis[0])>.94?[0,0,1]:[1,0,0]));
+ if(Math.hypot(...U)<.5)U=norm(cross(axis,Math.abs(axis[0])>.94?[0,0,1]:[1,0,0]));oldU=U;const V=norm(cross(axis,U)),ring=[];
+ for(let i=0;i<sides;i++){const ang=TAU*i/sides,co=Math.cos(ang),si=Math.sin(ang),f=j/sub,r=1+detail*(Math.sin(ang*5+f*.46)+.5*Math.cos(ang*9-f*.37));ring.push(p.slice(0,3).map((x,k)=>x+r*(U[k]*co*p[3]+V[k]*si*p[4])));}rings.push(ring);
  }
- for(let j=0;j<points.length-1;j++)for(let i=0;i<sides;i++){const a=base+j*(sides+1)+i,c=a+sides+1;b.i.push(a,c,a+1,a+1,c,c+1);}
+ // Surface normals from longitudinal and circumferential derivatives, including changing radius.
+ for(let j=0;j<rows.length;j++)for(let i=0;i<=sides;i++){const k=i%sides,p=rings[j][k],l=rings[j][(k+sides-1)%sides],r=rings[j][(k+1)%sides],a=rings[Math.max(0,j-1)][k],c=rings[Math.min(rows.length-1,j+1)][k],normal=norm(cross(r.map((x,k)=>x-l[k]),c.map((x,k)=>x-a[k])));b.v.push(...p,...normal,group,rows[j][5]??0);}
+ for(let j=0;j<rows.length-1;j++)for(let i=0;i<sides;i++){const a=base+j*(sides+1)+i,c=a+sides+1;b.i.push(a,a+1,c,a+1,c+1,c);}
  }
  const body=(m,points,n=S)=>sweep(m,points,0,n,.035);
  // Horizontal trunk: narrower hips, deep thorax, tapering neck. Forward is +Z.
@@ -622,11 +630,18 @@ function initBeastsV375(){
  sweep(stage<5?bone:shell,[[0,hy+.035,q.headZ-.35,.003,.003],[0,hy+.06,q.headZ-.25,.14,.13],[0,hy+.07,q.headZ-.09,.16+.025*t,.16],[.018,hy+.015,q.headZ+.09,.13,.13],[.012,hy-.015,q.headZ+.23,.085,.08],[0,hy-.02,q.headZ+.28,.004,.004]],9,S,.025);
  sweep(dark,[[0,hy-.055,q.headZ-.07,.003,.003],[0,hy-.10,q.headZ+.04,.10,.065],[0,hy-.10,q.headZ+.22,.068,.045],[0,hy-.08,q.headZ+.26,.003,.003]],9,Math.max(8,S>>1));
  sweep(stage===3?skin:shell,[[0,hy-.10,q.headZ-.10,.003,.003],[0,hy-.145,q.headZ+.01,.095,.055],[0,hy-.14,q.headZ+.17,.077,.035],[0,hy-.085,q.headZ+.26,.003,.003]],9,Math.max(8,S>>1));
+ // Recessed gum rims embed the teeth along the jaw, with distinct upper/lower sockets.
+ for(const side of [-1,1]){
+ sweep(fiber,[[side*.035,hy-.055,q.headZ-.085,.006,.006],[side*.085,hy-.054,q.headZ+.015,.018,.021],[side*.074,hy-.065,q.headZ+.12,.017,.018],[side*.045,hy-.055,q.headZ+.245,.006,.008]],9,Math.max(8,S>>1),.03);
+ sweep(fiber,[[side*.035,hy-.112,q.headZ-.075,.005,.005],[side*.080,hy-.125,q.headZ+.025,.014,.019],[side*.065,hy-.123,q.headZ+.14,.012,.015],[side*.035,hy-.087,q.headZ+.24,.005,.006]],9,Math.max(8,S>>1),.03);
+ for(let j=0;j<5;j++){const z=q.headZ+.022+j*.031,x=side*(.065-.004*j);sweep(bone,[[x,hy-.123,z,.009,.009],[x,hy-.105,z+.009,.006,.006],[x*.96,hy-.086,z+.013,.0015,.0015]],9,Math.max(6,S>>2),.012);}
+ }
  // Back plates and tapered spines, increasingly alien by stage.
  for(let j=0;j<5+stage;j++){const z=-.48+j*.105,y=q.rear+.17+(q.fore-q.rear)*Math.min(1,j/7),x=.045*Math.sin(j*1.7);body(stage<5?bone:shell,[[x,y-.08,z,.065,.075],[x,y+.035,z-.015,.055,.065],[x+.018,y+.12+.06*t,z-.07,.028,.035],[x+.028,y+.16+.09*t,z-.12,.002,.002]],Math.max(6,S>>1));}
  // Layered rib-like carapace and connective tissue: stage 3 retains organic skin, later stages acquire thicker armour.
  for(const side of [-1,1])for(let j=0;j<4+stage-3;j++){
  const z=-.29+j*.13,y=q.fore-.07,x=side*(.17+.04*Math.sin(j*.8)),w=.028+.012*t;
+ sweep(fiber,[[x*.76,y+.09,z-.025,.009,.009],[x*1.05,y+.04,z,.041,.075],[x*1.37,y-.015,z+.025,.037,.079],[x*1.29,y-.13,z+.065,.032,.057],[x*.95,y-.19,z+.09,.005,.006]],0,Math.max(8,S>>1),.05);
  sweep(stage===3?bone:stage===4&&j%2===0?bone:shell,[[x*.65,y+.13,z-.03,.003,.003],[x,y+.09,z,w,.065],[x*1.37,y-.015,z+.025,w*1.08,.075],[x*1.29,y-.13,z+.065,w*.75,.046],[x*.90,y-.21,z+.09,.003,.003]],0,Math.max(8,S>>1),.045);
  }
  // Stage 4 develops a second shoulder carapace; stage 5 grows lateral horn ridges.
@@ -643,7 +658,14 @@ function initBeastsV375(){
  const front=k<2,side=k%2?1:-1,x=side*(front?q.frontX:q.rearX),z=front?q.frontZ:q.rearZ,y=front?q.fore:q.rear,wide=front?(side>0?1.16:1):.83,r=.115*wide*(1+.13*t),g=k+1;
  const elbowY=y*.52,elbowZ=z+(front?-.13:.15),footZ=z+(front?.12:-.13);
  sweep(stage===3?(front&&side>0?fiber:skin):stage===4&&side<0?skin:shell,[[x*.85,y+.07,z,.045,.05,0],[x,y,z,r,r*.89,0],[x*1.08,y*.78,(z+elbowZ)*.5,r*.84,r*.78,.48],[x*1.10,elbowY,elbowZ,r*.62,r*.67,1]],g,S,.04);
- sweep(stage===3?(side<0?skin:fiber):stage===4&&front&&side<0?fiber:shell,[[x*1.10,elbowY,elbowZ,r*.63,r*.68,0],[x*1.12,elbowY*.60,(elbowZ+footZ)*.5,r*.47,r*.48,.5],[x*1.12,.09,footZ,r*.39,r*.40,1]],g+4,S,.035);
+ sweep(stage===3?(front&&side>0?fiber:skin):stage===4&&front&&side>0?fiber:shell,[[x*1.10,elbowY,elbowZ,r*.63,r*.68,0],[x*1.12,elbowY*.60,(elbowZ+footZ)*.5,r*.47,r*.48,.5],[x*1.12,.09,footZ,r*.39,r*.40,1]],g+4,S,.035);
+ // Local anatomy bundles follow the same limb group transforms, rather than floating on the surface.
+ if(front&&side>0&&stage<5){
+ for(let j=0;j<(lod<2?4:2);j++){const angle=j*1.57+.35,dx=Math.cos(angle),dz=Math.sin(angle),rr=r*.78;
+ sweep(fiber,[[x+dx*rr*.6,y-.025,z+dz*rr*.6,.008,.009],[x*1.04+dx*rr,y*.83,z+dz*rr,.025,.027],[x*1.09+dx*r*.57,elbowY+.04,elbowZ+dz*r*.57,.017,.019],[x*1.10+dx*r*.49,elbowY,elbowZ+dz*r*.49,.005,.006]],g,Math.max(6,S>>2),.035);
+ sweep(j===0?bone:fiber,[[x*1.10+dx*r*.50,elbowY,elbowZ+dz*r*.50,.008,.009],[x*1.12+dx*r*.40,elbowY*.60,(elbowZ+footZ)*.5+dz*r*.40,.015,.016],[x*1.12+dx*r*.29,.12,footZ+dz*r*.29,.006,.006]],g+4,Math.max(6,S>>2),.025);
+ }
+ }
  // Foot pads and three hooked claws are rigidly attached to the distal segment.
  sweep(shell,[[x*1.12,.09,footZ-.055,.004,.004,1],[x*1.12,.065,footZ,.067*wide,.052,1],[x*1.12,.055,footZ+.085,.063*wide,.038,1],[x*1.12,.04,footZ+.12,.004,.004,1]],g+4,Math.max(8,S>>1));
  for(let j=-1;j<=1;j++)sweep(bone,[[x*1.12+j*.04,.056,footZ+.075,.019,.018,1],[x*1.12+j*.05,.038,footZ+.145,.013,.013,1],[x*1.12+j*.055,.012,footZ+.18+.02*t,.002,.002,1]],g+4,Math.max(6,S>>1));
