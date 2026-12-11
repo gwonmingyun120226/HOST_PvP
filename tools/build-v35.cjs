@@ -132,7 +132,12 @@ function packageSource(source,out){
     const input=path.join(source,'assets',name);let b;
     if(name==='model.bin'&&source===frozen&&fs.existsSync(path.join(source,'assets','model-codec.js'))){
       const candidate=path.join(out,'model-v389.tmp');mkdir(out);
-      const proc=cp.spawnSync(process.execPath,[path.join(root,'engine','model-pack.cjs'),input,candidate],{encoding:'utf8',timeout:240000,maxBuffer:1024*1024});
+      let proc=cp.spawnSync(process.execPath,[path.join(root,'engine','model-optimize.cjs'),input,candidate],{encoding:'utf8',timeout:240000,maxBuffer:1024*1024});
+      if(proc.status!==0||!JSON.parse(proc.stdout.trim()||'{}').applied){
+        console.warn('V39 texture/mesh optimization fallback:',proc.stderr||proc.error||proc.signal||proc.stdout);
+        fs.rmSync(candidate,{force:true});
+        proc=cp.spawnSync(process.execPath,[path.join(root,'engine','model-pack.cjs'),input,candidate],{encoding:'utf8',timeout:240000,maxBuffer:1024*1024});
+      }
       if(proc.status===0){
         archivePacking=JSON.parse(proc.stdout.trim());
         b=fs.readFileSync(archivePacking.applied?candidate:input);
@@ -172,7 +177,7 @@ function fingerprint(){
     }
   }
   function add(p,name){h.update(name+'\0');h.update(crypto.createHash('sha256').update(fs.readFileSync(p)).digest());}
-  add(__filename,'tools/build-v35.cjs');add(path.join(root,'engine/static-http.cjs'),'engine/static-http.cjs');if(fs.existsSync(path.join(root,'engine/model-pack.cjs')))add(path.join(root,'engine/model-pack.cjs'),'engine/model-pack.cjs');
+  add(__filename,'tools/build-v35.cjs');add(path.join(root,'engine/static-http.cjs'),'engine/static-http.cjs');if(fs.existsSync(path.join(root,'engine/model-pack.cjs')))add(path.join(root,'engine/model-pack.cjs'),'engine/model-pack.cjs');if(fs.existsSync(path.join(root,'engine/model-optimize.cjs')))add(path.join(root,'engine/model-optimize.cjs'),'engine/model-optimize.cjs');if(fs.existsSync(path.join(root,'package.json')))add(path.join(root,'package.json'),'package.json');
   if(fs.existsSync(frozen))walk(frozen,'src-v34/');else {for(const name of rootInputs())add(path.join(root,name),name);walk(path.join(root,'legacy-v34'),'legacy-v34/');}
   return h.digest('hex');
 }
