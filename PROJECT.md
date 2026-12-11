@@ -131,3 +131,6 @@ Lower activation threshold for stages 3–5, lab walk activation, substantially 
 
 ## V37.5 Dedicated beast morphology
 Stages 3–5 use separate horizontal alien quadruped meshes in normal gameplay and lab, four LODs per stage, independent two-segment limb solver and tail motion. Stage 1–2 and legacy scare cinematic meshes retained. Procedural art, not artist-sculpted assets. Actual browser shader compilation, rendered contact and appearance not verified.
+
+## V37.6 Beast selection hotfix
+Remove silent material dependency abort, alias all stage 3–5 canonical meshes and LODs directly to beast geometry, select beast shader for both names, include scare path and suppress incompatible humanoid secondary mouth overlay. F8 reports selected morphology. Browser visual validation remains outstanding.
