@@ -89,6 +89,14 @@ function validateBeastSculptV379(source){
  }
  for(const token of ['float lowerWeight=mix(.5,lower?1.:0.,jointBlend)','smoothstep(headZ-.35,headZ-.09,pos.z)','animated.yz=mix(upperP,lowerP,lowerWeight)'])if(!js.includes(token))throw Error('Anatomy shader anchor missing');
  console.log('V40.2 anatomy: 12 LODs, 48 paired limb joints, cervical bridge, jaw pivots and shared hinge weights passed');
+ const form=asset.beastSilhouetteV403,forms={};
+ for(let st=3;st<=5;st++)for(let lod=0;lod<4;lod++){
+  const f=form?.[st+':'+lod],a=f?.after,b=f?.before;
+  if(!a||!b||![...a.min,...a.max,a.shoulder,a.waist,a.head,a.foot,f.maxShift].every(Number.isFinite))throw Error('Missing silhouette metrics');
+  if(f.maxShift>.20||a.head<=b.head||a.shoulder<=b.shoulder||Math.abs(a.foot-b.foot)>1e-8||a.waist>=b.waist)throw Error('Silhouette or foot regression '+st+':'+lod+' '+JSON.stringify(f));
+  if(lod===0)forms[st]={shoulderWidthBefore:2*b.shoulder,shoulderWidthAfter:2*a.shoulder,waistWidthBefore:2*b.waist,waistWidthAfter:2*a.waist,headReachBefore:b.head,headReachAfter:a.head,maxShift:f.maxShift,bounds:a};
+ }
+ console.log('V40.3 silhouette: 12 LOD shared morphs, unchanged floor contacts, finite normals, bounded displacement and distinct profiles passed '+JSON.stringify(forms));
  for(let st=3;st<=5;st++)for(let lod=0;lod<4;lod++){const used=asset.beastKitV387?.[st+':'+lod];for(const key of ['tooth','gumUpper','gumLower','biceps','brachialis','deltoid'])if(!used||!Number.isInteger(used[key])||used[key]<10)throw Error('External source geometry missing '+st+':'+lod+' '+key);}
  for(const kind of ['height','rough']){const js=fs.readFileSync(path.join(source,'assets','creature-'+kind+'-v387.js'),'utf8'),data=js.match(/="([A-Za-z0-9+/=]+)";/);if(!data)throw Error('External PBR payload missing');const b=Buffer.from(data[1],'base64');if(b.length<100000||b[0]!==255||b[1]!==216||b[b.length-2]!==255||b[b.length-1]!==217)throw Error('External PBR JPEG invalid '+kind);}
  console.log('V38.7 verified external anatomical mesh instances across all 12 LODs '+JSON.stringify(asset.beastKitV387));

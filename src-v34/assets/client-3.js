@@ -242,7 +242,7 @@ function assetBytesV28(s){if(typeof Uint8Array.fromBase64==='function')return Ui
 function indexV28(buf,offset,bytes){let src=offset%4===0?new Uint32Array(buf,offset,bytes/4):new Uint32Array(buf.slice(offset,offset+bytes)),max=0;for(let v of src)max=Math.max(max,v);return max<=65535?{data:Uint16Array.from(src),type:gl.UNSIGNED_SHORT}:{data:src,type:gl.UNSIGNED_INT};}
 function perfPanelV28(now){if(!perfV28.show)return;let panel=document.getElementById('perfV28');if(!panel){panel=document.createElement('div');panel.id='perfV28';panel.style.cssText='position:fixed;right:16px;top:110px;z-index:4;pointer-events:none;background:#081016dc;color:#bce6dc;padding:10px 14px;border:1px solid #4c7377;border-radius:5px;font:12px/1.55 monospace;white-space:pre';document.body.append(panel);}
  panel.style.display=scare||medWake?'none':'block';if(now-perfV28.reportAt<250)return;perfV28.reportAt=now;
- panel.textContent=['HOST V40.2 ANATOMY · F8','FPS (frame interval): '+(1000/Math.max(1,perfV28.ms)).toFixed(1),'Render: '+cv.width+' × '+cv.height,'Dynamic scale: '+Math.round(scalesV28[perfV28.level]*100)+'%','Draws: '+perfV28.draws.toLocaleString(),'Instancing: '+(enableInstancingV359?'ON':'SAFE FALLBACK'),'Instancing saved: '+(perfV28.savedDrawsV359||0).toLocaleString(),'Frame tail: '+(perfV28.tailMs||0).toFixed(1)+' ms','Budget: '+['HIGH','BALANCED','BALANCED LOW','PERFORMANCE','SAFE'][perfV28.level],'Submitted tris: '+perfV28.triangles.toLocaleString(),'Model buffers: '+((perfV28.indexBytes+perfV28.vertexBytes)/1048576).toFixed(1)+' MiB','Texture estimate: '+(perfV28.textureBytes/1048576).toFixed(1)+' MiB','Surface detail: '+(surfaceDetailSizeV362?surfaceDetailSizeV362+' px':'procedural fallback'),'AA: edge-adaptive spatial',infectedDetailLabel||'Infected not in view'].join('\n');
+ panel.textContent=['HOST V40.3 SILHOUETTE · F8','FPS (frame interval): '+(1000/Math.max(1,perfV28.ms)).toFixed(1),'Render: '+cv.width+' × '+cv.height,'Dynamic scale: '+Math.round(scalesV28[perfV28.level]*100)+'%','Draws: '+perfV28.draws.toLocaleString(),'Instancing: '+(enableInstancingV359?'ON':'SAFE FALLBACK'),'Instancing saved: '+(perfV28.savedDrawsV359||0).toLocaleString(),'Frame tail: '+(perfV28.tailMs||0).toFixed(1)+' ms','Budget: '+['HIGH','BALANCED','BALANCED LOW','PERFORMANCE','SAFE'][perfV28.level],'Submitted tris: '+perfV28.triangles.toLocaleString(),'Model buffers: '+((perfV28.indexBytes+perfV28.vertexBytes)/1048576).toFixed(1)+' MiB','Texture estimate: '+(perfV28.textureBytes/1048576).toFixed(1)+' MiB','Surface detail: '+(surfaceDetailSizeV362?surfaceDetailSizeV362+' px':'procedural fallback'),'AA: edge-adaptive spatial',infectedDetailLabel||'Infected not in view'].join('\n');
 }
 document.addEventListener('keydown',e=>{if(e.code!=='F8'||e.repeat)return;e.preventDefault();perfV28.show=!perfV28.show;let panel=document.getElementById('perfV28');if(panel&&!perfV28.show)panel.style.display='none';});
 
@@ -713,6 +713,48 @@ function creatureMaterialV401(model,mat){
  const match=/^(?:infected|beast375_)([1-5])(?:L[1-3])?$/.exec(model),region=HOST_REGION_V401[mat.name];
  return match&&region!==undefined?HOST_PALETTE_V401[Number(match[1])-1][region]:null;
 }
+// V40.3 silhouette pass: shared continuous field, not scaled disconnected kit pieces.
+// Preserve the YZ rest pivots and ground contacts from V40.2. Morph all materials and LODs alike.
+const HOST_FORM_V403=Object.freeze([
+ {shoulder:.075,waist:-.085,hip:.025,head:.035,muzzle:.065,crest:.018,limb:-.025},
+ {shoulder:.17,waist:-.025,hip:.085,head:.085,muzzle:.115,crest:.038,limb:.035},
+ {shoulder:.12,waist:-.12,hip:.055,head:.15,muzzle:.21,crest:.025,limb:.02}
+]);
+function shapeFieldV403(x,y,z,q,p){
+ const sm=(a,b,v)=>{const t=Math.max(0,Math.min(1,(v-a)/(b-a)));return t*t*(3-2*t);};
+ const bell=(v,m,w)=>Math.exp(-(((v-m)/w)**2));
+ const trunk=sm(.34,.63,y),upper=sm(q.fore+.015,q.fore+.20,y);
+ const shoulder=bell(z,q.frontZ-.045,.235),waist=bell(z,-.12,.25),hip=bell(z,q.rearZ,.21);
+ const head=sm(q.headZ-.27,q.headZ-.02,z)*sm(.38,.56,y);
+ const limb=(1-trunk)*sm(.12,.28,y)*(1-sm(.43,.63,y));
+ const sx=1+trunk*(1-head)*(p.shoulder*shoulder+p.waist*waist+p.hip*hip)+p.head*head+p.limb*limb;
+ const lift=p.crest*upper*shoulder*(1-head);
+ const reach=p.muzzle*Math.max(0,z-(q.headZ-.09))*head;
+ return [x*sx,y+lift,z+reach];
+}
+function applySilhouetteV403(parts,q,stage){
+ const profile=HOST_FORM_V403[stage-3],bounds=()=>({min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity],shoulder:0,waist:0,head:0,foot:Infinity}),before=bounds(),after=bounds();
+ const measure=(b,x,y,z,g)=>{
+  const p=[x,y,z];for(let k=0;k<3;k++){b.min[k]=Math.min(b.min[k],p[k]);b.max[k]=Math.max(b.max[k],p[k]);}
+  if(g===0&&y>.56&&Math.abs(z-q.frontZ)<.18)b.shoulder=Math.max(b.shoulder,Math.abs(x));
+  if(g===0&&y>.56&&Math.abs(z+.12)<.13)b.waist=Math.max(b.waist,Math.abs(x));
+  if(g===9||g===11)b.head=Math.max(b.head,z);
+  if(g>=5&&g<=8)b.foot=Math.min(b.foot,y);
+ };
+ let maxShift=0;
+ for(const part of parts.values())for(let i=0;i<part.v.length;i+=8){
+  const v=part.v,x=v[i],y=v[i+1],z=v[i+2],n=v.slice(i+3,i+6),g=v[i+6],e=.0001;
+  measure(before,x,y,z,g);const p=shapeFieldV403(x,y,z,q,profile);
+  // Inverse-transpose normal via Jacobian cofactors, including cross-axis derivatives.
+  const dx=shapeFieldV403(x+e,y,z,q,profile).map((a,k)=>(a-p[k])/e),dy=shapeFieldV403(x,y+e,z,q,profile).map((a,k)=>(a-p[k])/e),dz=shapeFieldV403(x,y,z+e,q,profile).map((a,k)=>(a-p[k])/e);
+  const a=cross(dy,dz),b=cross(dz,dx),c=cross(dx,dy);
+  const nn=norm(a.map((a,k)=>a*n[0]+b[k]*n[1]+c[k]*n[2]));
+  if(dot(dx,cross(dy,dz))<=.2||!p.every(Number.isFinite)||Math.hypot(...nn)<.98)throw Error('Silhouette field fold');
+  for(let k=0;k<3;k++){v[i+k]=p[k];v[i+3+k]=nn[k];}
+  maxShift=Math.max(maxShift,Math.hypot(p[0]-x,p[1]-y,p[2]-z));measure(after,...p,g);
+ }
+ return {before,after,maxShift};
+}
 function beastShapeV375(stage){
  const t=(stage-3)/2,fore=.80+.07*t,rear=.72+.035*t;
  return {t,fore,rear,frontZ:.37+.08*t,rearZ:-.47-.08*t,frontX:.24+.055*t,rearX:.20+.035*t,headZ:.66+.10*t};
@@ -867,9 +909,10 @@ function initBeastsV375(){
  // Straightened and reassembled source tail armor: a flexible closed core beneath overlapping imported segments.
  sweep(shell,[[0,q.rear+.015,-.45,.096,.092],[0,q.rear-.02,-.78,.060,.055],[.035,q.rear-.09,-1.00-.10*t,.035,.033],[.08,q.rear-.19,-1.12-.12*t,.019,.019],[.11,q.rear-.23,-1.26-.15*t,.002,.002]],10,Math.max(10,S>>1),.028);
  for(let j=0;j<4;j++){const u=j/3,scale=1-.62*u,z=-.65-u*(.49+.12*t);kit(shell,'dragonTailArmor',10,(a,b,c)=>[.085*u+(a-.5)*.18*scale,q.rear-.045-.17*u+(b-.5)*.20*scale,z+(c-.5)*(.29+.06*t)*scale]);}
+ (asset.beastSilhouetteV403||={})[stage+':'+lod]=applySilhouetteV403(M,q,stage);
  // Measure conservative animated height envelope from every generated LOD, including head rotation.
  const pivotY=q.fore-.10,pivotZ=q.headZ-.23;let top=0;
- for(const part of M.values())for(let i=0;i<part.v.length;i+=8){const y=part.v[i+1],z=part.v[i+2],group=part.v[i+6];let bound=y+.085;if(group===9||group===11||group===12||(group===0&&z>.38))bound=pivotY+Math.hypot(y-pivotY,z-pivotZ)+.23;else if(group>=1&&group<=8)bound=y+.32;top=Math.max(top,bound);}
+ for(const part of M.values())for(let i=0;i<part.v.length;i+=8){const y=part.v[i+1],z=part.v[i+2],group=part.v[i+6];let bound=y+.085;if(group===9||group===11||group===12||(group===0&&z>q.headZ-.35))bound=pivotY+Math.hypot(y-pivotY,z-pivotZ)+.23;else if(group>=1&&group<=8)bound=y+.32;top=Math.max(top,bound);}
  (asset.beastHeightV384||={})[stage]=Math.max(asset.beastHeightV384[stage]||0,top);
  (asset.beastKitV387||={})[stage+':'+lod]=imported;
  (asset.beastAnatomyV402||={})[stage+':'+lod]=anatomy;

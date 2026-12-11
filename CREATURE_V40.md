@@ -19,3 +19,10 @@ Next pass: anatomy and connected joint structure.
 - Reinforced thoracic core, cranial base, jaw anchor, ankle and tail root. Existing IK pivots, dental groups, collision and combat remain unchanged.
 - Anatomy and seam-weight checks cover every stage 3–5 LOD; visual acceptance remains a browser task.
 - Stages 1–2 retain the previous humanoid skeleton and identity pass; this stage focuses on quadruped anatomy.
+
+## V40.3 — Silhouette
+
+- Stage 3: narrow waist, modest shoulder emphasis, restrained head reach.
+- Stage 4: broadest relative shoulder growth, reinforced hips, heavier body.
+- Stage 5: tapered waist, elongated cranial profile, widened head, forward-predator outline.
+- One continuous spatial deformation is shared across all materials and LODs; normal transformation uses Jacobian cofactors. YZ leg rest pivots and ground contacts remain unchanged. No added triangles or textures; bounds are recomputed after morph. Stage 1–2 retain existing humanoid models. Visual check remains separate.
