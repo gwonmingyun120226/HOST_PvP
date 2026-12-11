@@ -113,3 +113,6 @@ Reuses the mipmapped 2K surface detail channels for spatial roughness variation;
 
 ## V36.5 Abandoned maintenance atmosphere
 Seeded asymmetric maintenance clusters with low-poly toolbox, loose tools, bent vent grille, coiled cable, one-sided warning/tape/oil decals and irregular reflective coolant puddles. Cosmetic placement checks walkable tiles and avoids doors, lifts and interaction spots. Existing distance-culling and material batching retained. Depth-dependent haze and height-biased scattering reuse the existing post pass. No new external model downloads or physics changes. Specific ramp geometry is not altered; fog is depth/height based, not ramp-tagged. Actual GPU and visual validation remain necessary.
+
+## V37 Parasitic Evolution
+Existing five infected models and LODs retained, with stage-dependent asymmetric limb deformation, attached shell/fiber clusters, workwear ID and belt details, biological palette, wet dielectric coat and approximate subsurface response, subtle tissue pulsation and low pursuit posture blending. Existing 24-bone rig, hitboxes, networking, attack mechanics and environment unchanged. This is a procedural visual renewal, not newly sculpted AAA assets or a true four-contact IK quadruped animation. Browser GLSL compilation, actual visual fit, animation contacts and FPS require device validation.
