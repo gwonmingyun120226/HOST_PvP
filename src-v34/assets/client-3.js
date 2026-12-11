@@ -130,7 +130,7 @@ function assetBytesV28(s){if(typeof Uint8Array.fromBase64==='function')return Ui
 function indexV28(buf,offset,bytes){let src=offset%4===0?new Uint32Array(buf,offset,bytes/4):new Uint32Array(buf.slice(offset,offset+bytes)),max=0;for(let v of src)max=Math.max(max,v);return max<=65535?{data:Uint16Array.from(src),type:gl.UNSIGNED_SHORT}:{data:src,type:gl.UNSIGNED_INT};}
 function perfPanelV28(now){if(!perfV28.show)return;let panel=document.getElementById('perfV28');if(!panel){panel=document.createElement('div');panel.id='perfV28';panel.style.cssText='position:fixed;right:16px;top:110px;z-index:4;pointer-events:none;background:#081016dc;color:#bce6dc;padding:10px 14px;border:1px solid #4c7377;border-radius:5px;font:12px/1.55 monospace;white-space:pre';document.body.append(panel);}
  panel.style.display=scare||medWake?'none':'block';if(now-perfV28.reportAt<250)return;perfV28.reportAt=now;
- panel.textContent=['HOST V37 · F8','FPS (frame interval): '+(1000/Math.max(1,perfV28.ms)).toFixed(1),'Render: '+cv.width+' × '+cv.height,'Dynamic scale: '+Math.round(scalesV28[perfV28.level]*100)+'%','Draws: '+perfV28.draws.toLocaleString(),'Instancing: '+(enableInstancingV359?'ON':'SAFE FALLBACK'),'Instancing saved: '+(perfV28.savedDrawsV359||0).toLocaleString(),'Frame tail: '+(perfV28.tailMs||0).toFixed(1)+' ms','Budget: '+['HIGH','BALANCED','BALANCED LOW','PERFORMANCE','SAFE'][perfV28.level],'Submitted tris: '+perfV28.triangles.toLocaleString(),'Model buffers: '+((perfV28.indexBytes+perfV28.vertexBytes)/1048576).toFixed(1)+' MiB','Texture estimate: '+(perfV28.textureBytes/1048576).toFixed(1)+' MiB','Surface detail: '+(surfaceDetailSizeV362?surfaceDetailSizeV362+' px':'procedural fallback'),'AA: edge-adaptive spatial',infectedDetailLabel||'Infected not in view'].join('\n');
+ panel.textContent=['HOST V37.1 · F8','FPS (frame interval): '+(1000/Math.max(1,perfV28.ms)).toFixed(1),'Render: '+cv.width+' × '+cv.height,'Dynamic scale: '+Math.round(scalesV28[perfV28.level]*100)+'%','Draws: '+perfV28.draws.toLocaleString(),'Instancing: '+(enableInstancingV359?'ON':'SAFE FALLBACK'),'Instancing saved: '+(perfV28.savedDrawsV359||0).toLocaleString(),'Frame tail: '+(perfV28.tailMs||0).toFixed(1)+' ms','Budget: '+['HIGH','BALANCED','BALANCED LOW','PERFORMANCE','SAFE'][perfV28.level],'Submitted tris: '+perfV28.triangles.toLocaleString(),'Model buffers: '+((perfV28.indexBytes+perfV28.vertexBytes)/1048576).toFixed(1)+' MiB','Texture estimate: '+(perfV28.textureBytes/1048576).toFixed(1)+' MiB','Surface detail: '+(surfaceDetailSizeV362?surfaceDetailSizeV362+' px':'procedural fallback'),'AA: edge-adaptive spatial',infectedDetailLabel||'Infected not in view'].join('\n');
 }
 document.addEventListener('keydown',e=>{if(e.code!=='F8'||e.repeat)return;e.preventDefault();perfV28.show=!perfV28.show;let panel=document.getElementById('perfV28');if(panel&&!perfV28.show)panel.style.display='none';});
 
@@ -541,25 +541,63 @@ function initSurfaceDetailV362(){
 function initCreatureV37(){
  const palette={bio_skin:[[.245,.255,.218,1],.53],bio_shell:[[.045,.058,.054,1],.39],bio_fiber:[[.112,.067,.061,1],.34],bio_bone:[[.43,.40,.31,1],.48],bio_cloth:[[.064,.085,.082,1],.85]};
  for(const m of asset.mats)if(palette[m.name]){const [col,rough]=palette[m.name];Object.assign(m,{col,rough,metal:0});}
+ const find=n=>asset.mats.findIndex(m=>m.name===n),skin=find('bio_skin'),shell=find('bio_shell'),fiber=find('bio_fiber'),bone=find('bio_bone'),cloth=find('bio_cloth'),dark=find('bio_dark'),eye=find('bio_eye');
+ if([skin,shell,fiber,bone,cloth,dark,eye].some(n=>n<0))return;
  const id=(name,col,rough,metal=0)=>{const m=addMat(name,col);Object.assign(asset.mats[m],{rough,metal});return m;};
- const cloth=asset.mats.findIndex(m=>m.name==='bio_cloth'),shell=asset.mats.findIndex(m=>m.name==='bio_shell'),fiber=asset.mats.findIndex(m=>m.name==='bio_fiber');
- const badge=id('bio37_badge',[.32,.34,.31,1],.58),belt=id('bio37_belt',[.031,.036,.034,1],.82),buckle=id('bio37_buckle',[.23,.25,.24,1],.36,.82);
- if(cloth<0||shell<0||fiber<0)return;
+ const badge=id('bio37_badge',[.32,.34,.31,1],.58),belt=id('bio37_belt',[.031,.036,.034,1],.82),buckle=id('bio37_buckle',[.23,.25,.24,1],.36,.82),boot=id('bio37_boot',[.024,.029,.029,1],.78);
  function meshBuilder(){let by=new Map();const get=mat=>{if(!by.has(mat))by.set(mat,{v:[],i:[]});return by.get(mat);};
  function ellipsoid(mat,c,r,g=0,w=1,S=12,T=8,tilt=0){const q=get(mat),k=q.v.length/8,co=Math.cos(tilt),si=Math.sin(tilt);for(let j=0;j<=T;j++){let phi=Math.PI*j/T;for(let i=0;i<=S;i++){let a=TAU*i/S,x=Math.sin(phi)*Math.cos(a),y=Math.cos(phi),z=Math.sin(phi)*Math.sin(a),xx=x*r[0],yy=y*r[1],nx=x/r[0],ny=y/r[1],nz=z/r[2],l=Math.hypot(nx,ny,nz)||1;q.v.push(c[0]+xx*co-yy*si,c[1]+xx*si+yy*co,c[2]+z*r[2],(nx*co-ny*si)/l,(nx*si+ny*co)/l,nz/l,g,w);}}for(let j=0;j<T;j++)for(let i=0;i<S;i++){let a=k+j*(S+1)+i,b=a+S+1;q.i.push(a,b,a+1,a+1,b,b+1);}}
  function box(mat,c,r,g=0,w=1){const q=get(mat),faces=[[[1,0,0],[0,1,0],[0,0,1]],[[-1,0,0],[0,1,0],[0,0,-1]],[[0,1,0],[0,0,1],[1,0,0]],[[0,-1,0],[0,0,1],[-1,0,0]],[[0,0,1],[1,0,0],[0,1,0]],[[0,0,-1],[-1,0,0],[0,1,0]]];for(const [n,a,b] of faces){let k=q.v.length/8;for(const [u,v] of [[-1,-1],[1,-1],[1,1],[-1,1]])q.v.push(...n.map((x,i)=>c[i]+(x+a[i]*u+b[i]*v)*r[i]),...n,g,w);q.i.push(k,k+1,k+2,k,k+2,k+3);}}
- return {ellipsoid,box,finish(){return Array.from(by.entries()).flatMap(([mat,q])=>makeMesh(q.v,q.i,mat));}};}
- for(let st=0;st<5;st++)for(let lod=0;lod<4;lod++){const key='infected'+(st+1)+(lod?'L'+lod:'');if(!gpu[key])continue;const q=meshBuilder(),s=st/4,S=lod===0?12:lod===1?8:6,T=lod===0?8:5;
- // Workwear remnants: small asymmetric ID plate, belt and buckle. Attach to torso skinning group.
- if(st<4){q.box(badge,[-.105,1.32,.153+.012*s],[.038,.023,.009]);q.box(belt,[0,1.005,.105],[.13,.025,.022]);q.box(buckle,[-.023,1.005,.137],[.025,.018,.009]);}
- if(st<3&&lod<2){for(let j=0;j<3;j++)q.box(cloth,[-.16+j*.032,1.29-j*.021,.148],[.013,.012,.006]);}
- // Offset shell clusters across one shoulder and upper torso, with overlapping low-profile plates.
- const count=st===0?2:st+3;
- for(let j=0;j<count;j++){let y=1.34+j*.028, x=.12+.015*Math.sin(j*2),z=.105+.016*Math.cos(j*1.8);q.ellipsoid(shell,[x,y,z],[.038+s*.033,.047+s*.035,.030+s*.023],0,1,S,T,-.35+j*.07);}
- if(st>=1){for(let j=0;j<Math.min(5,st+2);j++){const y=1.20+j*.047;q.ellipsoid(fiber,[.095+j*.011,y,.13],[.022+s*.009,.052,.022],0,1,S,T,-.45);}}
- // Distal arm ridges follow the arm group and existing weighted rig.
- if(st>=2)for(let j=0;j<st;j++)q.ellipsoid(shell,[.34+s*.09,.97-j*.065,.065],[.035+s*.012,.047,.031],2,1,S,T,.19);
- const added=q.finish();gpu[key].push(...added);if(asset.infectedLOD?.['infected'+(st+1)])asset.infectedLOD['infected'+(st+1)][lod]+=added.reduce((a,b)=>a+b.count/3,0);
+ function tube(mat,points,g,w,S=16){const q=get(mat),k=q.v.length/8;for(let j=0;j<points.length;j++){const [x,y,z,rx,rz]=points[j];for(let i=0;i<=S;i++){const a=TAU*i/S,co=Math.cos(a),si=Math.sin(a),irregular=1+.035*Math.sin(a*5+j*.8)+.022*Math.cos(a*9-j*.4);const nx=co/rx,nz=si/rz,l=Math.hypot(nx,nz)||1;q.v.push(x+co*rx*irregular,y,z+si*rz*irregular,nx/l,0,nz/l,g,w);}}for(let j=0;j<points.length-1;j++)for(let i=0;i<S;i++){const a=k+j*(S+1)+i,b=a+S+1;q.i.push(a,a+1,b,a+1,b+1,b);}for(const end of [0,points.length-1]){const [x,y,z]=points[end],c=q.v.length/8;q.v.push(x,y,z,0,end?1:-1,0,g,w);for(let i=0;i<S;i++){const a=k+end*(S+1)+i;q.i.push(c,end?a:a+1,end?a+1:a);}}}
+ return {ellipsoid,box,tube,finish(){return Array.from(by.entries()).flatMap(([mat,q])=>makeMesh(q.v,q.i,mat));}};}
+ for(let st=0;st<5;st++)for(let lod=0;lod<4;lod++){
+ const key='infected'+(st+1)+(lod?'L'+lod:''),old=gpu[key];if(!old)continue;
+ const q=meshBuilder(),t=st/4,S=[36,24,14,8][lod],T=[24,16,10,6][lod],small=Math.max(6,S>>1),smT=Math.max(5,T>>1);
+ const e=(m,c,r,g=0,w=1,tilt=0)=>q.ellipsoid(m,c,r,g,w,S,T,tilt);
+ const d=(m,c,r,g=0,w=1,tilt=0)=>q.ellipsoid(m,c,r,g,w,small,smT,tilt);
+ // Continuous tapered torso, independently asymmetrical chest, neck and pelvis.
+ q.tube(cloth,[[0,.91,0,.14,.095],[0,1.00,0,.19,.12],[.005,1.12,0,.155,.105],[.015*t,1.25,.012,.20,.135],[.035*t,1.40,.025,.23+.035*t,.145],[.02*t,1.49,.025,.17,.105],[.01*t,1.54,.03,.08,.075]],0,1,S);
+ e(st<2?cloth:fiber,[.105+.03*t,1.34,.085],[.105+.035*t,.19,.082+.04*t],0,1,-.18);
+ e(skin,[.00625*st,1.565,.039],[.069,.115,.065],0,1);
+ // Human head anatomy, asymmetrical cheek, brow, nose, independent lower jaw.
+ const cx=.00625*st,cy=1.697+.025*st,cz=.188+.03825*st;
+ e(skin,[cx,cy+.045,cz-.055],[.103+.009*t,.137,.113],0,1);
+ d(skin,[cx-.045,cy-.025,cz+.018],[.060,.080,.066],0,1);
+ d(st<2?skin:shell,[cx+.057,cy-.012,cz+.015],[.066+.026*t,.085,.075],0,1,-.18);
+ d(skin,[cx-.012,cy+.035,cz+.057],[.023,.046,.032],0,1);
+ d(dark,[cx-.044,cy+.059,cz+.043],[.034,.021,.015],0,1);
+ d(eye,[cx-.044,cy+.059,cz+.056],[.013,.010,.008],0,1);
+ d(st===0?eye:shell,[cx+.045,cy+.06,cz+.050],[.019+.013*t,.014+.014*t,.014],0,1);
+ d(skin,[cx-.046,cy+.088,cz+.039],[.042,.014,.024],0,1,-.1);
+ d(skin,[cx-.102,cy+.005,cz-.060],[.016,.037,.027],0,1);
+ d(dark,[cx,cy-.052,cz+.038],[.059,.028+.024*t,.026],0,1);
+ e(st<2?skin:fiber,[cx+.011*t,cy-.086,cz+.016],[.064+.022*t,.037+.015*t,.057],4,1,-.13*t);
+ for(let k=0;k<Math.min(7,3+st);k++)d(bone,[cx-.047+k*.016,cy-.050,cz+.060],[.007,.011+.005*t,.009],4,1);
+ // Two legs and boots, matched to the existing articulated joint positions.
+ for(const side of [-1,1]){
+ const hx=side*.12,kx=side*(.145+st*.0225),ax=side*(.15+st*.0275),kz=.035+st*.024,az=-.03-st*.01375;
+ q.tube(cloth,[[hx,.99,0,.105,.105],[hx,.86,.005,.112,.102],[kx,.68,kz*.55,.080,.078],[kx,.54,kz,.071,.072]],1,1,S);
+ q.tube(side>0&&st>=3?shell:cloth,[[kx,.56,kz,.072,.070],[kx,.41,kz*.65,.078,.075],[ax,.23,az+.025,.055,.060],[ax,.12,az,.053,.054]],1,1,S);
+ e(boot,[ax,.074,az+.057],[.075,.074,.135],1,1);
+ q.box(boot,[ax,.022,az+.050],[.074,.015,.121],1,1);
+ // Shoulder, elbow and wrist locations match the original rig's bind anchors.
+ const shx=side*(.225+st*.01375),shy=1.48+st*.0125,ex=side*(.30+(side>0?st*.0375:st*.012)),stretch=side<0?1.12-.08*t:1.16-.12*t,ey=shy+(1.12-(side>0?st*.035:st*.012)-shy)*stretch,ez=.04+st*.014,wy=ey-.32*stretch;
+ const mutant=side>0&&st>=1,armMat=mutant?fiber:cloth,foreMat=mutant?shell:skin;
+ e(armMat,[shx,shy-.055,.035],[.102+(mutant?.055*t:0),.135,.10],2,1,side*.2);
+ q.tube(armMat,[[ex,ey,ez,.064,.065],[ex-side*.015,ey+.12,ez,.085,.082],[shx,shy-.055,.035,.094,.087]],2,1,S);
+ q.tube(foreMat,[[ex,wy,ez+.015,.047+(mutant?.025*t:0),.048],[ex,wy+.12,ez+.02,.062+(mutant?.04*t:0),.063],[ex,ey,ez,.067,.066]],2,1,S);
+ e(mutant?shell:skin,[ex,wy-.065,ez+.025],[.061+.02*t*(mutant?1:0),.088,.043],2,1);
+ for(let k=0;k<4;k++){const xx=ex+(k-1.5)*.026,yy=wy-.145-(mutant?t*.065:0);d(mutant?bone:skin,[xx,yy,ez+.038],[.012+(mutant?.005*t:0),.057+(mutant?.045*t:0),.012],2,1,(k-1.5)*.08);}
+ d(mutant?shell:skin,[ex-side*.058,wy-.073,ez+.025],[.021,.051,.024],2,1,side*.5);
+ }
+ // Uneven exoskeletal plates, branching organic structures, tapering spine growths.
+ for(let k=0;k<2+st*2;k++){let y=1.19+k*.043,x=.11+.048*Math.sin(k*.77),z=.11+.013*Math.cos(k);d(shell,[x,y,z],[.042+.035*t,.067+.02*t,.040+.028*t],0,1,-.32+k*.065);}
+ for(let k=0;k<st+2;k++){d(fiber,[.043+.021*k,1.15+.067*k,.124],[.021+.008*t,.068,.025],0,1,-.38);if(st>=2)d(shell,[.03+.028*Math.sin(k),1.15+k*.073,-.125],[.039,.065,.047+.04*t],0,1,.25);}
+ if(st<4){q.box(badge,[-.105,1.36,.151],[.045,.024,.008]);q.box(belt,[0,1.005,.113],[.175,.026,.021]);q.box(buckle,[-.023,1.005,.142],[.025,.018,.009]);}
+ // Fabric fragments remain on the non-mutated side; later stages retain boots and belt remnants.
+ if(st>=1)for(let k=0;k<4-st/2;k++)d(cloth,[-.16+k*.022,1.31-k*.047,.132],[.025,.06,.013],0,1,-.4);
+ const replacement=q.finish();if(!replacement.length)continue;gpu[key]=replacement;for(const part of old)gl.deleteVertexArray(part.vao);
+ if(asset.infectedLOD?.['infected'+(st+1)])asset.infectedLOD['infected'+(st+1)][lod]=replacement.reduce((a,b)=>a+b.count/3,0);
  }
 }
 function initExtras(){refineEquipmentV35();initArchitectureV35();initLayersV357();initAbandonedPuddleV365();initSurfaceDetailV362();initCreatureV37();rackMesh();initInteriorV30();initPropVisualV34();
