@@ -137,3 +137,6 @@ Remove silent material dependency abort, alias all stage 3–5 canonical meshes 
 
 ## V37.7 Beast speed and detail
 Player walk 2.3, sprint 3.6; infected base speed 2 / 2.65 / 2.85 / 3.05 / 4.25, consistent in offline AI and online hunter. Stage 2 running arm and leg pose, stages 3–5 shorter stance and higher swing, distinct rib armor, shoulder growths, teeth and stage 5 lateral horns; close LOD increased. Stage 5 intentionally retains prior advantage over sprint. Browser visual and performance testing remains outstanding.
+
+## V37.8 Concept art integration
+Actual beast mesh material assignments changed to preserve pale human skin and ivory cranial armor at stage 3, asymmetric reddish shoulder ridges and green uniform remnants on limbs at stages 3–4. Stage 5 retains advanced alien armor. Existing locomotion and speed retained. Procedural approximation of concept art; actual browser appearance remains unverified.
