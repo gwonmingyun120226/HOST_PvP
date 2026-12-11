@@ -247,6 +247,21 @@ function packageSource(source,out){
     console.log('V41.3 Tripo original verified: 266137 vertices, 501246 triangles, 3 original textures, unchanged UV; tail rig '+JSON.stringify({tailVertices:r.tailVertices,fullTail:r.fullTail,tailLength:r.sourceTailLength,tailTip:r.tailTip,bounds:r.bounds,legCounts}));
   }
 
+  // Stage 5 original uploaded GLB; fail the build if missing or changed.
+  if(source===frozen){
+    const glb=Buffer.concat(Array.from({length:27},(_,i)=>fs.readFileSync(path.join(source,'tripo-stage5',String(i).padStart(2,'0')+'.part'))));
+    if(glb.length!==20955148||hash(glb)!=='888f422b9c7fd19ae3d591a62062a291fa6ec23c2ffc07868e3e9f6978ac295d'||glb.readUInt32LE(0)!==0x46546c67)throw Error('Stage5 original integrity');
+    const jsonLength=glb.readUInt32LE(12),doc=JSON.parse(glb.toString('utf8',20,20+jsonLength)),bin=28+jsonLength;
+    if(doc.accessors[0].count!==264252||doc.accessors[3].count!==1503918||doc.images.length!==3)throw Error('Stage5 topology');
+    const get=(id,T,width)=>{const a=doc.accessors[id],v=doc.bufferViews[a.bufferView];return new T(glb.buffer,glb.byteOffset+bin+(v.byteOffset||0)+(a.byteOffset||0),a.count*width);};
+    const uv=get(2,Float32Array,2),r=require(path.join(source,'assets','stage5-rig-v415.js')).rigStage5V415(get(0,Float32Array,3),get(1,Float32Array,3),uv,get(3,Uint32Array,1));
+    if(r.indices.length!==1072098||r.removedTriangles!==143940||r.legCounts.some(n=>n<10000)||r.tailVertices<15000||r.tailTip[2]>-.60||r.bounds[1]!==0)throw Error('Stage5 rig geometry');
+    for(let i=0;i<264252;i++){let sum=0;for(let k=0;k<6;k++){const w=r.weights[i*6+k];if(!Number.isFinite(w)||w<0||w>1.00001)throw Error('Stage5 invalid weight');sum+=w;}if(sum>1.00001||r.verts[i*8+6]!==uv[i*2]||r.verts[i*8+7]!==uv[i*2+1])throw Error('Stage5 UV/weight mismatch');for(let k=0;k<8;k++)if(!Number.isFinite(r.verts[i*8+k]))throw Error('Stage5 nonfinite vertex');}
+    const file='assets/tripo-stage5.'+hash(glb).slice(0,20)+'.glb';html=exact(html,'/assets/tripo-stage5.glb','/'+file);
+    emit('/'+file,file,glb,'model/gltf-binary',true,true,true);
+    console.log('V41.5 Stage5 six-leg rig verified '+JSON.stringify({triangles:r.indices.length/3,removedTriangles:r.removedTriangles,legCounts:r.legCounts,tailVertices:r.tailVertices,bounds:r.bounds}));
+  }
+
   emit('/','index.html',Buffer.from(html),'text/html; charset=utf-8',false,true);
   routes['/index.html']=routes['/'];
   write(path.join(pub,'manifest.json'),JSON.stringify({routes},null,2));
