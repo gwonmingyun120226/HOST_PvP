@@ -157,3 +157,6 @@ F7 cycles default / neutral studio creature lighting / horror lighting in lab. N
 
 ## V38.2 Environment pass 4
 Horror-mode lower ambient, 24-degree outer flashlight half-angle and 12-degree inner half-angle, cold dielectric highlights, selective skull/muscle rim, approximate existing ray-occlusion shadows, denser distance haze and restrained bloom/color grading. Survivor-facing presentation heading and smooth head yaw/pitch, including quadrupeds. Beast model scales 1.58/1.77/1.96 with doorway/lift compression; existing collision and attack distances remain unchanged, no new authoritative hitbox. Online rendering faces the local survivor, not a server-authoritative gaze target. No Roblox Studio project; implemented in WebGL2. Browser shader and gameplay verification outstanding.
+
+## V38.3 Black screen hotfix
+V38.2 introduced three JavaScript clamp calls in render3D/selectInfectedLOD outside rigV26's local helper scope. Replace with finite-safe renderer-level clampV383. Regression executes actual LOD and gaze code for all five stages and three door compression poses during build. Lighting, size and gaze retained. Browser validation outstanding.
