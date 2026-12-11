@@ -134,3 +134,6 @@ Stages 3–5 use separate horizontal alien quadruped meshes in normal gameplay a
 
 ## V37.6 Beast selection hotfix
 Remove silent material dependency abort, alias all stage 3–5 canonical meshes and LODs directly to beast geometry, select beast shader for both names, include scare path and suppress incompatible humanoid secondary mouth overlay. F8 reports selected morphology. Browser visual validation remains outstanding.
+
+## V37.7 Beast speed and detail
+Player walk 2.3, sprint 3.6; infected base speed 2 / 2.65 / 2.85 / 3.05 / 4.25, consistent in offline AI and online hunter. Stage 2 running arm and leg pose, stages 3–5 shorter stance and higher swing, distinct rib armor, shoulder growths, teeth and stage 5 lateral horns; close LOD increased. Stage 5 intentionally retains prior advantage over sprint. Browser visual and performance testing remains outstanding.
