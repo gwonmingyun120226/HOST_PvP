@@ -128,3 +128,6 @@ Analytic brush normal correction, LOD-dependent detail, smooth asymmetry, bounde
 
 ## V37.4 Quadruped correction
 Lower activation threshold for stages 3–5, lab walk activation, substantially increased forward spinal flexion, lowered wrist targets, rear stance offset and rig blending priority. Actual rendered ground contact remains unverified.
+
+## V37.5 Dedicated beast morphology
+Stages 3–5 use separate horizontal alien quadruped meshes in normal gameplay and lab, four LODs per stage, independent two-segment limb solver and tail motion. Stage 1–2 and legacy scare cinematic meshes retained. Procedural art, not artist-sculpted assets. Actual browser shader compilation, rendered contact and appearance not verified.
