@@ -107,3 +107,6 @@ Shared native 2048×2048 two-channel procedural surface detail with mipmaps and 
 
 ## V36.3 Dramatic lighting
 Deterministic 20% active overhead lighting circuits, localized downward illumination, reduced ambient fill, fog synchronized with active circuits, constrained exposure. Opening cinematic and lab inspection retain bright lighting; flashlight and alarms retained. No new render passes or model downloads. Visual coverage and actual GPU performance require browser validation.
+
+## V36.4 PBR and contact occlusion
+Reuses the mipmapped 2K surface detail channels for spatial roughness variation; material-specific painted metal and exposed steel response, wet dielectric specular layer, roughness-driven reflection mip selection and derivative-based specular antialiasing. Panel seam, tread and contact AO enhanced together with existing depth-based micro AO. Dark overhead circuits retained. No additional network textures or render passes. Real-device visual and frame-time validation remains necessary.
