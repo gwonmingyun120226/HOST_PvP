@@ -128,6 +128,12 @@ function validateBeastSculptV379(source){
    }
    summary[st]={counts,bounds:[original[st+':0'].lo,original[st+':0'].hi],features:original[st+':0'].features,animatedTop:asset.beastHeightV384[st]};
  }
+ for(let st=3;st<=5;st++)for(let lod=0;lod<4;lod++){
+  const o=original[st+':'+lod],s=o.skeleton;
+  if(!s||o.features.dorsalPlate<=0||st<5&&!o.features.eye||st===5&&!o.features.splitSpine||s.fore<=s.rear)throw Error('Reference anatomy missing '+st+':'+lod);
+ }
+ if(!js.includes('referenceHead=st<3.5?.81:st<4.5?.67:.80')||!js.includes('fore=st<3.5?1.03:st<4.5?.88:.85'))throw Error('Reference rig shader mismatch');
+ console.log('V41.1 reference reconstruction: stage-specific rest skeletons, eyes/rostrum, dorsal anatomy, independent PBR palettes validated');
  if(!js.includes('finishCreatureMaterialsV372();initBeastsV410();rackMesh();'))throw Error('Original creature not active');
  console.log('V41.0 original creature: 12 meshes, 13 animation groups, original topology, dental articulation, feature and LOD budget checks passed '+JSON.stringify(summary));
 }

@@ -30,3 +30,6 @@ Next pass: anatomy and connected joint structure.
 ## V41.0 — Original model replacement
 
 Independent procedural polygonal sculptures inspired only by broad quadrupedal horror concepts: lean HOST, heavy carapace, long-headed apex. No exact reference image pixels or geometry imported. Authored from cross-section curves, original curved tooth and digit meshes, rib plates, scapula, cervical core, open articulated mouth and tapered tail. Existing game shader and IK group contract retained. Prior kitbash source is retained for rollback and its prior validation. Stage 1–2 are unchanged. No assertion of legal clearance or visual match; browser art review remains necessary.
+
+## V41.1 — Reference-informed reconstruction
+User supplied three images. Stage 3 high shoulder, long thin legs, sloping narrow face and irregular crest; stage 4 heavy shoulder/forelimbs and broad short face; stage 5 dark skeletal plating and raised segmented tail, original split low spine rather than copied iconic structures. Stage-specific rest pivots shared by renderer and generator. Median reference color samples informed independent procedural material masks; no original image pixels or source mesh copied. Unseen depths estimated. No exact 3D recovery, no legal clearance, no browser visual acceptance claimed.
