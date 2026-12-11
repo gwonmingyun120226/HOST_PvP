@@ -88,7 +88,7 @@ function validateCreaturePresentationV383(source){
  const gpu={},asset={infectedLOD:{}};
  for(let st=1;st<=5;st++){const key=st>=3?'beast375_'+st:'infected'+st;gpu[key]=[{}];asset.infectedLOD[key]=[100];}
  const pose={x:2,y:0,heading:0,duck:0,jumpZ:0};asset.beastHeightV384={3:1.35,4:1.48,5:1.62};
- const ctx={gpu,asset,p:{x:0,y:0,f:0},rings:[{size:100}],ring:{size:100},quality:1,mode:'lab',scare:null,lodHistoryV28:new Map(),infectedDetailLabel:'',lodV28:()=>0,delta:(a,b,period)=>((a-b+period/2)%period+period)%period-period/2,TAU:2*Math.PI,viewP:{x:0,y:0},pose,stage:0,dt:1/60,tall:1,crouchY:.82};
+ const ctx={gpu,asset,p:{x:0,y:0,f:0},rings:[{size:100}],ring:{size:100},quality:1,mode:'lab',scare:null,lodHistoryV28:new Map(),infectedDetailLabel:'',lodV28:()=>0,delta:(a,b,period)=>((a-b+period/2)%period+period)%period-period/2,TAU:2*Math.PI,viewP:{x:0,y:0},pose,stage:0,dt:1/60,tall:1,crouchY:.82,hidden:false,m:{x:2,y:0,stun:0,dash:0},now:1,clearLine:()=>true};
  vm.runInNewContext(js.slice(start,end)+'\nfunction testGaze(){'+js.slice(g0,g1)+'\nreturn [pose.lookYawV382,pose.lookPitchV382];}',ctx);
  for(let st=1;st<=5;st++){ctx.stage=st-1;for(const duck of [0,.5,1]){
   const obj={k:'infected'+st,x:2,z:-6.5,sc:[.8,1,.8],pose:[duck]};
@@ -100,9 +100,20 @@ function validateCreaturePresentationV383(source){
  }}
  console.log('V38.4 presentation regression: five stages, four gaze directions, neck limits, doorway and jump height caps passed');
 }
+function validateCreatureAudioV385(source){
+ const js=fs.readFileSync(path.join(source,'assets','client-2.js'),'utf8'),start=js.indexOf('function ambientTick(dt)'),end=js.indexOf('function setupArena()',start);
+ if(start<0||end<0)throw Error('Creature audio regression anchors missing');
+ const events=[],m={f:0,x:2,y:0,stun:0,moving:.6,gait:0},ctx={m,p:{f:0,x:0,y:0,a:0},rings:[{size:100}],mode:'lab',stage:2,ambientCD:10,TAU:Math.PI*2,hidden:false,performance:{now:()=>1000},delta:(a,b)=>a-b,dist:(a,b,c,d)=>Math.hypot(a-c,b-d),clearLine:()=>true,creatureVoiceV372:(...a)=>events.push(a),toneSfx:()=>{}};
+ vm.runInNewContext(js.slice(start,end)+'\nambientTick(.016);',ctx);
+ m.gait=6.1;vm.runInNewContext('ambientTick(.016)',ctx);
+ if(!events.some(e=>e[0]==='breath')||!events.some(e=>e[0]==='step')||events.some(e=>!Number.isFinite(e[1])||!Number.isFinite(e[4])))throw Error('Creature audio contact regression');
+ m.f=1;events.length=0;vm.runInNewContext('ambientTick(.016)',ctx);if(events.length)throw Error('Cross-deck creature audio regression');
+ console.log('V38.5 creature audio phase and floor isolation passed');
+}
 function packageSource(source,out){
   validateBeastSculptV379(source);
   validateCreaturePresentationV383(source);
+  validateCreatureAudioV385(source);
   const pub=path.join(out,'public'),routes={};
   let html=fs.readFileSync(path.join(source,'index.html'),'utf8');
   const type={'.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.bin':'application/octet-stream'};
