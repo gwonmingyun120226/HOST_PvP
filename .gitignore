@@ -2,3 +2,5 @@ node_modules/
 .host-v34/
 .host-v34-tmp-*/
 .host-tools/
+
+.host-r2-export/
