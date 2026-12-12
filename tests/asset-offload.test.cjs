@@ -1,0 +1,22 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),crypto=require('node:crypto'),zlib=require('node:zlib'),http=require('node:http');
+const {createStaticHandler,assetOrigin,isOffloadAsset}=require('../engine/static-http.cjs');
+const {exportAssets}=require('../tools/export-r2-assets.cjs');
+test('offload redirects only exact public binary manifest routes, preserving normal mode and original bytes',async t=>{
+ const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'host-offload-'));t.after(()=>fs.rmSync(tmp,{recursive:true,force:true}));
+ const raw=Buffer.from('original GLB test data '.repeat(1000)),sha=crypto.createHash('sha256').update(raw).digest('hex'),key='assets/tripo-stage5.'+sha.slice(0,20)+'.glb',url='/'+key;
+ fs.mkdirSync(path.join(tmp,'assets'));fs.writeFileSync(path.join(tmp,key+'.gz'),zlib.gzipSync(raw));fs.writeFileSync(path.join(tmp,'index.html'),'home');
+ const routes={[url]:{file:key,gzip:key+'.gz',gzipOnly:true,identityBytes:raw.length,immutable:true,type:'model/gltf-binary'},'/':{file:'index.html',type:'text/html',immutable:false}};
+ fs.writeFileSync(path.join(tmp,'manifest.json'),JSON.stringify({routes}));
+ assert.equal(assetOrigin('https://assets.example.com/'),'https://assets.example.com');assert.throws(()=>assetOrigin('http://assets.example.com'));assert.throws(()=>assetOrigin('https://x.example/a'));
+ assert.equal(isOffloadAsset('/api/poll',routes[url]),false);
+ const local=createStaticHandler(tmp,{assetOrigin:''}),remote=createStaticHandler(tmp,{assetOrigin:'https://assets.example.com'});
+ const srv=http.createServer((req,res)=>{const p=new URL(req.url,'http://local');if(!(p.searchParams.has('cdn')?remote:local)(req,res,p.pathname)){res.writeHead(404);res.end();}});
+ await new Promise(r=>srv.listen(0,'127.0.0.1',r));t.after(()=>new Promise(r=>srv.close(r)));
+ const base='http://127.0.0.1:'+srv.address().port;
+ let res=await fetch(base+url+'?cdn=1',{redirect:'manual'});assert.equal(res.status,307);assert.equal(res.headers.get('location'),'https://assets.example.com'+url);assert.equal((await res.arrayBuffer()).byteLength,0);
+ res=await fetch(base+url);assert.deepEqual(Buffer.from(await res.arrayBuffer()),raw);
+ res=await fetch(base+'/?cdn=1');assert.equal(await res.text(),'home');
+ res=await fetch(base+'/assets/unknown.glb?cdn=1');assert.equal(res.status,404);
+ const out=path.join(tmp,'export');const objects=exportAssets(tmp,out);assert.equal(objects.length,1);assert.equal(objects[0].sha256,sha);assert.equal(objects[0].contentEncoding,'gzip');assert.deepEqual(zlib.gunzipSync(fs.readFileSync(path.join(out,key))),raw);
+});

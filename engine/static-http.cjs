@@ -11,7 +11,15 @@ function acceptsGzip(header=''){
   const value=entries.find(([n])=>n==='gzip')||entries.find(([n])=>n==='*');
   return !!value&&value[1]>0;
 }
-function createStaticHandler(root){
+function assetOrigin(value){
+  if(!value)return null;
+  const u=new URL(value);
+  if(u.protocol!=='https:'||u.username||u.password||u.search||u.hash||u.pathname!=='/')throw Error('HOST_ASSET_ORIGIN must be an HTTPS origin without a path');
+  return u.origin;
+}
+function isOffloadAsset(url,info){return !!info.immutable&&/^\/assets\/[-\w]+\.[a-f0-9]{20}\.(?:bin|glb)$/.test(url);}
+function createStaticHandler(root,options={}){
+  const origin=assetOrigin(options.assetOrigin??process.env.HOST_ASSET_ORIGIN);
   const manifest=JSON.parse(fs.readFileSync(path.join(root,'manifest.json'),'utf8'));
   const routes=new Map(Object.entries(manifest.routes).map(([url,info])=>{
     const file=path.resolve(root,info.file);
@@ -25,6 +33,10 @@ function createStaticHandler(root){
     if(req.method!=='GET'&&req.method!=='HEAD')return false;
     const item=routes.get(pathname);
     if(!item)return false;
+    if(origin&&isOffloadAsset(pathname,item)){
+      res.writeHead(307,{'Location':origin+pathname,'Cache-Control':'no-store','Content-Length':0});
+      res.end();return true;
+    }
     const gz=!!item.gzip&&acceptsGzip(req.headers['accept-encoding']);
     const headers={'Content-Type':item.type,'Content-Length':gz?item.gzipSize:item.size,
       'Cache-Control':item.immutable?'public, max-age=31536000, immutable':'no-store',
@@ -44,4 +56,4 @@ function createStaticHandler(root){
     return true;
   };
 }
-module.exports={createStaticHandler,acceptsGzip};
+module.exports={createStaticHandler,acceptsGzip,assetOrigin,isOffloadAsset};
