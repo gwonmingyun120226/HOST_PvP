@@ -88,3 +88,37 @@ fs.writeFileSync('wrangler.host.json',JSON.stringify({
  durable_objects:{bindings:[{name:'GAME',class_name:'Lobby'}]},
  migrations:[{tag:'v1',new_sqlite_classes:['Lobby']}]
 },null,2));
+
+/* Optional smoke test against the existing production deployment before rollout.
+   Run manually with --check-live, or opt in on a single CI commit. */
+async function smoke(){
+ const url='https://host-pvp.gwonmingyun120226.workers.dev';
+ async function call(path,body){
+  const r=await fetch(url+path,{signal:AbortSignal.timeout(12000),redirect:'error',...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});
+  if(!r.ok)throw Error(path+' HTTP '+r.status);
+  return r;
+ }
+ const users=[];let code;
+ try{
+  for(let i=0;i<5;i++){
+   const j=await (await call(i?'/api/join':'/api/create',{code,role:'auto',name:'CHECK'+i})).json();
+   code=j.state.code;users.push({code,id:j.id});
+  }
+  const state=await (await call('/api/poll',users[0])).json();
+  if(state.status==='waiting'||state.players.length!==5)throw Error('Match start failed');
+  console.log('HOST-LIVE 5/5 '+state.status);
+ }finally{
+  for(const user of users)await call('/api/leave',user).catch(()=>null);
+  console.log('HOST-LIVE cleanup '+users.length);
+ }
+ for(const [u,info] of Object.entries(routes)){
+  if(!/\.(bin|glb)$/.test(u))continue;
+  const body=Buffer.from(await (await call(u)).arrayBuffer());
+  const digest=require('node:crypto').createHash('sha256').update(body).digest('hex');
+  if(!u.includes(digest.slice(0,20)))throw Error('Live asset mismatch '+u);
+  console.log('HOST-LIVE SHA256 OK '+u+' '+body.length);
+ }
+}
+if(process.argv.includes('--check-live')||(process.env.WORKERS_CI||process.env.CI)&&require('node:child_process').spawnSync('git',['log','-1','--format=%s'],{encoding:'utf8'}).stdout?.trim()==='Verify Cloudflare V41.7 production [host-live-test]'){
+ smoke().catch(e=>{console.error('HOST-LIVE test failed',e);process.exitCode=1});
+}
