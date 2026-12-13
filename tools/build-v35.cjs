@@ -207,7 +207,7 @@ function packageSource(source,out){
     if(name==='client-3.js' && fs.existsSync(path.join(source,'humanoid','rig.json'))){
       const dir=path.join(source,'humanoid'),rig=JSON.parse(fs.readFileSync(path.join(dir,'rig.json'),'utf8'));
       const models=[1,2].map(stage=>{
-        const glb=fs.readFileSync(path.join(dir,'HOST_Stage0'+stage+'.glb'));
+        const glb=Buffer.concat(fs.readdirSync(dir).filter(n=>n.startsWith('stage'+stage+'-')).sort().map(n=>fs.readFileSync(path.join(dir,n))));
         const url='/assets/host-stage'+stage+'.'+hash(glb).slice(0,20)+'.glb';
         const {yaw,hipZ}=rig[stage];
         if(!Number.isFinite(yaw)||!Number.isFinite(hipZ))throw Error('Missing rig calibration');
@@ -338,3 +338,4 @@ function main(){
 }
 if(require.main===module)main();
 module.exports={migrate,packageSource,exact};
+

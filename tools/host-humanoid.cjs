@@ -19,9 +19,14 @@ function decodeHost42(buf,stage,angle,hipZ){
  const v=new Float32Array(N*8),rgb=new Uint8Array(N*4);
  const smooth=(l,h,x)=>{let t=Math.max(0,Math.min(1,(x-l)/(h-l)));return t*t*(3-2*t)};
  for(let i=0;i<N;i++){
-  const q=i*8,X=p[i*3],Z=p[i*3+2],x=v[q]=(X*cs+Z*sn)*k,y=v[q+1]=(p[i*3+1]-lo)*k,z=v[q+2]=(Z*cs-X*sn-hipZ)*k;
-  const arm=smooth(.16,.29,Math.abs(x))*smooth(.43,.69,y)*(1-smooth(1.44,1.64,y));
-  const tail=stage===2?smooth(.24,.47,-z)*(1-smooth(.94,1.17,y)):0;
+  const q=i*8,X=p[i*3],Z=p[i*3+2],y=v[q+1]=(p[i*3+1]-lo)*k;
+  // Straighten the source lean and align the pelvis to the gameplay root.
+  const x=v[q]=(X*cs+Z*sn)*k-(stage===1?.19*(y-1.09):.13+.16*(y-1));
+  const z=v[q+2]=(Z*cs-X*sn-hipZ)*k;
+  
+  const arm=(stage===1?smooth(.16,.255,Math.abs(x)):Math.max(smooth(.15,.29,Math.abs(x))*smooth(.15,.34,z),smooth(.35,.50,z)))*smooth(.45,.65,y)*(1-smooth(1.40,1.66,y));
+  const tail=stage===2?smooth(.27,.43,-z)*smooth(.31,.49,y)*(1-smooth(1.02,1.33,y)):0;
+  if(stage===2 && arm>0)v[q]=x+Math.sign(x)*arm*.075;
   if(tail>0){v[q+6]=3;v[q+7]=tail}
   else if(arm>.01){v[q+6]=2;v[q+7]=arm}
   else if(y<1.01){v[q+6]=1;v[q+7]=1-smooth(.78,1.01,y)}
@@ -51,6 +56,7 @@ async function loadHost42(stage,url,angle,hipZ){
  const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,rgb,gl.STATIC_DRAW);
  gl.enableVertexAttribArray(7);gl.vertexAttribPointer(7,4,gl.UNSIGNED_BYTE,true,0,0);gl.bindVertexArray(null);
  for(let i=0;i<4;i++)gpu[name+(i?'L'+i:'')]=mesh;
+ (asset.hostHeight42||={})[stage]=stage===1?1.86:1.9;
  asset.infectedLOD[name]=Array(4).fill(idx.length/3);
  document.documentElement.dataset['hostStage'+stage]=String(idx.length/3);
 }
@@ -61,13 +67,14 @@ function patch(src,models){
  replace('in vec3 wp,wn,local,bioPos;', 'in vec4 skinColor;in vec3 wp,wn,local,bioPos;');
  replace('vec4 b=base;', 'vec4 b=base;if(skinColor.a>.5)b.rgb=pow(skinColor.rgb,vec3(2.2));');
  replace('animated.y=max(.005,animated.y);}',`if(skinColor.a>.5&&group==3.){
- float t=smoothstep(.22,1.42,-pos.z),wave=creatureMotion.w*2.3-3.1*t;
+ float t=smoothstep(.22,.87,-pos.z),wave=creatureMotion.w*2.3-3.1*t;
  float turn=weight*t*(.14*sin(wave)+travel*.21*sin(creatureMotion.y-2.8*t)+attack*.32);
  mat2 R=mat2(cos(turn),sin(turn),-sin(turn),cos(turn));
  vec3 tail=pos-vec3(0.,pelvisDrop*(1.-t),0.);
  tail.xz=R*tail.xz;tail.y+=t*(.055+.032*sin(wave)+.098*attack);
  animated=mix(animated,tail,weight);animN.xz=R*animN.xz;
  }animated.y=max(.005,animated.y);}`);
+ replace("stage]/asset.models['infected'+(stage+1)].max[1]", "stage]/(asset.hostHeight42?.[stage+1]||asset.models['infected'+(stage+1)].max[1])");
  replace('initExtras();modelStageV359=', 'initExtras();Promise.allSettled('+JSON.stringify(models)+'.map(a=>loadHost42(...a).catch(e=>console.warn("HOST model fallback",e))));modelStageV359=');
  return src+'\n'+decodeHost42+'\n'+loadHost42+'\n';
 }
