@@ -139,6 +139,33 @@ async function smoke(){
    const j=await (await call(i?'/api/join':'/api/create',{code,role:'auto',name:'CHECK'+i})).json();
    code=j.state.code;users.push({code,id:j.id});
   }
+  const health=await (await call('/health')).json();
+  if(health.roomSocket!==1)throw Error('Socket support not advertised');
+  const page=await (await call('/')).text();
+  if(!page.includes('data-parts="2"'))throw Error('Model parts missing');
+  const checkSocket=user=>new Promise((resolve,reject)=>{
+   const ws=new WebSocket(url.replace('https:', 'wss:')+'/api/socket',{headers:{Origin:url}});
+   let count=0;
+   const timeout=setTimeout(()=>done(Error('WebSocket timeout')),12000);
+   function done(err){
+    clearTimeout(timeout);ws.onclose=ws.onerror=ws.onmessage=null;
+    ws.close();if(err)reject(err);else resolve();
+   }
+   const send=()=>ws.send(JSON.stringify({...user,keys:{},actions:[]}));
+   ws.onopen=send;
+   ws.onerror=()=>done(Error('WebSocket error'));
+   ws.onclose=e=>done(Error('WebSocket closed '+e.code));
+   ws.onmessage=e=>{
+    try{
+     const s=JSON.parse(e.data);
+     if(s.code!==code||s.status!=='playing'||s.players.length!==5)throw Error('Unexpected room state');
+     if(++count===10)return done();
+     setTimeout(()=>{if(ws.readyState===1)send()},75);
+    }catch(err){done(err)}
+   };
+  });
+  await Promise.all(users.map(checkSocket));
+  console.log('HOST-LIVE WebSocket 5/5 players, 50 replies OK');
   const state=await (await call('/api/poll',users[0])).json();
   if(state.status==='waiting'||state.players.length!==5)throw Error('Match start failed');
   console.log('HOST-LIVE 5/5 '+state.status);
@@ -148,7 +175,8 @@ async function smoke(){
  }
  for(const [u,info] of Object.entries(routes)){
   if(!/\.(bin|glb)$/.test(u))continue;
-  const body=Buffer.from(await (await call(u)).arrayBuffer());
+  const files=large[u]?.files||[u];
+  const body=Buffer.concat(await Promise.all(files.map(async f=>Buffer.from(await (await call(f)).arrayBuffer()))));
   const digest=require('node:crypto').createHash('sha256').update(body).digest('hex');
   if(!u.includes(digest.slice(0,20)))throw Error('Live asset mismatch '+u);
   console.log('HOST-LIVE SHA256 OK '+u+' '+body.length);
