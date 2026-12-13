@@ -204,6 +204,19 @@ function packageSource(source,out){
       }
       fs.rmSync(candidate,{force:true});
     }else b=fs.readFileSync(input);
+    if(name==='client-3.js' && fs.existsSync(path.join(source,'humanoid','rig.json'))){
+      const dir=path.join(source,'humanoid'),rig=JSON.parse(fs.readFileSync(path.join(dir,'rig.json'),'utf8'));
+      const models=[1,2].map(stage=>{
+        const glb=fs.readFileSync(path.join(dir,'HOST_Stage0'+stage+'.glb'));
+        const url='/assets/host-stage'+stage+'.'+hash(glb).slice(0,20)+'.glb';
+        const {yaw,hipZ}=rig[stage];
+        if(!Number.isFinite(yaw)||!Number.isFinite(hipZ))throw Error('Missing rig calibration');
+        require('./host-humanoid.cjs').decodeHost42(glb.buffer.slice(glb.byteOffset,glb.byteOffset+glb.length),stage,yaw,hipZ);
+        emit(url,url.slice(1),glb,'model/gltf-binary',true,true,true);
+        return [stage,url,yaw,hipZ];
+      });
+      b=Buffer.from(require('./host-humanoid.cjs').patch(b.toString('utf8'),models));
+    }
     if(ext==='.js')new vm.Script(b.toString('utf8'),{filename:name});
     const file='assets/'+path.basename(name,ext)+'.'+hash(b).slice(0,20)+ext;
     const old='/assets/'+name;
