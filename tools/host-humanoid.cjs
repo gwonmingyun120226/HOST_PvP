@@ -24,14 +24,44 @@ function decodeHost42(buf,stage,angle,hipZ){
   const x=v[q]=(X*cs+Z*sn)*k-(stage===1?.19*(y-1.09):.13+.16*(y-1));
   const z=v[q+2]=(Z*cs-X*sn-hipZ)*k;
   
-  const arm=(stage===1?smooth(.16,.255,Math.abs(x)):Math.max(smooth(.15,.29,Math.abs(x))*smooth(.15,.34,z),smooth(.35,.50,z)))*smooth(.45,.65,y)*(1-smooth(1.40,1.66,y));
-  const tail=stage===2?smooth(.27,.43,-z)*smooth(.31,.49,y)*(1-smooth(1.02,1.33,y)):0;
-  if(stage===2 && arm>0)v[q]=x+Math.sign(x)*arm*.075;
-  if(tail>0){v[q+6]=3;v[q+7]=tail}
-  else if(arm>.01){v[q+6]=2;v[q+7]=arm}
-  else if(y<1.01){v[q+6]=1;v[q+7]=1-smooth(.78,1.01,y)}
+  if(stage===2){
+   v[q]=x+.15;
+  }else{
+   const arm=smooth(.16,.255,Math.abs(x))*smooth(.45,.65,y)*(1-smooth(1.40,1.66,y));
+   if(arm>.01){v[q+6]=2;v[q+7]=arm}
+   else if(y<1.01){v[q+6]=1;v[q+7]=1-smooth(.78,1.01,y)}
+  }
   for(let j=0;j<3;j++)rgb[4*i+j]=Math.round(Math.min(255,c[C*i+j]*(c instanceof Float32Array?255:1)));
   rgb[4*i+3]=0;
+ }
+ if(stage===2){
+  // Flood connected surfaces below the shoulders and pelvis separately.
+  // Signed weights encode which side owns the entire limb, including fingers.
+  function limbs(cut,fade,arms){
+   const parent=Int32Array.from({length:N},(_,i)=>i);
+   function root(i){while(i!==parent[i]){parent[i]=parent[parent[i]];i=parent[i]}return i}
+   for(let j=0;j<idx.length;j+=3){
+    for(let r=0;r<3;r++){
+     const a=idx[j+r],b=idx[j+(r+1)%3];
+     if(v[a*8+1]<cut&&v[b*8+1]<cut)parent[root(a)]=root(b);
+    }
+   }
+   const stats=new Map();
+   for(let i=0;i<N;i++){
+    const q=i*8;if(v[q+1]>=cut)continue;
+    const id=root(i);if(!stats.has(id))stats.set(id,[0,0,0]);
+    const a=stats.get(id);a[0]+=v[q];a[1]+=v[q+2];a[2]++;
+   }
+   for(let i=0;i<N;i++){
+    const q=i*8;if(v[q+1]>=cut)continue;
+    const [x,z,count]=stats.get(root(i));
+    if(arms?z/count>.39:Math.abs(z/count)<.32&&count>1000){
+     v[q+(arms?6:7)]=Math.sign(x)*(1-smooth(fade,cut,v[q+1]));
+    }
+   }
+  }
+  limbs(1.31,1.01,true);
+  limbs(.72,.47,false);
  }
  for(let t=0;t<idx.length;t+=3){
   const A=8*idx[t],B=8*idx[t+1],D=8*idx[t+2];
@@ -66,14 +96,41 @@ function patch(src,models){
  replace('bioPos=pos;', 'bioPos=pos;skinColor=vec4(hostColor.rgb,1.-hostColor.a);');
  replace('in vec3 wp,wn,local,bioPos;', 'in vec4 skinColor;in vec3 wp,wn,local,bioPos;');
  replace('vec4 b=base;', 'vec4 b=base;if(skinColor.a>.5)b.rgb=pow(skinColor.rgb,vec3(2.2));');
- replace('animated.y=max(.005,animated.y);}',`if(skinColor.a>.5&&group==3.){
- float t=smoothstep(.22,.87,-pos.z),wave=creatureMotion.w*2.3-3.1*t;
- float turn=weight*t*(.14*sin(wave)+travel*.21*sin(creatureMotion.y-2.8*t)+attack*.32);
- mat2 R=mat2(cos(turn),sin(turn),-sin(turn),cos(turn));
- vec3 tail=pos-vec3(0.,pelvisDrop*(1.-t),0.);
- tail.xz=R*tail.xz;tail.y+=t*(.055+.032*sin(wave)+.098*attack);
- animated=mix(animated,tail,weight);animN.xz=R*animN.xz;
- }animated.y=max(.005,animated.y);}`);
+ replace('if(beastModeV375==4){',`if(skinColor.a>.5 && creatureMotion.x==2.){
+  // Continuous blends prevent the old per-vertex limb switches across the face.
+  float y=pos.y,side=step(0.,uv.x+uv.y);
+  float tail=smoothstep(.265,.415,-pos.z)*smoothstep(.34,.48,y)*(1.-smoothstep(.99,1.24,y));
+  float t=smoothstep(.29,.86,-pos.z),wave=creatureMotion.w*2.3-3.1*t;
+  float turn=t*(.12*sin(wave)+clamp(creatureMotion.z,0.,1.)*.16*sin(creatureMotion.y-2.8*t)+bodyPose.y*.21);
+  mat2 R=mat2(cos(turn),sin(turn),-sin(turn),cos(turn));
+  if(rigActiveV26==1){
+   mat4 root=rigBonesV26[1];
+   mat4 body=mixRigV26(root,rigBonesV26[2],smoothstep(.92,1.12,y));
+   body=mixRigV26(body,rigBonesV26[3],smoothstep(1.1,1.28,y));
+   body=mixRigV26(body,rigBonesV26[4],smoothstep(1.25,1.42,y));
+   float head=smoothstep(1.36,1.53,y)*smoothstep(.23,.49,pos.z);
+   body=mixRigV26(body,rigBonesV26[5],max(head,smoothstep(1.43,1.64,y)));
+   body=mixRigV26(body,rigBonesV26[6],max(head,smoothstep(1.57,1.76,y)));
+   if(abs(uv.x)>0.){
+    mat4 arm=mixRigV26(rigBonesV26[8],rigBonesV26[12],side);
+    arm=mixRigV26(arm,mixRigV26(rigBonesV26[9],rigBonesV26[13],side),1.-smoothstep(1.03,1.32,y));
+    arm=mixRigV26(arm,mixRigV26(rigBonesV26[10],rigBonesV26[14],side),.55*(1.-smoothstep(.59,.9,y)));
+    body=mixRigV26(body,arm,abs(uv.x)*.72);
+   }
+   if(abs(uv.y)>0.){
+    mat4 leg=mixRigV26(rigBonesV26[15],rigBonesV26[19],side);
+    leg=mixRigV26(leg,mixRigV26(rigBonesV26[16],rigBonesV26[20],side),1.-smoothstep(.34,.56,y));
+    leg=mixRigV26(leg,mixRigV26(rigBonesV26[17],rigBonesV26[21],side),.58*(1.-smoothstep(.065,.285,y)));
+    body=mixRigV26(body,leg,abs(uv.y));
+   }
+   body=mixRigV26(body,root,tail);
+   animated=(body*vec4(pos,1.)).xyz;
+   animN=normalize(mat3(body)*norm);
+  }
+  animated.xz=mix(animated.xz,R*animated.xz,tail);
+  animated.y=max(.005,animated.y+tail*t*(.036+.025*sin(wave)+.065*bodyPose.y));
+  animN.xz=mix(animN.xz,R*animN.xz,tail);
+ }else if(beastModeV375==4){`);
  replace("stage]/asset.models['infected'+(stage+1)].max[1]", "stage]/(asset.hostHeight42?.[stage+1]||asset.models['infected'+(stage+1)].max[1])");
  replace('initExtras();modelStageV359=', 'initExtras();Promise.allSettled('+JSON.stringify(models)+'.map(a=>loadHost42(...a).catch(e=>console.warn("HOST model fallback",e))));modelStageV359=');
  return src+'\n'+decodeHost42+'\n'+loadHost42+'\n';
