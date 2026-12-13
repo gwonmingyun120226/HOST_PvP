@@ -398,11 +398,26 @@ document.addEventListener('keydown',e=>{if(e.code!=='F8'||e.repeat)return;e.prev
 let labLightV381=0;document.addEventListener('keydown',e=>{if(e.code==='F7'&&!e.repeat&&mode==='lab'){e.preventDefault();labLightV381=(labLightV381+1)%3;say(['LAB · 기본 조명','LAB · 중립 스튜디오 조명','LAB · 호러 조명'][labLightV381]);}});
 let asset=null,gpu={},textures=[],scene=[];let modelStageV359='다운로드';const loadTimingV361={start:performance.now(),downloaded:0,total:0};
 function loadingNoticeV361(text){const n=$('notice');if(n)n.textContent=text;}
+async function fetchModelV417(url,options){
+ const meta=document.getElementById('model-data')?.dataset;
+ const count=Number(meta?.parts);
+ if(!Number.isInteger(count)||count<2||count>16||url!==meta.src)return fetch(url,options);
+ try{
+  const chunks=await Promise.all(Array.from({length:count},async(_,i)=>{
+   const response=await fetch(url+'.part'+i,options);
+   if(!response.ok)throw Error('Model chunk '+i);
+   return response.blob();
+  }));
+  const blob=new Blob(chunks);
+  if(blob.size!==Number(meta.bytes))throw Error('Model size mismatch');
+  return new Response(blob,{headers:{'Content-Length':String(blob.size)}});
+ }catch{return fetch(url,options)}
+}
 async function loadModelArchiveV359(url){
  let error;
  for(let attempt=0;attempt<3;attempt++){try{
   modelStageV359='다운로드 '+(attempt+1)+'/3';loadingNoticeV361('3D 모델 다운로드 준비…');
-  const response=await fetch(url,{cache:attempt?'reload':'default'});if(!response.ok)throw Error('HTTP '+response.status);
+  const response=await fetchModelV417(url,{cache:attempt?'reload':'default'});if(!response.ok)throw Error('HTTP '+response.status);
   loadTimingV361.total=Number(response.headers.get('Content-Length'))||0;loadTimingV361.downloaded=0;
   if(!response.body){const raw=new Uint8Array(await response.arrayBuffer());if(raw.length<4)throw Error('Empty archive');return raw[0]===31&&raw[1]===139?await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer():raw.buffer;}
   const reader=response.body.getReader();let first=await reader.read();if(first.done)throw Error('Empty model archive');
