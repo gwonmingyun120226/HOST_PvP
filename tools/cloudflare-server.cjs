@@ -12,6 +12,7 @@ const engine=part("const http=","let staticHandler;")
  .replace("const rooms=new Map(), port=Number(process.env.PORT||8080);","const rooms=new Map();");
 const api=part("if(req.method==='GET'&&url.pathname==='/health')","let previous=now()")
  .replace("if(serveStatic(req,res,url.pathname))return;","")
+ .replace("ok:true,version:34","ok:true,roomSocket:1,version:34")
  .replace("!!process.env.HOST_ASSET_ORIGIN","false").trim().replace(/\}\);$/, '');
 const step=part("let previous=now()",",50).unref()").replace("setInterval(()=>{","function step(){");
 fs.writeFileSync(base+'edge-engine.cjs',`
@@ -58,14 +59,48 @@ for(const [url,item] of Object.entries(routes)){
  large[url]={files,type:item.type,size:data.length};
  }
 }
+// Let browsers read static parts without invoking a Worker to assemble them.
+for(const [url,info] of Object.entries(large)){
+ if(!url.startsWith('/assets/model.'))continue;
+ const page=out+'index.html',html=fs.readFileSync(page,'utf8');
+ const tag='id="model-data"';
+ if(html.includes(tag))fs.writeFileSync(page,html.replace(tag,tag+' data-parts="'+info.files.length+'" data-bytes="'+info.size+'"'));
+}
 if(fs.existsSync(base+'sculpt'))fs.cpSync(base+'sculpt',out+'sculpt',{recursive:true});
 fs.writeFileSync(base+'worker.mjs',`
 import instance from './edge-engine.cjs';
 import {DurableObject} from 'cloudflare:workers';
 const large=${JSON.stringify(large)};
+function openRoomSocket(request,handle){
+ const url=new URL(request.url);
+ if(request.headers.get('Upgrade')?.toLowerCase()!=='websocket'||request.headers.get('Origin')!==url.origin)
+  return new Response('WebSocket required',{status:403});
+ const [client,server]=Object.values(new WebSocketPair());
+ server.accept();
+ let busy=false,closed=false;
+ const idle=setTimeout(()=>{if(!closed)server.close(1000,'idle')},15000);
+ server.addEventListener('close',()=>{closed=true;clearTimeout(idle);try{server.close()}catch{}});
+ server.addEventListener('message',async event=>{
+  if(closed)return;
+  if(busy||typeof event.data!=='string'||event.data.length>15000){
+   server.close(1008,'Invalid poll');return;
+  }
+  clearTimeout(idle);busy=true;
+  try{
+   const result=await handle(new Request(new URL('/api/poll',url),{method:'POST',body:event.data}));
+   const data=await result.text();
+   if(!closed)server.send(data);
+  }catch{if(!closed)server.close(1011,'Retry via HTTP')}
+  finally{busy=false}
+ });
+ return new Response(null,{status:101,webSocket:client});
+}
 export class Lobby extends DurableObject {
  constructor(ctx,env){super(ctx,env);this.handle=instance()}
- fetch(req){return this.handle(req)}
+ fetch(req){
+  if(new URL(req.url).pathname==='/api/socket')return openRoomSocket(req,this.handle);
+  return this.handle(req)
+ }
 }
 export default {async fetch(req,env){
  const u=new URL(req.url);
