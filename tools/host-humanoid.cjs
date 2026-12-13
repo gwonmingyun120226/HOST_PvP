@@ -26,15 +26,11 @@ function decodeHost42(buf,stage,angle,hipZ){
   
   if(stage===2){
    v[q]=x+.15;
-  }else{
-   const arm=smooth(.16,.255,Math.abs(x))*smooth(.45,.65,y)*(1-smooth(1.40,1.66,y));
-   if(arm>.01){v[q+6]=2;v[q+7]=arm}
-   else if(y<1.01){v[q+6]=1;v[q+7]=1-smooth(.78,1.01,y)}
   }
   for(let j=0;j<3;j++)rgb[4*i+j]=Math.round(Math.min(255,c[C*i+j]*(c instanceof Float32Array?255:1)));
   rgb[4*i+3]=0;
  }
- if(stage===2){
+ {
   // Flood connected surfaces below the shoulders and pelvis separately.
   // Signed weights encode which side owns the entire limb, including fingers.
   function limbs(cut,fade,arms){
@@ -55,13 +51,74 @@ function decodeHost42(buf,stage,angle,hipZ){
    for(let i=0;i<N;i++){
     const q=i*8;if(v[q+1]>=cut)continue;
     const [x,z,count]=stats.get(root(i));
-    if(arms?z/count>.39:Math.abs(z/count)<.32&&count>1000){
+    if(stage===1?(arms?Math.abs(x/count)>.20:count>3000):(arms?z/count>.39:Math.abs(z/count)<.32&&count>1000)){
      v[q+(arms?6:7)]=Math.sign(x)*(1-smooth(fade,cut,v[q+1]));
     }
    }
   }
-  limbs(1.31,1.01,true);
-  limbs(.72,.47,false);
+  if(stage===2){
+   limbs(1.31,1.01,true);
+   limbs(.72,.47,false);
+  }else{
+   limbs(1.205,.79,true);
+   limbs(.79,.59,false);
+   for(let q=0;q<v.length;q+=8){
+    let x=v[q],y=v[q+1],z=v[q+2],arm=v[q+6],leg=v[q+7];
+    const a=Math.abs(arm),left=leg<0;
+    // Realign each ankle in its own rest frame, keeping the toes attached.
+    if(y<1.04 && !arm && (leg || y>=.79 || Math.abs(x)<.19)){
+     const f=1-smooth(.63,1.04,y);
+     const angle=-1.04*f+(left?.74:0)*(1-smooth(.14,.38,y));
+     let dx=x,dz=z;
+     if(left){
+      const toe=1-smooth(.14,.38,y);
+      dx+=.09*toe;dz-=.135*toe;
+      x=dx*Math.cos(angle)+dz*Math.sin(angle)-.162*toe;
+      z=dz*Math.cos(angle)-dx*Math.sin(angle)-.014*toe;
+      y-=.061*(1-smooth(.13,.73,y));
+     }else{
+      x=dx*Math.cos(angle)+dz*Math.sin(angle);
+      z=dz*Math.cos(angle)-dx*Math.sin(angle);
+     }
+     const sideWeight=2*smooth(-.10,.10,x)-1;
+     v[q+7]=(leg?Math.sign(leg)+(sideWeight-Math.sign(leg))*smooth(.68,.78,y):sideWeight)*(1-smooth(.74,.98,y));
+    }
+    if(a){
+     z-=arm*(arm>0?.17:.12);
+     y+=(arm>0?.066:-.076)*a;
+     x+=arm*.019;
+    }
+    // Center the cranium, shorten the projecting jaw and blend into the neck.
+    const head=smooth(1.49,1.73,y),face=smooth(.13,.30,z)*smooth(1.50,1.60,y);
+    x+=.05*head;
+    z-=.058*head+.063*face*(1-smooth(1.60,1.74,y));
+    y+=.016*face*(1-smooth(1.61,1.73,y));
+    if(y>1.54){
+     const mask=smooth(1.54,1.64,y);
+     const g=(u,w)=>Math.exp(-u*u-w*w);
+     const radius=.098-.026*(1-smooth(1.60,1.71,y));
+     const h=(y-1.718)/.148;
+     const depth=.103+.02*smooth(1.61,1.74,y);
+     const dz=z-.104;
+     const r=Math.sqrt((x/radius)**2+(dz/depth)**2+h*h);
+     const scale=1+mask*.87*(1/Math.max(.62,r)-1);
+     x*=scale;z=.104+dz*scale;y=1.718+(y-1.718)*scale;
+     const front=mask*smooth(.116,.179,z);
+     const u=Math.abs(x),eye=g((u-.042)/.025,(y-1.726)/.016);
+     const ridge=g((u-.045)/.04,(y-1.747-.14*u)/.014);
+     const nose=g(x/.016,(y-1.701)/.039)+.6*g(x/.02,(y-1.689)/.014);
+     const lips=g(x/.047,(y-1.656-.15*u)/.009);
+     const chin=g(x/.038,(y-1.634)/.023);
+     z+=front*(.026*nose-.016*eye+.008*ridge-.011*lips+.012*chin);
+     for(let j=0;j<3;j++){
+      const k=q/2+j;
+      const shade=1-front*(.84*eye+.68*lips+.14);
+      rgb[k]=Math.min(255,Math.max(0,rgb[k]*shade));
+     }
+    }
+    v[q]=x;v[q+1]=Math.max(.004,y);v[q+2]=z;
+   }
+  }
  }
  for(let t=0;t<idx.length;t+=3){
   const A=8*idx[t],B=8*idx[t+1],D=8*idx[t+2];
@@ -96,10 +153,11 @@ function patch(src,models){
  replace('bioPos=pos;', 'bioPos=pos;skinColor=vec4(hostColor.rgb,1.-hostColor.a);');
  replace('in vec3 wp,wn,local,bioPos;', 'in vec4 skinColor;in vec3 wp,wn,local,bioPos;');
  replace('vec4 b=base;', 'vec4 b=base;if(skinColor.a>.5)b.rgb=pow(skinColor.rgb,vec3(2.2));');
- replace('if(beastModeV375==4){',`if(skinColor.a>.5 && creatureMotion.x==2.){
+ replace('if(beastModeV375==4){',`if(skinColor.a>.5 && creatureMotion.x>=1. && creatureMotion.x<=2.){
+  bool human=creatureMotion.x==1.;
   // Continuous blends prevent the old per-vertex limb switches across the face.
   float y=pos.y,side=step(0.,uv.x+uv.y);
-  float tail=smoothstep(.265,.415,-pos.z)*smoothstep(.34,.48,y)*(1.-smoothstep(.99,1.24,y));
+  float tail=human?0.:smoothstep(.265,.415,-pos.z)*smoothstep(.34,.48,y)*(1.-smoothstep(.99,1.24,y));
   float t=smoothstep(.29,.86,-pos.z),wave=creatureMotion.w*2.3-3.1*t;
   float turn=t*(.12*sin(wave)+clamp(creatureMotion.z,0.,1.)*.16*sin(creatureMotion.y-2.8*t)+bodyPose.y*.21);
   mat2 R=mat2(cos(turn),sin(turn),-sin(turn),cos(turn));
@@ -108,18 +166,18 @@ function patch(src,models){
    mat4 body=mixRigV26(root,rigBonesV26[2],smoothstep(.92,1.12,y));
    body=mixRigV26(body,rigBonesV26[3],smoothstep(1.1,1.28,y));
    body=mixRigV26(body,rigBonesV26[4],smoothstep(1.25,1.42,y));
-   float head=smoothstep(1.36,1.53,y)*smoothstep(.23,.49,pos.z);
+   float head=human?smoothstep(1.53,1.67,y):smoothstep(1.36,1.53,y)*smoothstep(.23,.49,pos.z);
    body=mixRigV26(body,rigBonesV26[5],max(head,smoothstep(1.43,1.64,y)));
    body=mixRigV26(body,rigBonesV26[6],max(head,smoothstep(1.57,1.76,y)));
    if(abs(uv.x)>0.){
     mat4 arm=mixRigV26(rigBonesV26[8],rigBonesV26[12],side);
-    arm=mixRigV26(arm,mixRigV26(rigBonesV26[9],rigBonesV26[13],side),1.-smoothstep(1.03,1.32,y));
+    arm=mixRigV26(arm,mixRigV26(rigBonesV26[9],rigBonesV26[13],side),1.-smoothstep(human?.93:1.03,human?1.17:1.32,y));
     arm=mixRigV26(arm,mixRigV26(rigBonesV26[10],rigBonesV26[14],side),.55*(1.-smoothstep(.59,.9,y)));
-    body=mixRigV26(body,arm,abs(uv.x)*.72);
+    body=mixRigV26(body,arm,abs(uv.x)*(human?1.:.72));
    }
    if(abs(uv.y)>0.){
     mat4 leg=mixRigV26(rigBonesV26[15],rigBonesV26[19],side);
-    leg=mixRigV26(leg,mixRigV26(rigBonesV26[16],rigBonesV26[20],side),1.-smoothstep(.34,.56,y));
+    leg=mixRigV26(leg,mixRigV26(rigBonesV26[16],rigBonesV26[20],side),1.-smoothstep(human?.41:.34,human?.64:.56,y));
     leg=mixRigV26(leg,mixRigV26(rigBonesV26[17],rigBonesV26[21],side),.58*(1.-smoothstep(.065,.285,y)));
     body=mixRigV26(body,leg,abs(uv.y));
    }
