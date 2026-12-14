@@ -297,7 +297,7 @@ function packageSource(source,out){
     const content=fs.readFileSync(path.join(source,name),'utf8');new vm.Script(content);write(path.join(out,name),content);
   }
   fs.copyFileSync(path.join(root,'engine','static-http.cjs'),path.join(out,'static-http.cjs'));
-  for(const name of ['warehouse-physics.js','movement.js','interior-layout.js','furniture-collision.js','equipment-state.js','seating.js','story-data.js']){const shared=path.join(source,'assets',name);if(fs.existsSync(shared))write(path.join(out,'assets',name),fs.readFileSync(shared));}
+  for(const name of ['hunt51.js','warehouse-physics.js','movement.js','interior-layout.js','furniture-collision.js','equipment-state.js','seating.js','story-data.js']){const shared=path.join(source,'assets',name);if(fs.existsSync(shared))write(path.join(out,'assets',name),fs.readFileSync(shared));}
   return {indexBytes:Buffer.byteLength(html),archivePacking,assets:Object.entries(routes).filter(([u])=>u.startsWith('/assets/')).map(([url,v])=>({url,bytes:v.gzipOnly?v.identityBytes:fs.statSync(path.join(pub,v.file)).size,wireBytes:fs.statSync(path.join(pub,v.gzip||v.file)).size,storedBytes:(v.gzipOnly?0:fs.statSync(path.join(pub,v.file)).size)+(v.gzip?fs.statSync(path.join(pub,v.gzip)).size:0)}))};
 }
 function rootInputs(){
