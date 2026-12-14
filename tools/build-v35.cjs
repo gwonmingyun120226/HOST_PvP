@@ -153,7 +153,22 @@ function validateCreaturePresentationV383(source){
   if(!v.every(Number.isFinite)||!obj.sc.every(Number.isFinite)||st>=3&&!obj.k.startsWith('beast375_'))throw Error('Presentation regression at '+st);
   const yawLimit=(st>=3?35:55)*Math.PI/180,down=(st>=3?30:35)*Math.PI/180,up=(st>=3?20:25)*Math.PI/180;
   for(const xy of [[0,0],[2,2],[4,0],[2,-2]]){ctx.viewP={x:xy[0],y:xy[1]};for(let i=0;i<60;i++){const look=vm.runInNewContext('testGaze()',ctx);if(Math.abs(look[0])>yawLimit+1e-8||look[1]<-down-1e-8||look[1]>up+1e-8||ctx.pose.heading!==0)throw Error('Neck limit or body heading regression '+st);}}
-  if(st>=3){if(obj.sc[1]*asset.beastHeightV384[st]>1.60-.34*duck+1e-8)throw Error('Ceiling envelope exceeded '+st);ctx.obj={k:'infected'+st,x:2,z:-6.5,sc:[.8,1,.8],pose:[duck],y:.20};vm.runInNewContext('selectInfectedLOD(obj)',ctx);if(ctx.obj.sc[1]*asset.beastHeightV384[st]+.20>1.60-.34*duck+1e-8)throw Error('Jump ceiling envelope exceeded '+st);}
+  if(st>=3){
+   // The ground-relative envelope includes the root drop, not just rest scale.
+   for(const original of [false,true]){
+    asset.crown46=original?{[st]:asset.beastHeightV384[st]}:{};
+    let standing;
+    for(const d of [0,duck])for(const jump of [0,.20,.65]){
+     const q=ctx.obj={k:'infected'+st,x:2,z:-6.5,pose:[d,0,0,1],motion:[st,1,1,0],y:jump};
+     vm.runInNewContext('selectInfectedLOD(obj)',ctx);
+     standing??=q.sc;
+     const top=q.y+q.sc[1]*(asset.beastHeightV384[st]-q.pose[2]);
+     if(!Number.isFinite(top)||top>1.76-.50*d+1e-8||q.y<0||q.y>jump+1e-8)throw Error('Ceiling envelope exceeded '+st);
+     if(q.sc.some((n,i)=>n!==standing[i])||!q.gazeV382.every(Number.isFinite))throw Error('Crouch scale or gaze regression '+st);
+     if(d===1&&(!q.pose[2]||Math.abs(q.gazeV382[1])<.15))throw Error('Missing crouch articulation '+st);
+    }
+   }
+  }
  }}
  console.log('V38.4 presentation regression: five stages, four gaze directions, neck limits, doorway and jump height caps passed');
 }
