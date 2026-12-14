@@ -6,145 +6,18 @@ function decodeHost42(buf,stage,angle,hipZ){
  const m=doc.meshes[0].primitives[0],a=m.attributes;
  function data(id){
   const x=doc.accessors[id],v=doc.bufferViews[x.bufferView],T=({5121:Uint8Array,5123:Uint16Array,5125:Uint32Array,5126:Float32Array})[x.componentType];
-  const n=({SCALAR:1,VEC3:3,VEC4:4})[x.type];
+  const n=({SCALAR:1,VEC2:2,VEC3:3,VEC4:4})[x.type];
   if(!T||!n||v.byteStride&&v.byteStride!==n*T.BYTES_PER_ELEMENT)throw Error('Unsupported layout');
   return new T(buf,end+8+(v.byteOffset||0)+(x.byteOffset||0),x.count*n);
  }
  const p=data(a.POSITION),c=data(a.COLOR_0),idx=data(m.indices),N=p.length/3,C=c.length/N;
  if(![3,4].includes(C)||idx.length%3||N<3)throw Error('Missing geometry');
- let lo=Infinity,hi=-Infinity;
- for(let i=1;i<p.length;i+=3){lo=Math.min(lo,p[i]);hi=Math.max(hi,p[i])}
- if(!(hi>lo))throw Error('Height');
- const k=(stage===1?1.86:1.9)/(hi-lo),cs=Math.cos(angle),sn=Math.sin(angle);
- const v=new Float32Array(N*8),rgb=new Uint8Array(N*4);
- const smooth=(l,h,x)=>{let t=Math.max(0,Math.min(1,(x-l)/(h-l)));return t*t*(3-2*t)};
+ const v=new Float32Array(N*8),rgb=new Uint8Array(c),weights=data(a._RIG);
+ if(weights.length!==2*N||C!==4)throw Error('HOST 44 invalid rig');
  for(let i=0;i<N;i++){
-  const q=i*8,X=p[i*3],Z=p[i*3+2],y=v[q+1]=(p[i*3+1]-lo)*k;
-  // Straighten the source lean and align the pelvis to the gameplay root.
-  const x=v[q]=(X*cs+Z*sn)*k-(stage===1?.19*(y-1.09):.13+.16*(y-1));
-  const z=v[q+2]=(Z*cs-X*sn-hipZ)*k;
-  
-  if(stage===2){
-   v[q]=x+.15;
-  }
-  for(let j=0;j<3;j++)rgb[4*i+j]=Math.round(Math.min(255,c[C*i+j]*(c instanceof Float32Array?255:1)));
-  rgb[4*i+3]=0;
- }
- {
-  // Flood connected surfaces below the shoulders and pelvis separately.
-  // Signed weights encode which side owns the entire limb, including fingers.
-  function limbs(cut,fade,arms){
-   const parent=Int32Array.from({length:N},(_,i)=>i);
-   function root(i){while(i!==parent[i]){parent[i]=parent[parent[i]];i=parent[i]}return i}
-   for(let j=0;j<idx.length;j+=3){
-    for(let r=0;r<3;r++){
-     const a=idx[j+r],b=idx[j+(r+1)%3];
-     if(v[a*8+1]<cut&&v[b*8+1]<cut)parent[root(a)]=root(b);
-    }
-   }
-   const stats=new Map();
-   for(let i=0;i<N;i++){
-    const q=i*8;if(v[q+1]>=cut)continue;
-    const id=root(i);if(!stats.has(id))stats.set(id,[0,0,0]);
-    const a=stats.get(id);a[0]+=v[q];a[1]+=v[q+2];a[2]++;
-   }
-   for(let i=0;i<N;i++){
-    const q=i*8;if(v[q+1]>=cut)continue;
-    const [x,z,count]=stats.get(root(i));
-    if(stage===1?(arms?Math.abs(x/count)>.20:count>3000):(arms?z/count>.39:Math.abs(z/count)<.32&&count>1000)){
-     v[q+(arms?6:7)]=Math.sign(x)*(1-smooth(fade,cut,v[q+1]));
-    }
-   }
-  }
-  if(stage===2){
-   limbs(1.31,.95,true);
-   limbs(.72,.47,false);
-  }else{
-   limbs(1.205,.79,true);
-   limbs(.79,.59,false);
-   for(let q=0;q<v.length;q+=8){
-    let x=v[q],y=v[q+1],z=v[q+2],arm=v[q+6],leg=v[q+7];
-    const a=Math.abs(arm),left=leg<0;
-    // Realign each ankle in its own rest frame, keeping the toes attached.
-    if(y<1.04 && !arm && (leg || y>=.79 || Math.abs(x)<.19)){
-     const f=1-smooth(.63,1.04,y);
-     const angle=-1.04*f+(left?.74:0)*(1-smooth(.14,.38,y));
-     let dx=x,dz=z;
-     if(left){
-      const toe=1-smooth(.14,.38,y);
-      dx+=.09*toe;dz-=.135*toe;
-      x=dx*Math.cos(angle)+dz*Math.sin(angle)-.162*toe;
-      z=dz*Math.cos(angle)-dx*Math.sin(angle)-.014*toe;
-      y-=.061*(1-smooth(.13,.73,y));
-     }else{
-      x=dx*Math.cos(angle)+dz*Math.sin(angle);
-      z=dz*Math.cos(angle)-dx*Math.sin(angle);
-     }
-     const sideWeight=2*smooth(-.10,.10,x)-1;
-     v[q+7]=(leg?Math.sign(leg)+(sideWeight-Math.sign(leg))*smooth(.61,.79,y):sideWeight)*(1-smooth(.74,.98,y));
-    }
-    if(a){
-     z-=arm*(arm>0?.17:.12);
-     y+=(arm>0?.066:-.076)*a;
-     x+=arm*.019;
-    }
-    // Center the cranium, shorten the projecting jaw and blend into the neck.
-    const head=smooth(1.49,1.73,y),face=smooth(.13,.30,z)*smooth(1.50,1.60,y);
-    x+=.05*head;
-    z-=.058*head+.063*face*(1-smooth(1.60,1.74,y));
-    y+=.016*face*(1-smooth(1.61,1.73,y));
-    if(y>1.54){
-     const mask=smooth(1.54,1.64,y);
-     const g=(u,w)=>Math.exp(-u*u-w*w);
-     const radius=.098-.026*(1-smooth(1.60,1.71,y));
-     const h=(y-1.718)/.148;
-     const depth=.103+.02*smooth(1.61,1.74,y);
-     const dz=z-.104;
-     const r=Math.sqrt((x/radius)**2+(dz/depth)**2+h*h);
-     const scale=1+mask*.87*(1/Math.max(.62,r)-1);
-     x*=scale;z=.104+dz*scale;y=1.718+(y-1.718)*scale;
-     const front=mask*smooth(.116,.179,z);
-     const u=Math.abs(x),eye=g((u-.042)/.025,(y-1.726)/.016);
-     const ridge=g((u-.045)/.04,(y-1.747-.14*u)/.014);
-     const nose=g(x/.016,(y-1.701)/.039)+.6*g(x/.02,(y-1.689)/.014);
-     const lips=g(x/.047,(y-1.656-.15*u)/.009);
-     const chin=g(x/.038,(y-1.634)/.023);
-     z+=front*(.026*nose-.016*eye+.008*ridge-.011*lips+.012*chin);
-     for(let j=0;j<3;j++){
-      const k=q/2+j;
-      const shade=1-front*(.84*eye+.68*lips+.14);
-      rgb[k]=Math.min(255,Math.max(0,rgb[k]*shade));
-     }
-    }
-    v[q]=x;v[q+1]=Math.max(.004,y);v[q+2]=z;
-   }
-  }
- }
- // Spread joint influence over adjacent triangles only. Keep close but separate surfaces independent.
- const colorMean=new Float32Array(N*4);
- const degree=new Float32Array(N),conductance=new Float32Array(idx.length),sum=new Float32Array(N*5);
- for(let j=0;j<idx.length;j++){if(idx[j]>=N)throw Error('Invalid index');const u=idx[j],w=idx[j%3===2?j-2:j+1];
-   const d2=(v[8*u]-v[8*w])**2+(v[8*u+1]-v[8*w+1])**2+(v[8*u+2]-v[8*w+2])**2;
-   degree[u]+=conductance[j]=1/Math.sqrt(1e-9+d2)}
- const passes=stage===1?6:18;
- for(let step=0;step<passes;step++){
-  sum.fill(0);
-  for(let j=0;j<idx.length;j+=3)for(let r=0;r<3;r++){
-   const f=conductance[j+r],dst=5*idx[j+r],src=idx[j+(r+1)%3];
-   sum[dst]+=f*v[8*src+6];sum[dst+1]+=f*v[8*src+7];
-   if(step<6)for(let c=0;c<3;c++)sum[dst+2+c]+=f*(step?colorMean[4*src+c]:rgb[4*src+c]);
-  }
-  for(let i=0;i<N;i++){
-   if(!degree[i])continue;
-   const q=i*8,d=i*5,f=1/degree[i];
-   for(let c=0;c<2;c++)if(stage===2||c===0)v[q+6+c]+=.61*(sum[d+c]*f-v[q+6+c]);
-   if(step<6)for(let c=0;c<3;c++){
-    const k=4*i+c;
-    if(!step)colorMean[k]=rgb[k];
-    colorMean[k]+=.62*(sum[d+c+2]*f-colorMean[k]);
-    if(step===5)rgb[k]=Math.min(255,Math.max(0,Math.round(rgb[k]+.58*(rgb[k]-colorMean[k]))));
-   }
-  }
+  rgb[i*4+3]=0; // Game shader uses inverted alpha as the vertex color flag.
+  v[8*i]=p[3*i];v[8*i+1]=p[3*i+1];v[8*i+2]=p[3*i+2];
+  v[8*i+6]=weights[2*i];v[8*i+7]=weights[2*i+1];
  }
  for(let t=0;t<idx.length;t+=3){
   const A=8*idx[t],B=8*idx[t+1],D=8*idx[t+2];
@@ -204,7 +77,7 @@ function patch(src,models){
   // Continuous blends prevent the old per-vertex limb switches across the face.
   float y=pos.y,side=step(0.,uv.x+uv.y);
   float tail=human?0.:smoothstep(.265,.415,-pos.z)*smoothstep(.34,.48,y)*(1.-smoothstep(.99,1.24,y));
-  float t=smoothstep(.29,.86,-pos.z),wave=creatureMotion.w*2.3-3.1*t;
+  float t=smoothstep(.28,1.28,-pos.z),wave=creatureMotion.w*2.3-3.1*t;
   float turn=t*(.12*sin(wave)+clamp(creatureMotion.z,0.,1.)*.16*sin(creatureMotion.y-2.8*t)+bodyPose.y*.21);
   mat2 R=mat2(cos(turn),sin(turn),-sin(turn),cos(turn));
   if(rigActiveV26==1){
@@ -212,7 +85,7 @@ function patch(src,models){
    mat4 body=mixRigV26(root,rigBonesV26[2],smoothstep(.92,1.12,y));
    body=mixRigV26(body,rigBonesV26[3],smoothstep(1.1,1.28,y));
    body=mixRigV26(body,rigBonesV26[4],smoothstep(1.25,1.42,y));
-   float head=human?smoothstep(1.53,1.67,y):smoothstep(1.31,1.57,y)*smoothstep(.18,.56,pos.z);
+   float head=human?smoothstep(1.52,1.61,y):smoothstep(1.31,1.57,y)*smoothstep(.18,.56,pos.z);
    body=mixRigV26(body,rigBonesV26[5],max(head,smoothstep(1.43,1.64,y)));
    body=mixRigV26(body,rigBonesV26[6],max(head,smoothstep(1.57,1.76,y)));
    if(abs(uv.x)>0.){
@@ -226,10 +99,8 @@ function patch(src,models){
    }
    if(abs(uv.y)>0.){
     mat4 leg=mixRigV26(rigBonesV26[15],rigBonesV26[19],side);
-    leg=mixRigV26(leg,mixRigV26(rigBonesV26[16],rigBonesV26[20],side),1.-smoothstep(human?.41:.34,human?.64:.56,y));
+    leg=mixRigV26(leg,mixRigV26(rigBonesV26[16],rigBonesV26[20],side),1.-smoothstep(.43,.66,y));
     leg=mixRigV26(leg,mixRigV26(rigBonesV26[17],rigBonesV26[21],side),.58*(1.-smoothstep(.065,.285,y)));
-    vec3 rest=human?vec3(0.):vec3(0.,-.18,(side-.5)*.32+.07);
-    leg[3].xyz+=(mat3(root)-mat3(leg))*rest;
     body=mixRigV26(body,leg,abs(uv.y));
    }
    body=mixRigV26(body,root,tail);
