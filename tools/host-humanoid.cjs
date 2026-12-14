@@ -57,7 +57,7 @@ function decodeHost42(buf,stage,angle,hipZ){
    }
   }
   if(stage===2){
-   limbs(1.31,1.01,true);
+   limbs(1.31,.95,true);
    limbs(.72,.47,false);
   }else{
    limbs(1.205,.79,true);
@@ -81,7 +81,7 @@ function decodeHost42(buf,stage,angle,hipZ){
       z=dz*Math.cos(angle)-dx*Math.sin(angle);
      }
      const sideWeight=2*smooth(-.10,.10,x)-1;
-     v[q+7]=(leg?Math.sign(leg)+(sideWeight-Math.sign(leg))*smooth(.68,.78,y):sideWeight)*(1-smooth(.74,.98,y));
+     v[q+7]=(leg?Math.sign(leg)+(sideWeight-Math.sign(leg))*smooth(.61,.79,y):sideWeight)*(1-smooth(.74,.98,y));
     }
     if(a){
      z-=arm*(arm>0?.17:.12);
@@ -120,6 +120,32 @@ function decodeHost42(buf,stage,angle,hipZ){
    }
   }
  }
+ // Spread joint influence over adjacent triangles only. Keep close but separate surfaces independent.
+ const colorMean=new Float32Array(N*4);
+ const degree=new Float32Array(N),conductance=new Float32Array(idx.length),sum=new Float32Array(N*5);
+ for(let j=0;j<idx.length;j++){if(idx[j]>=N)throw Error('Invalid index');const u=idx[j],w=idx[j%3===2?j-2:j+1];
+   const d2=(v[8*u]-v[8*w])**2+(v[8*u+1]-v[8*w+1])**2+(v[8*u+2]-v[8*w+2])**2;
+   degree[u]+=conductance[j]=1/Math.sqrt(1e-9+d2)}
+ const passes=stage===1?6:18;
+ for(let step=0;step<passes;step++){
+  sum.fill(0);
+  for(let j=0;j<idx.length;j+=3)for(let r=0;r<3;r++){
+   const f=conductance[j+r],dst=5*idx[j+r],src=idx[j+(r+1)%3];
+   sum[dst]+=f*v[8*src+6];sum[dst+1]+=f*v[8*src+7];
+   if(step<6)for(let c=0;c<3;c++)sum[dst+2+c]+=f*(step?colorMean[4*src+c]:rgb[4*src+c]);
+  }
+  for(let i=0;i<N;i++){
+   if(!degree[i])continue;
+   const q=i*8,d=i*5,f=1/degree[i];
+   for(let c=0;c<2;c++)if(stage===2||c===0)v[q+6+c]+=.61*(sum[d+c]*f-v[q+6+c]);
+   if(step<6)for(let c=0;c<3;c++){
+    const k=4*i+c;
+    if(!step)colorMean[k]=rgb[k];
+    colorMean[k]+=.62*(sum[d+c+2]*f-colorMean[k]);
+    if(step===5)rgb[k]=Math.min(255,Math.max(0,Math.round(rgb[k]+.58*(rgb[k]-colorMean[k]))));
+   }
+  }
+ }
  for(let t=0;t<idx.length;t+=3){
   const A=8*idx[t],B=8*idx[t+1],D=8*idx[t+2];
   if(Math.max(A,B,D)>=v.length)throw Error('Index');
@@ -153,6 +179,26 @@ function patch(src,models){
  replace('bioPos=pos;', 'bioPos=pos;skinColor=vec4(hostColor.rgb,1.-hostColor.a);');
  replace('in vec3 wp,wn,local,bioPos;', 'in vec4 skinColor;in vec3 wp,wn,local,bioPos;');
  replace('vec4 b=base;', 'vec4 b=base;if(skinColor.a>.5)b.rgb=pow(skinColor.rgb,vec3(2.2));');
+ replace('float detailRough=0.;',`float hostRough=.58;
+ if(skinColor.a>.5){
+  // Rest-space tissue relief with a distance cutoff to prevent sparkling.
+  vec3 p=bioPos;float footprint=max(length(dFdx(p)),length(dFdy(p)));
+  float detail=1.-smoothstep(.003,.016,footprint);
+  float red=smoothstep(.018,.2,skinColor.r-skinColor.g);
+  float stria=noise3(p*vec3(79.,17.,63.));
+  float pore=noise3(p*154.);
+  float fold=noise3(p*vec3(21.,39.,25.));
+  float cavity=1.-smoothstep(.015,.10,abs(fold-.47));
+  float h=detail*(.0009*(pore-.5)+.0014*(stria-.5)-.00072*cavity);
+  vec3 dx=dFdx(wp),dy=dFdy(wp),tx=cross(dy,n),ty=cross(n,dx);
+  float det=dot(dx,tx);
+  vec3 grad=(tx*dFdx(h)+ty*dFdy(h))*sign(det)/max(abs(det),1.e-9);
+  n=normalize(n-grad*min(1.,.32/max(.001,length(grad))));
+  b.rgb*=1.+detail*(.21*(stria-.5)+.14*(pore-.5)-.18*cavity);
+  hostRough=clamp(.68-.29*red+detail*.13*(fold-.5),.33,.76);
+ }
+ float detailRough=0.;`);
+ replace('rr=mix(rr,clamp(.085+', 'if(skinColor.a>.5)rr=hostRough;rr=mix(rr,clamp(.085+');
  replace('if(beastModeV375==4){',`if(skinColor.a>.5 && creatureMotion.x>=1. && creatureMotion.x<=2.){
   bool human=creatureMotion.x==1.;
   // Continuous blends prevent the old per-vertex limb switches across the face.
@@ -166,19 +212,24 @@ function patch(src,models){
    mat4 body=mixRigV26(root,rigBonesV26[2],smoothstep(.92,1.12,y));
    body=mixRigV26(body,rigBonesV26[3],smoothstep(1.1,1.28,y));
    body=mixRigV26(body,rigBonesV26[4],smoothstep(1.25,1.42,y));
-   float head=human?smoothstep(1.53,1.67,y):smoothstep(1.36,1.53,y)*smoothstep(.23,.49,pos.z);
+   float head=human?smoothstep(1.53,1.67,y):smoothstep(1.31,1.57,y)*smoothstep(.18,.56,pos.z);
    body=mixRigV26(body,rigBonesV26[5],max(head,smoothstep(1.43,1.64,y)));
    body=mixRigV26(body,rigBonesV26[6],max(head,smoothstep(1.57,1.76,y)));
    if(abs(uv.x)>0.){
     mat4 arm=mixRigV26(rigBonesV26[8],rigBonesV26[12],side);
     arm=mixRigV26(arm,mixRigV26(rigBonesV26[9],rigBonesV26[13],side),1.-smoothstep(human?.93:1.03,human?1.17:1.32,y));
     arm=mixRigV26(arm,mixRigV26(rigBonesV26[10],rigBonesV26[14],side),.55*(1.-smoothstep(.59,.9,y)));
-    body=mixRigV26(body,arm,abs(uv.x)*(human?1.:.72));
+    // Move the rotation axis from the generic human shoulder to the forward socket.
+    vec3 offset=human?vec3(0.,-.065,.015):vec3(0.,-.13,.31);
+    arm[3].xyz+=(mat3(rigBonesV26[4])-mat3(arm))*offset;
+    body=mixRigV26(body,arm,abs(uv.x)*(human?.94:.69));
    }
    if(abs(uv.y)>0.){
     mat4 leg=mixRigV26(rigBonesV26[15],rigBonesV26[19],side);
     leg=mixRigV26(leg,mixRigV26(rigBonesV26[16],rigBonesV26[20],side),1.-smoothstep(human?.41:.34,human?.64:.56,y));
     leg=mixRigV26(leg,mixRigV26(rigBonesV26[17],rigBonesV26[21],side),.58*(1.-smoothstep(.065,.285,y)));
+    vec3 rest=human?vec3(0.):vec3(0.,-.18,(side-.5)*.32+.07);
+    leg[3].xyz+=(mat3(root)-mat3(leg))*rest;
     body=mixRigV26(body,leg,abs(uv.y));
    }
    body=mixRigV26(body,root,tail);
