@@ -218,12 +218,13 @@ function creatureVoiceV372(kind,level=1,pan=0,muffled=false,bearing=null){
  if(bearing!==null&&ctx.createPanner){const p=ctx.createPanner();p.panningModel='HRTF';p.distanceModel='inverse';p.rolloffFactor=0;p.positionX.value=Math.sin(bearing);p.positionY.value=-.18;p.positionZ.value=-Math.cos(bearing);compressor.connect(p);p.connect(ctx.destination);}else if(ctx.createStereoPanner){const p=ctx.createStereoPanner();p.pan.value=Math.max(-1,Math.min(1,pan));compressor.connect(p);p.connect(ctx.destination);}else compressor.connect(ctx.destination);
  gain.gain.setValueAtTime(.0001,t);gain.gain.linearRampToValueAtTime(level*(kind==='scare'?.32:kind==='roar'?.24:kind==='breath'?.075:kind==='scrape'?.055:kind==='wet'?.065:.13),t+(kind==='breath'?.20:.018));gain.gain.exponentialRampToValueAtTime(.0001,t+dur);
  if(!creatureNoiseV372||creatureNoiseV372.sampleRate!==ctx.sampleRate){const b=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*2),ctx.sampleRate),x=b.getChannelData(0);let last=0;for(let i=0;i<x.length;i++){last=.76*last+.24*(Math.random()*2-1);x[i]=last*2.8;}creatureNoiseV372=b;}
- const src=ctx.createBufferSource();src.buffer=creatureNoiseV372;src.playbackRate.value=.84+Math.random()*.22;
+ const src=ctx.createBufferSource();src.buffer=creatureNoiseV372;const voice47=[1.23,1.08,.94,.78,.65][stage]||1;
+ src.playbackRate.value=(.94+Math.random()*.10)*voice47;
  for(const [freq,Q,g] of kind==='breath'?[[210,1.4,.60],[780,2.3,.44],[1650,2,.20]]:kind==='joint'?[[380,2,.65],[1900,4,.43]]:kind==='step'?[[95,1.2,.8],[620,2,.32]]:kind==='scrape'?[[1100,2.2,.52],[2800,3,.40]]:kind==='wet'?[[160,1.4,.7],[560,3,.6],[1250,2,.25]]:[[130,1.7,.7],[480,2.8,.63],[1150,3.4,.42]]){
- const filter=ctx.createBiquadFilter(),mix=ctx.createGain();filter.type='bandpass';filter.frequency.value=freq;filter.Q.value=Q;mix.gain.value=g;src.connect(filter);filter.connect(mix);mix.connect(gain);
+ const filter=ctx.createBiquadFilter(),mix=ctx.createGain();filter.type='bandpass';filter.frequency.value=freq*voice47;filter.Q.value=Q;mix.gain.value=g;src.connect(filter);filter.connect(mix);mix.connect(gain);
  }
  src.start(t,Math.random()*.30);src.stop(t+dur);
- if(kind==='roar'||kind==='scare'){const o=ctx.createOscillator(),g=ctx.createGain(),f=ctx.createBiquadFilter();o.type='triangle';o.frequency.setValueAtTime(79+stage*5,t);o.frequency.exponentialRampToValueAtTime(39,t+dur);f.type='lowpass';f.frequency.value=210;g.gain.value=.22;o.connect(f);f.connect(g);g.connect(gain);o.start(t);o.stop(t+dur);}
+ if(kind==='roar'||kind==='scare'){const o=ctx.createOscillator(),g=ctx.createGain(),f=ctx.createBiquadFilter();o.type=['triangle','sawtooth','triangle','square','sawtooth'][stage]||'triangle';o.frequency.setValueAtTime([139,116,94,78,62][stage],t);o.frequency.exponentialRampToValueAtTime([86,104,71,60,53][stage],t+dur*.31);o.frequency.exponentialRampToValueAtTime([61,52,43,36,31][stage],t+dur);f.type='lowpass';f.frequency.value=210;g.gain.value=.22;o.connect(f);f.connect(g);g.connect(gain);o.start(t);o.stop(t+dur);}
  }catch(e){console.warn('Creature audio fallback',e);}
 }
 function toneSfx(k){if(extraSfx(k))return;if(k==='roar'){creatureVoiceV372('roar');}else if(k==='hit'){beep(140,36,.33,.11,0,'triangle');}else if(k==='stun'){beep(700,100,.17,.035,0,'triangle');}else if(k==='success'){[220,330,440].forEach((f,i)=>beep(f,f,.22,.035,i*.14));}else if(k==='alarm'){beep(320,180,.28,.025);beep(320,180,.28,.025,.38);}else beep(440,210,.10,.018);}
@@ -289,13 +290,13 @@ function ambientTick(dt){
  if(level<=.01){m.audioGaitV385=null;return;}
  const muffled=!clearLine(p.f,p.x,p.y,m.x,m.y);level*=muffled?.45:1;
  const quad=stage>=2,walking=m.moving>.15&&!m.stun,chase=quad&&walking&&(!muffled&&!hidden&&d<13||m.dash>0);
- const clock=performance.now()/1000,breathCycle=Math.floor(clock*2.5/TAU);
- if(quad){if(m.breathCycleV385!==breathCycle){m.breathCycleV385=breathCycle;creatureVoiceV372('breath',level*(chase?1.2:1),pan,muffled,bearing);}
- if(walking){const phase=(m.gait||0)/TAU,old=m.audioGaitV385;
- if(old!==null&&old!==undefined&&phase>=old&&phase-old<1){for(let k=0;k<4;k++){const front=k<2,injured=k===1&&!chase,offset=(k%2)*.5+(front?0:chase?.48:.40)+(injured?.065:0);
+ const clock=performance.now()/1000,breathCycle=Math.floor(clock*[2.9,2.7,2.5,2.22,1.98][stage]/TAU);
+ if(m.breathCycleV385!==breathCycle){m.breathCycleV385=breathCycle;creatureVoiceV372('breath',level*(chase?1.2:1),pan,muffled,bearing);}
+ if(quad){if(walking){const phase=(m.gait||0)/TAU,old=m.audioGaitV385;
+ if(old!==null&&old!==undefined&&phase>=old&&phase-old<1){for(let k=0;k<(stage===4?6:4);k++){const front=k<2,fast=chase||m.moving>.94,injured=k===1&&!fast,offset=(k%2)*(fast?.145:.5)+(front?0:stage===4?(k<4?(fast?.28:.5):(fast?.54:0)):(fast?.53:.38));
  if(Math.floor(phase+offset)>Math.floor(old+offset)){creatureVoiceV372('step',level*(front?1:.72),pan,muffled,bearing);if(injured)creatureVoiceV372('scrape',level*.75,pan,muffled,bearing);if(front)creatureVoiceV372('wet',level*.62,pan,muffled,bearing);}}}m.audioGaitV385=phase;
  }else m.audioGaitV385=null;
- }else{m.breathCDV372=(m.breathCDV372||0)-dt;if(m.breathCDV372<=0){m.breathCDV372=2.4+Math.random()*.6;creatureVoiceV372('breath',level,pan,muffled,bearing);}if(walking){m.stepCD=(m.stepCD||0)-dt;if(m.stepCD<=0){m.stepCD=.43;creatureVoiceV372('step',level,pan,muffled,bearing);}}}
+ }else{if(walking){m.stepCD=(m.stepCD||0)-dt;if(m.stepCD<=0){m.stepCD=.43;creatureVoiceV372('step',level,pan,muffled,bearing);}}}
 }
 function setupArena(){hunterBoost=hunterCD=arenaAttackCD=0;let n=mode==='hunter'?4:3;for(let i=0;i<n;i++)squad.push({id:i+1,f:0,x:9.5+i*.52,y:6.5+(i%2?.42:-.42),life:2,heading:0,gait:0,moving:0,carry:null,route:[],repath:0,lift:0,immune:0,out:false,escaped:false});if(mode==='hunter'){p.f=m.f;p.x=m.x;p.y=m.y;p.a=0;p.life=2;}arenaNotice='AI 동료가 잠금장치와 백신 재료를 확보합니다.';say(mode==='hunter'?'감염체 역할 · E 공격 · SPACE 점프 · T 능력':'생존자 역할 · AI 동료 3명과 협력');}
 function walkableBot(f,x,y){let r=rings[f];if(crateWallV34(r,x,y))return false;if(y<0||y>=13)return false;let t=r.grid[Math.floor(y)][Math.floor(wrap(x,r.size))];return t===0||t===4;}
