@@ -24,10 +24,28 @@ void skinV26(vec3 p,vec3 n,float g,float w,float st,out vec3 P,out vec3 N){
  }
  P=(A*vec4(p,1.)).xyz;N=normalize(mat3(A)*n);
 }
+// A walking diagonal pair transitions into a staggered bound. Keep the
+// contact path linear, then ease the paw back with a smooth clearance arc.
+vec2 paw46(float phase,int k,float lag,float run,float motion,float reach){
+ float side=float(k%2)*mix(.5,.145,run);
+ float u=fract(phase/6.2831853+side+lag);
+ float stance=mix(.68,.385,run);
+ float swing=clamp((u-stance)/(1.-stance),0.,1.);
+ float path=u<stance?1.-2.*u/stance:2.*smoothstep(0.,1.,swing)-1.;
+ float arc=sin(3.14159265*swing);
+ float effort=motion*(1.-.48*bodyPose.x);
+ return effort*vec2((.095+.122*run)*arc*arc,reach*(1.+.67*run)*path);
+}
+float root46(float phase,float motion,float run){
+ float idle=.005*sin(creatureMotion.w*2.25)*(1.-motion);
+ float walk=.015*motion*sin(2.*phase);
+ float bound=-.038+.055*sin(phase-1.)+.021*sin(2.*phase+.3);
+ return mix(walk,bound,run)+(idle-bodyPose.z);
+}
 void main(){float yawV359=instanceModeV359==1?instanceOriginYawV359.w:ry;vec3 originV359=instanceModeV359==1?instanceOriginYawV359.xyz:origin;vec3 scaleV359=instanceModeV359==1?instanceScaleV359:scale;float c=cos(yawV359),s=sin(yawV359);vec3 animated=pos;vec3 animN=norm;bioPos=pos;if(beastModeV375==4){
  // V41.3: actual Stage 4 rest-pose vertices and separately weighted leg chains.
  vec3 r=pos/1.65+vec3(0.,.09,0.);float motion=clamp(creatureMotion.z,0.,1.),phase=creatureMotion.y,run=clamp(bodyPose.w,0.,1.)*motion;
- float bob=.019*sin(phase*2.)*motion+.006*sin(creatureMotion.w*2.2)*(1.-motion);
+ float bob=root46(phase,motion,run);
  vec3 result=pos+vec3(0.,bob,0.),nn=norm;vec2 accumulated=vec2(0.),normalDelta=vec2(0.);
  for(int k=0;k<6;k++){
    float w=k<4?tripoRigV413[clamp(k,0,3)]:tripoTailV413[clamp(k-4,0,1)];if(w<.0001)continue;
@@ -36,8 +54,8 @@ void main(){float yawV359=instanceModeV359==1?instanceOriginYawV359.w:ry;vec3 or
    vec2 B=front?vec2(.215,.35):middle?vec2(.225,.10):vec2(.28,-.18);
    vec2 C=front?vec2(.10,.36):middle?vec2(.10,.08):vec2(.10,-.33);
    A=(A-vec2(.09,0.))*1.65;B=(B-vec2(.09,0.))*1.65;C=(C-vec2(.09,0.))*1.65;
-   float u=fract(phase/6.2831853+float(k%2)*.5+(middle?.5:0.)),stance=mix(.69,.52,run),v=clamp((u-stance)/(1.-stance),0.,1.);
-   float stride=(.155+.075*run)*motion,travel=u<stance?stride*(1.-2.*u/stance):stride*(-1.+2.*v*v*(3.-2.*v)),lift=u<stance?0.:(.10+.065*run)*sin(3.14159265*v)*motion;
+   vec2 paw=paw46(phase,k,middle?mix(.50,.28,run):front?0.:mix(0.,.54,run),run,motion,.155);
+   float lift=paw.x,travel=paw.y;
    vec2 AA=A+vec2(bob,0.),CC=C+vec2(lift,travel);
    float L1=length(B-A),L2=length(C-B),D=clamp(length(CC-AA),abs(L1-L2)+.0001,L1+L2-.0001);
    vec2 axis=normalize(CC-AA+vec2(.000001,0.));CC=AA+axis*D;
@@ -56,7 +74,7 @@ void main(){float yawV359=instanceModeV359==1?instanceOriginYawV359.w:ry;vec3 or
  // Progressive tail articulation: root stays at the pelvis; wave grows down its unfolded arc.
  float f=smoothstep(.30,.64,-r.z),tw=(1.-smoothstep(.075,.14,abs(r.x)))*smoothstep(.27,.38,-r.z),tailBend=tw*f*f;
  float tailPhase=phase*.68-f*4.5+creatureMotion.w*.6;
- float sway=.12*(.3+.7*motion)*sin(tailPhase),lift=.052*(.4+.6*motion)*sin(tailPhase+.7);
+ float sway=(.12+.075*run)*(.3+.7*motion)*sin(tailPhase),lift=.052*(.4+.6*motion)*sin(tailPhase+.7);
  result.x+=sway*tailBend;result.y+=lift*tailBend;
  nn=normalize(nn+vec3(sway*.35*tw*f,0.,-lift*.2*tw*f));
  // Small lower-jaw movement from the source mouth region; head pitch and look remain blended.
@@ -64,7 +82,7 @@ void main(){float yawV359=instanceModeV359==1?instanceOriginYawV359.w:ry;vec3 or
  float ja=.025+.15*clamp(bodyPose.y,0.,1.);mat2 jm=mat2(cos(ja),sin(ja),-sin(ja),cos(ja));vec2 jh=vec2(.65-.09,.34)*1.65;
  result.yz=mix(result.yz,jh+jm*(result.yz-jh),jawW);nn=normalize(vec3(nn.x,mix(nn.yz,jm*nn.yz,jawW)));
  float hw=smoothstep(.20,.36,r.z)*smoothstep(.52,.68,r.y)*(1.-tw);
- vec3 pivot=vec3(.02,.66-.09,.25)*1.65,q=result-pivot;float pitch=gazeV382.y+.065*bodyPose.y,yaw=gazeV382.x;
+ vec3 pivot=vec3(.02,.66-.09,.25)*1.65;pivot.y+=bob;vec3 q=result-pivot;float pitch=gazeV382.y+.065*bodyPose.y,yaw=gazeV382.x;
  mat2 pm=mat2(cos(pitch),sin(pitch),-sin(pitch),cos(pitch)),ym=mat2(cos(yaw),sin(yaw),-sin(yaw),cos(yaw));vec3 nq=nn;
  q.yz=pm*q.yz;q.xz=ym*q.xz;nq.yz=pm*nq.yz;nq.xz=ym*nq.xz;
  result=mix(result,pivot+q+vec3(0.,.013*bodyPose.y,.035*bodyPose.y),hw);nn=normalize(mix(nn,nq,hw));
@@ -72,7 +90,7 @@ void main(){float yawV359=instanceModeV359==1?instanceOriginYawV359.w:ry;vec3 or
 }else if(beastModeV375==3){
  // V41.3: actual Stage 4 rest-pose vertices and separately weighted leg chains.
  vec3 r=pos/1.4+vec3(.17,0.,0.);float motion=clamp(creatureMotion.z,0.,1.),phase=creatureMotion.y,run=clamp(bodyPose.w,0.,1.)*motion;
- float bob=.019*sin(phase*2.)*motion+.006*sin(creatureMotion.w*2.2)*(1.-motion);
+ float bob=root46(phase,motion,run);
  vec3 result=pos+vec3(0.,bob,0.),nn=norm;vec2 accumulated=vec2(0.),normalDelta=vec2(0.);
  for(int k=0;k<4;k++){
    float w=tripoRigV413[k];if(w<.0001)continue;
@@ -82,9 +100,14 @@ void main(){float yawV359=instanceModeV359==1?instanceOriginYawV359.w:ry;vec3 or
    vec2 C=front?(side?vec2(.14,.277):vec2(.16,.28)):(side?vec2(.045,-.109):vec2(.09,-.194));
    A*=1.4;B*=1.4;C*=1.4;
    float lowerRest=front?(side?.073:.095):(side?0.:.052);
-   float u=fract(phase/6.2831853+float(k%2)*.5+(front?0.:mix(.38,.48,run))),stance=mix(.69,.52,run),v=clamp((u-stance)/(1.-stance),0.,1.);
-   float stride=(.155+.075*run)*motion,travel=u<stance?stride*(1.-2.*u/stance):stride*(-1.+2.*v*v*(3.-2.*v)),lift=u<stance?0.:(.10+.065*run)*sin(3.14159265*v)*motion;
-   vec2 AA=A+vec2(bob,0.),CC=C+vec2(lift-lowerRest*1.4,travel);
+   vec2 paw=paw46(phase,k,front?0.:mix(.38,.53,run),run,motion,.155);
+   float lift=paw.x,travel=paw.y;
+   // The imported paws start above the floor. Bind the lower chain to
+   // its grounded ankle before solving IK, including the skin below B.
+   vec2 bindPoint=pos.yz;
+   bindPoint.x-=lowerRest*1.4*(1.-smoothstep(C.x,B.x,pos.y));
+   C.x-=lowerRest*1.4;
+   vec2 AA=A+vec2(bob,0.),CC=C+vec2(lift,travel);
    float L1=length(B-A),L2=length(C-B),D=clamp(length(CC-AA),abs(L1-L2)+.0001,L1+L2-.0001);
    vec2 axis=normalize(CC-AA+vec2(.000001,0.));CC=AA+axis*D;
    float along=(L1*L1-L2*L2+D*D)/(2.*D),ht=sqrt(max(0.,L1*L1-along*along));
@@ -94,15 +117,15 @@ void main(){float yawV359=instanceModeV359==1?instanceOriginYawV359.w:ry;vec3 or
    float uc=dot(u0,u1),us=u0.x*u1.y-u0.y*u1.x,lc=dot(l0,l1),ls=l0.x*l1.y-l0.y*l1.x;
    mat2 UR=mat2(uc,us,-us,uc),LR=mat2(lc,ls,-ls,lc);
    float lower=1.-smoothstep(B.x-.065,B.x+.065,pos.y);
-   vec2 pp=mix(AA+UR*(pos.yz-A),BB+LR*(pos.yz-B),lower),pn=mix(UR*norm.yz,LR*norm.yz,lower);
-   float pad=1.-smoothstep(C.x+.012,C.x+.072,pos.y);pp=mix(pp,pos.yz+CC-C,pad);pn=mix(pn,norm.yz,pad);
+   vec2 pp=mix(AA+UR*(pos.yz-A),BB+LR*(bindPoint-B),lower),pn=mix(UR*norm.yz,LR*norm.yz,lower);
+   float pad=1.-smoothstep(C.x+.012,C.x+.072,bindPoint.x);pp=mix(pp,bindPoint+CC-C,pad);pn=mix(pn,norm.yz,pad);
    accumulated+=(pp-pos.yz-vec2(bob,0.))*w;normalDelta+=(pn-norm.yz)*w;
  }
  result.yz+=accumulated;nn=normalize(vec3(norm.x,norm.yz+normalDelta));
  // Progressive tail articulation: root stays at the pelvis; wave grows down its unfolded arc.
  float tw=tripoTailV413.x,f=tripoTailV413.y,tailBend=tw*f*f;
  float tailPhase=phase*.68-f*4.5+creatureMotion.w*.6;
- float sway=.12*(.3+.7*motion)*sin(tailPhase),lift=.052*(.4+.6*motion)*sin(tailPhase+.7);
+ float sway=(.12+.075*run)*(.3+.7*motion)*sin(tailPhase),lift=.052*(.4+.6*motion)*sin(tailPhase+.7);
  result.x+=sway*tailBend;result.y+=lift*tailBend;
  nn=normalize(nn+vec3(sway*.35*tw*f,0.,-lift*.2*tw*f));
  // Small lower-jaw movement from the source mouth region; head pitch and look remain blended.
@@ -110,7 +133,7 @@ void main(){float yawV359=instanceModeV359==1?instanceOriginYawV359.w:ry;vec3 or
  float ja=.025+.15*clamp(bodyPose.y,0.,1.);mat2 jm=mat2(cos(ja),sin(ja),-sin(ja),cos(ja));vec2 jh=vec2(.60,.34)*1.4;
  result.yz=mix(result.yz,jh+jm*(result.yz-jh),jawW);nn=normalize(vec3(nn.x,mix(nn.yz,jm*nn.yz,jawW)));
  float hw=smoothstep(.22,.39,r.z)*smoothstep(.40,.57,r.y)*(1.-tw);
- vec3 pivot=vec3(.02,.63,.23)*1.4,q=result-pivot;float pitch=gazeV382.y+.065*bodyPose.y,yaw=gazeV382.x;
+ vec3 pivot=vec3(.02,.63,.23)*1.4;pivot.y+=bob;vec3 q=result-pivot;float pitch=gazeV382.y+.065*bodyPose.y,yaw=gazeV382.x;
  mat2 pm=mat2(cos(pitch),sin(pitch),-sin(pitch),cos(pitch)),ym=mat2(cos(yaw),sin(yaw),-sin(yaw),cos(yaw));vec3 nq=nn;
  q.yz=pm*q.yz;q.xz=ym*q.xz;nq.yz=pm*nq.yz;nq.xz=ym*nq.xz;
  result=mix(result,pivot+q+vec3(0.,.013*bodyPose.y,.035*bodyPose.y),hw);nn=normalize(mix(nn,nq,hw));
@@ -119,7 +142,7 @@ void main(){float yawV359=instanceModeV359==1?instanceOriginYawV359.w:ry;vec3 or
  // V41.2: skin the actual Tripo rest vertices; UV remains independent.
  vec3 r=vec3(pos.z,pos.y,-pos.x)/1.70;
  float motion=clamp(creatureMotion.z,0.,1.),phase=creatureMotion.y,run=clamp(bodyPose.w,0.,1.)*motion;
- float bob=.014*sin(phase*2.)*motion+.004*sin(creatureMotion.w*2.4)*(1.-motion);
+ float bob=root46(phase,motion,run);
  float headW=smoothstep(.235,.36,r.x)*smoothstep(.255,.33,r.y);
  float tailW=(1.-smoothstep(-.39,-.19,r.x))*smoothstep(.135,.24,r.y)*(1.-smoothstep(.045,.095,abs(r.z)));
  vec3 result=pos+vec3(0,bob,0),nn=norm;
@@ -140,8 +163,8 @@ void main(){float yawV359=instanceModeV359==1?instanceOriginYawV359.w:ry;vec3 or
   if(nearLeg>best){
    best=nearLeg;
    vec2 A=A0.yx*1.70,B=B0.yx*1.70,C=C0.yx*1.70;
-   float u=fract(phase/6.2831853+float(k%2)*.5+(front?0.:mix(.36,.48,run))),stance=mix(.67,.49,run),v=clamp((u-stance)/(1.-stance),0.,1.);
-   float stride=(.18+.09*run)*motion,travel=u<stance?stride*(1.-2.*u/stance):stride*(-1.+2.*v*v*(3.-2.*v)),lift=u<stance?0.:(.12+.065*run)*sin(3.14159265*v)*motion;
+   vec2 paw=paw46(phase,k,front?0.:mix(.36,.52,run),run,motion,.18);
+   float lift=paw.x,travel=paw.y;
    vec2 AA=A+vec2(bob,0),CC=C+vec2(lift,travel);
    float L1=length(B-A),L2=length(C-B),D=clamp(length(CC-AA),abs(L1-L2)+.0001,L1+L2-.0001);
    vec2 axis=normalize(CC-AA+vec2(.000001,0));CC=AA+axis*D;
@@ -155,11 +178,11 @@ void main(){float yawV359=instanceModeV359==1?instanceOriginYawV359.w:ry;vec3 or
    vec2 pp=mix(AA+UR*(pos.yz-A),BB+LR*(pos.yz-B),lower);
    vec2 pn=mix(UR*norm.yz,LR*norm.yz,lower);
    float ground=1.-smoothstep(.025,.075,r.y);pp=mix(pp,pos.yz+CC-C,ground);pn=mix(pn,norm.yz,ground);
-   result=vec3(pos.x,mix(pos.y+bob,pp.x,nearLeg*motion),mix(pos.z,pp.y,nearLeg*motion));nn=normalize(vec3(norm.x,mix(norm.yz,pn,nearLeg*motion)));
+   result=vec3(pos.x,mix(pos.y+bob,pp.x,nearLeg*max(motion,bodyPose.x)),mix(pos.z,pp.y,nearLeg*max(motion,bodyPose.x)));nn=normalize(vec3(norm.x,mix(norm.yz,pn,nearLeg*max(motion,bodyPose.x))));
   }
  }
- result.x+=tailW*.11*sin(phase*.65+r.x*8.)*motion;
- vec3 pivot=vec3(0,.45,.24)*1.70,q=result-pivot;float pitch=gazeV382.y+.075*bodyPose.y,yaw=gazeV382.x;
+ result.x+=tailW*(.11+.065*run)*sin(phase*.65+r.x*8.)*motion;
+ vec3 pivot=vec3(0,.45,.24)*1.70;pivot.y+=bob;vec3 q=result-pivot;float pitch=gazeV382.y+.075*bodyPose.y,yaw=gazeV382.x;
  mat2 pm=mat2(cos(pitch),sin(pitch),-sin(pitch),cos(pitch)),ym=mat2(cos(yaw),sin(yaw),-sin(yaw),cos(yaw));
  vec3 nq=nn;q.yz=pm*q.yz;q.xz=ym*q.xz;nq.yz=pm*nq.yz;nq.xz=ym*nq.xz;
  result=mix(result,pivot+q+vec3(0,.014*bodyPose.y,.040*bodyPose.y),headW);nn=normalize(mix(nn,nq,headW));
@@ -168,13 +191,13 @@ void main(){float yawV359=instanceModeV359==1?instanceOriginYawV359.w:ry;vec3 or
  float st=clamp(creatureMotion.x,3.,5.),t=(st-3.)*.5,fore=st<3.5?1.03:st<4.5?.88:.85,rear=st<3.5?.74:st<4.5?.60:.65,fz=st<3.5?.39:st<4.5?.34:.42,rz=st<3.5?-.49:st<4.5?-.49:-.56,referenceHead=st<3.5?.81:st<4.5?.67:.80;
  float motion=clamp(creatureMotion.z,0.,1.),chase=clamp(bodyPose.w,0.,1.)*motion,phase=creatureMotion.y,group=floor(uv.x+.5);
  float idle=1.-smoothstep(.08,.45,motion),breathWave=.5+.5*sin(creatureMotion.w*2.5-1.570796);
- float b=(.018+.012*t)*sin(phase*2.)*motion-.095*chase+.015*motion*sin(phase);
+ float b=root46(phase,motion,chase);
  float breath=.018*idle*breathWave+.004*(1.-idle)*sin(creatureMotion.w*4.);
  if(group>=1.&&group<=8.){
   float k=mod(group-1.,4.),front=1.-step(1.5,k),side=mod(k,2.)<.5?-1.:1.;
   float h=mix(rear,fore,front),z=mix(rz,fz,front),ey=h*.52,ez=z+mix(.15,-.13,front),footZ=z+mix(-.13,.12,front);
   float injured=front*step(.5,side)*(1.-chase);
-  float u=fract(phase/6.2831853+mod(k,2.)*.5+(1.-front)*mix(.40,.48,chase)+injured*.065),stance=mix(.67,.46,chase)+injured*.055,v=clamp((u-stance)/(1.-stance),0.,1.);
+  float u=fract(phase/6.2831853+mod(k,2.)*mix(.5,.145,chase)+(1.-front)*mix(.40,.53,chase)+injured*.065),stance=mix(.67,.46,chase)+injured*.055,v=clamp((u-stance)/(1.-stance),0.,1.);
   float stride=(.19+.065*t+.12*chase)*motion*(1.-injured*.22),travel=u<stance?stride*(1.-2.*u/stance):stride*(-1.+2.*v*v*(3.-2.*v)),lift=u<stance?0.:(.13+.045*t+.07*chase)*sin(3.14159265*v)*motion*(1.-injured*.70);
   vec2 A=vec2(h,z),B=vec2(ey,ez),C=vec2(.09,footZ),AA=A+vec2(b-injured*.024*motion,0.),CC=C+vec2(lift,travel);
   float L1=length(B-A),L2=length(C-B),D=clamp(length(CC-AA),abs(L1-L2)+.001,L1+L2-.001);
@@ -1260,6 +1283,10 @@ async function initTripoStage3V412(stage=3){
  // Use uploaded creature at every LOD; Stage 5 display pedestal is excluded.
  for(let lod=0;lod<4;lod++){const tail=lod?'L'+lod:'';gpu['beast375_'+stage+tail]=mesh;gpu['infected'+stage+tail]=mesh;}
  asset.infectedLOD['beast375_'+stage]=asset.infectedLOD['infected'+stage]=Array(4).fill(renderIndices.length/3);
+ // Measure only indexed surfaces (the stage 5 display base is excluded).
+ let crown=0;
+ for(const index of renderIndices)crown=Math.max(crown,verts[8*index+1]);
+ (asset.crown46||={})[stage]=crown;
  asset.beastHeightV384[stage]=stage===5?1.43:stage===4?1.38:1.16;const info={vertices:p.length/3,triangles:renderIndices.length/3,textureMaps:3,rig:stage===5?'six source-matched two-bone chains; head and tail':'four source-matched two-bone chains; head and tail',...(rig?{unfoldedTailVertices:rig.tailVertices,tailLength:rig.sourceTailLength,tailTip:rig.tailTip,bounds:rig.bounds}: {})};if(stage===5){asset.tripoStage5V415={...info,legCounts:rig.legCounts,removedTriangles:rig.removedTriangles};}else if(stage===4)asset.tripoStage4V413=info;else asset.tripoStage3V412=info;console.info('HOST V41.6 Tripo original stage '+stage+' ready',info);
 }
 
@@ -1282,13 +1309,33 @@ for(let j=0;j<2;j++){let t=gl.createTexture();gl.activeTexture(gl.TEXTURE3);gl.b
 function cubePerspective(){let n=.035,f=65;return new Float32Array([1,0,0,0,0,1,0,0,0,0,(f+n)/(n-f),-1,0,0,2*f*n/(n-f),0]);}
 let infectedDetailLabel='',lodHistoryV28=new Map();
 const clampV383=(value,min,max)=>Math.max(min,Math.min(max,Number.isFinite(value)?value:0));
-function beastScaleV384(stage,duck=0,jump=0){
- const big=[1.58,1.77,1.96][stage-3],d=clampV383(duck,0,1),top=asset.beastHeightV384?.[stage]||1.65;
- // 1.94 m nominal corridor roof; leave clearance for beams and fixtures. Height is separate from length.
- const limit=Math.max(.40,1.60-.34*d-Math.max(0,jump||0));
- if((stage===3&&asset.tripoStage3V412)||(stage===4&&asset.tripoStage4V413)||(stage===5&&asset.tripoStage5V415)){const k=Math.min(big,limit/top);return [k*(1-.13*d),k,k*(1-.08*d)];}return [big*(1-.33*d),Math.min(big*(1-.31*d),limit/top),big*(1-.20*d)];
+function beastScaleV384(stage){
+ const big=[1.58,1.77,1.96][stage-3],top=asset.beastHeightV384?.[stage]||1.65;
+ const k=Math.min(big*1.10,1.76/top,1.76/(asset.crown46?.[stage]||top));
+ return asset.crown46?.[stage]?[k,k,k]:[big*1.10,k,big*1.10];
 }
-function selectInfectedLOD(o){if(!/^infected[1-5]$/.test(o.k))return;let base=o.k;if(/^infected[3-5]$/.test(base)){const beast='beast375_'+base[8];if(gpu[beast]){base=beast;o.sc=beastScaleV384(Number(base.slice(-1)),o.pose?.[0],o.y);}}let d=Math.hypot(delta(o.x,p.x,rings[p.f].size),o.z-(p.y-6.5)),key=p.f+':'+base+':'+quality+':'+mode,forced=!!scare||mode==='lab',level=lodV28(d,lodHistoryV28.get(key),quality,forced),model=level?base+'L'+level:base;lodHistoryV28.set(key,level);if(gpu[model]){o.k=model;infectedDetailLabel=(['HOST REMNANT','OSTEAL SHIFT','QUADRUPED HOST','CARAPACE GROWTH','APEX PARASITE'][Number(base.slice(-1))-1]||'HOST')+' · '+'LOD'+level+' · '+asset.infectedLOD[base][level].toLocaleString()+' tris';}}
+// pose.z carries vertical root displacement in mesh units, never a scale factor.
+function beastPosture46(o,st){
+ const sc=o.sc=beastScaleV384(st);
+ if(!o.pose||!o.motion)return;
+ const d=clampV383(o.pose[0],0,1),move=clampV383(o.motion[2],0,1);
+ const fast=Math.max(o.pose[3]||0,clampV383((move-.52)/.45,0,1));
+ const run=fast*move*(1-.74*d),phase=o.motion[1];
+ const height=(asset.crown46?.[st]||asset.beastHeightV384?.[st]||1.65)*sc[1];
+ const clearance=1.76-.50*d, jump=Math.max(0,o.y||0);
+ const fold=Math.min(.30*height,Math.max(.19*height*d,height+jump-clearance,0));
+ // Limit visual jump travel when the legs cannot flex any further.
+ o.y=Math.min(jump,Math.max(0,clearance-height+fold));
+ const crouch=Math.max(d,clampV383(fold/Math.max(.01,.24*height),0,1));
+ const neck=[.32,.36,.39][st-3]*sc[1];
+ const bow=Math.asin(Math.min(.62,(.56*fold+.035*crouch)/neck));
+ const [yaw,pitch]=o.gazeV382||[0,0];
+ const nod=.066*run*Math.sin(phase+.55);
+ const down=bow+nod-pitch*(1-.86*crouch);
+ o.gazeV382=[yaw*(1-.35*crouch),asset.crown46?.[st]?down:-down];
+ o.pose=[crouch,o.pose[1],fold/sc[1],fast*(1-.74*crouch)];
+}
+function selectInfectedLOD(o){if(!/^infected[1-5]$/.test(o.k))return;let base=o.k;if(/^infected[3-5]$/.test(base)){const beast='beast375_'+base[8];if(gpu[beast]){base=beast;beastPosture46(o,Number(base.slice(-1)));}}let d=Math.hypot(delta(o.x,p.x,rings[p.f].size),o.z-(p.y-6.5)),key=p.f+':'+base+':'+quality+':'+mode,forced=!!scare||mode==='lab',level=lodV28(d,lodHistoryV28.get(key),quality,forced),model=level?base+'L'+level:base;lodHistoryV28.set(key,level);if(gpu[model]){o.k=model;infectedDetailLabel=(['HOST REMNANT','OSTEAL SHIFT','QUADRUPED HOST','CARAPACE GROWTH','APEX PARASITE'][Number(base.slice(-1))-1]||'HOST')+' · '+'LOD'+level+' · '+asset.infectedLOD[base][level].toLocaleString()+' tris';}}
 function expandRackObjectsV34(objects,ring,nearX,nearY,forPicking){
  const out=[];
  for(const o of objects){
@@ -1422,7 +1469,14 @@ function shaftObjects(x,ride){let a=[];const o=(k,xx,y,z,sx,sy,sz)=>a.push({k,x:
 let animClock=0,labDuck=false;
 document.addEventListener("keydown",e=>{if(mode==="lab"&&started&&e.code==="KeyJ"&&!e.repeat){labDuck=!labDuck;say(labDuck?"감염체 숙이기 테스트":"감염체 일어서기 테스트");}});
 function doorDuck(o,ring){if(o.lift)return 1;let v=0;for(const a of ring.rooms){const dx=Math.abs(delta(o.x,a.doorX+.5,ring.size)),dy=Math.abs(o.y-(a.doorY+.5));let d=Math.max(dx*1.4,dy);v=Math.max(v,1-ease((d-.82)/1.38));}for(const x of ring.lifts){let d=Math.hypot(delta(o.x,x,ring.size),o.y-6.5);v=Math.max(v,1-ease((d-.75)/1.18));}return v;}
-function smoothPose(o,dt,remote=false){let a=o.pose;if(!a||a.f!==o.f||Math.abs(delta(o.x,a.x,rings[o.f].size))>5||Math.abs(o.y-a.y)>5)a=o.pose={f:o.f,x:o.x,y:o.y,heading:o.heading??o.a??0,gait:o.gait||0,move:0,duck:doorDuck(o,rings[o.f]),attack:0,jumpZ:o.jumpZ||0};let r=rings[o.f],k=1-Math.exp(-dt*19),kk=1-Math.exp(-dt*12);if(o===m){const target=stage>=2&&!o.stun&&(mode==='lab'?labWalk:(o.moving>.16||a.move>.16))?1:0;a.predatorV37=(a.predatorV37||0)+(target-(a.predatorV37||0))*(1-Math.exp(-dt*(target>0?3.2:4.5)));}a.x=remote?wrap(a.x+delta(o.x,a.x,r.size)*k,r.size):o.x;a.y=remote?a.y+(o.y-a.y)*k:o.y;a.heading+=delta(o.heading??o.a??0,a.heading,TAU)*k;a.gait+=( (o.gait||0)-a.gait)*k;a.move+=((o.stun>0?0:o.moving||0)-a.move)*kk;a.duck+=((mode==='lab'&&labDuck?1:doorDuck({...o,x:a.x,y:a.y},r))-a.duck)*(1-Math.exp(-dt*13));a.jumpZ+=( (o.jumpZ||0)-(a.jumpZ||0))*k;a.attack+=((o.wind>0?Math.min(1,Math.max(0,o.wind*4)):0)-a.attack)*(1-Math.exp(-dt*15));return a;}
+function smoothPose(o,dt,remote=false){let a=o.pose;if(!a||a.f!==o.f||Math.abs(delta(o.x,a.x,rings[o.f].size))>5||Math.abs(o.y-a.y)>5)a=o.pose={f:o.f,x:o.x,y:o.y,heading:o.heading??o.a??0,gait:o.gait||0,move:0,duck:doorDuck(o,rings[o.f]),attack:0,jumpZ:o.jumpZ||0};let r=rings[o.f],k=1-Math.exp(-dt*19),kk=1-Math.exp(-dt*12);if(o===m){const target=stage>=2&&!o.stun&&(mode==='lab'?labWalk:(o.moving>.16||a.move>.16))?1:0;a.predatorV37=(a.predatorV37||0)+(target-(a.predatorV37||0))*(1-Math.exp(-dt*(target>0?3.2:4.5)));}a.x=remote?wrap(a.x+delta(o.x,a.x,r.size)*k,r.size):o.x;a.y=remote?a.y+(o.y-a.y)*k:o.y;a.heading+=delta(o.heading??o.a??0,a.heading,TAU)*k;a.gait+=( (o.gait||0)-a.gait)*k;a.move+=((o.stun>0?0:o.moving||0)-a.move)*kk;const duckTarget=mode==='lab'&&labDuck?1:doorDuck({...o,x:a.x,y:a.y},r);
+ if(o===m&&stage>=2){
+  // Begin lowering before the shoulders cross the lintel. Recover more slowly.
+  const lead=mode==='lab'?0:.44*Math.min(1,a.move);
+  const ahead=lead?doorDuck({...o,x:a.x+lead*Math.cos(a.heading),y:a.y+lead*Math.sin(a.heading)},r):0;
+  const goal=Math.max(ahead,duckTarget);
+  a.duck+=(goal-a.duck)*(1-Math.exp(-dt*(goal>a.duck?19:8)));
+ }else a.duck+=(duckTarget-a.duck)*(1-Math.exp(-dt*13));a.jumpZ+=( (o.jumpZ||0)-(a.jumpZ||0))*k;a.attack+=((o.wind>0?Math.min(1,Math.max(0,o.wind*4)):0)-a.attack)*(1-Math.exp(-dt*15));return a;}
 
 function itemObjects(s,now=performance.now()/1000){let id=s.item,rot=s.rot||0,op=s.kind==='drawer'?ease(s.anims?.[s.itemSlot||0]||0)*drawerTravelV34(s.itemSlot||0):0,profile=s.kind==='drawer'?storageProfileV32(s):null,slot=s.itemSlot||0,offset=profile?profile.xs[slot]:0,depthOffset=profile?.type==='kitchen'?.015:0,slide=profile?.type==='kitchen'?0:op,y=profile?.type==='kitchen'?1.022:profile?(profile.ys[slot]-profile.height*.40)*.72+.025:.08,x=s.x+Math.sin(rot)*(slide+depthOffset)+Math.cos(rot)*offset,z=s.y-6.5+Math.cos(rot)*(slide+depthOffset)-Math.sin(rot)*offset,a=[];const q=(k,dx,dy,dz,w,h,d)=>a.push({k,x:x+dx*Math.cos(rot)+dz*Math.sin(rot),z:z-dx*Math.sin(rot)+dz*Math.cos(rot),y:y+dy,rot,sc:[w,h,d],pickSpot:s,pickItem:true});const types={key:['pickupKeyV34',.18,.022,.13],hammer:['pickupHammerV34',.15,.085,.23],crowbar:['pickupBarV34',.13,.045,.26],pistol:['pickupDeviceV34',.12,.075,.21],crossbow:['pickupCrossbowV34',.23,.075,.24],tranq:['pickupInjectorV34',.07,.065,.19],stab:['pickupInjectorV34',.075,.065,.17]};const [kind,w,h,d]=types[id]||['pickupCapsuleV34',.075,.075,.17];let progress=1;if(s.kind==='drawer')progress=Math.max(0,((s.anims?.[slot]||0)-.25)/.75);else if(s.kind==='floor'){if(s.revealItemV34!==s.item){s.revealItemV34=s.item;s.revealAtV34=now;}progress=Math.min(1,(now-s.revealAtV34)/.38);}const pose=revealPoseV34(progress);q(kind,0,h*.5+pose.rise,0,w*pose.scale,h*pose.scale,d*pose.scale);a[0].rot+=pose.turn;return a;}
 function monsterLiftOpen(l){return l.arrived?ease((l.t-(net?.entered?4.45:5))/1.05):1-ease(l.t/1.05);}
@@ -1443,7 +1497,7 @@ function render3D(){if(!asset||!scene.length)return;perfV28.savedDrawsV359=0;let
  // Head-only gaze. Body heading remains the locomotion/path heading.
  const yawMax=(stage>=2?35:55)*Math.PI/180,downMax=(stage>=2?30:35)*Math.PI/180,upMax=(stage>=2?20:25)*Math.PI/180;
  const idleScan=stage>=2&&pose.move<.12&&!hidden&&!m.stun&&range>3&&mode!=='lab'&&!clearLine(p.f,p.x,p.y,m.x,m.y)?Math.sin(now*.85)*.16:0;
- const yaw=clampV383(-delta(face,pose.heading,TAU)+idleScan,-yawMax,yawMax),headHeight=stage>=2?(.69+.035*(stage-2))*beastScaleV384(stage+1,pose.duck,pose.jumpZ)[1]:[1.60,1.66][stage]*.91;
+ const yaw=clampV383(-delta(face,pose.heading,TAU)+idleScan,-yawMax,yawMax),headHeight=stage>=2?(.69+.035*(stage-2))*beastScaleV384(stage+1)[1]:[1.60,1.66][stage]*.91;
  const pitchAim=clampV383(Math.atan2(crouchY-(pose.jumpZ||0)-headHeight,Math.max(.32,range)),-downMax,upMax);
  const kLook=1-Math.exp(-dt*10);
  pose.lookYawV382=clampV383((pose.lookYawV382||0)+(yaw-(pose.lookYawV382||0))*kLook,-yawMax,yawMax);
