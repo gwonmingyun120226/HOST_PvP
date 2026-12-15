@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
 const src=fs.readFileSync('src-v34/assets/client-3.js','utf8');
 const p={a:0,f:0},r={size:40},ctx={p,keys:{},TAU:2*Math.PI,ease:t=>t*t*(3-2*t),wrap:(a,n)=>(a+n)%n,delta:(a,b,n)=>(a-b+n*1.5)%n-n*.5};
-vm.runInNewContext(src.slice(src.indexOf('const actors56='),src.indexOf('function gloves56(')),ctx);
+vm.runInNewContext(src.slice(src.indexOf('const actors56='),src.indexOf('function splitCrew57(')),ctx);
 for(const rate of [30,60,120]){
  let t=0,q={x:39.8,y:5,heading:0,jumpZ:0},v;
  const walk=(x,y,n=rate)=>{for(let i=0;i<n;i++){

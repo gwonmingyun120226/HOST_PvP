@@ -1,6 +1,6 @@
 const fs=require('fs'),assert=require('node:assert/strict'),vm=require('vm');
 const source=fs.readFileSync('src-v34/assets/client-3.js','utf8');
-const ctx={gpu:{},elapsed:1};
+const ctx={gpu:{},elapsed:1,norm:v=>v.map(x=>x/Math.hypot(...v)),cross:([x,y,z],[a,b,c])=>[y*c-z*b,z*a-x*c,x*b-y*a]};
 vm.runInNewContext(source.slice(source.indexOf('const crewEye55='),source.indexOf('function drawable48(')),ctx);
 assert(source.includes('creatureMotion.x == -55.'));
 for(let i=0;i<4;i++){
@@ -9,6 +9,16 @@ for(let i=0;i<4;i++){
  const {verts,idx,image}=ctx.decodeCrew55(raw);
  assert(verts.every(Number.isFinite)&&idx.length%3===0&&image[0]===255&&image[1]===216);
  assert.throws(()=>ctx.decodeCrew55(raw.slice(0,-1)));
+ const {body,arms}=ctx.splitCrew57(verts,idx,i);
+ assert(body.length>140000&&body.some(k=>verts[k*8+1]<.005)&&body.some(k=>verts[k*8+1]>1.17));
+ assert(body.every(k=>verts[k*8+1]<1.36));
+ assert.equal(arms.length,2);
+ for(const arm of arms){
+  assert(arm.idx.length>9000&&arm.idx.length<33000&&arm.verts.every(Number.isFinite));
+  assert(arm.idx.every(k=>k<arm.verts.length/8));
+  assert(arm.verts.every((v,j)=>j%8>=3||Math.abs(v)<.5));
+ }
+ console.log('first person',i,body.length/3,arms.map(a=>a.idx.length/3));
  const key='crewSuit55_'+i,b={slot:i,id:i+1},pose={heading:1,gait:1,move:1,x:2,y:6.5};
  assert.equal(ctx.crewActor55(b,pose).k,'crew0');
  ctx.gpu[key]=[{}];
