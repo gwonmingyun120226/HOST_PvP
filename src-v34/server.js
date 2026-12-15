@@ -2,7 +2,7 @@
 const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto'),world=require('./world');
 const {hunt51,sound51}=require('./assets/hunt51.js');
 const {crateEndV34,cratePoseV34,crateWallV34,crateOccupiedV34,startCrateV34,tickCratesV34,crateAimV34,crateSupportV34}=require('./assets/warehouse-physics.js');
-const {wound59,medical59,speed59,public59,resetHopV34,hopEventV34,stepHopV34,stopHopBoostV34}=require('./assets/movement.js');
+const {liftLanding591,wound59,medical59,speed59,public59,resetHopV34,hopEventV34,stepHopV34,stopHopBoostV34}=require('./assets/movement.js');
 const {drawerMaskV34,drawerIsOpenV34,toggleDrawerV34}=require('./assets/equipment-state.js');
 const {seatListV34,seatCanV34,sitV34,standV34}=require('./assets/seating.js');
 const rooms=new Map(), port=Number(process.env.PORT||8080);
@@ -12,7 +12,7 @@ function create(kind='pvp',capacity=4){if(rooms.size>=32)throw Error('서버의 
 function message(p,t){p.notice=t;p.msg=(p.msg||0)+1;}
 function event(p,k){p.event=k;p.ev=(p.ev||0)+1;}
 function spawn(p){p.f=p.role==='hunter'?2:0;p.x=p.role==='hunter'?45.5:7.8+p.slot*.65;p.y=6.5;p.a=0;p.hidden=false;p.cab=null;p.lift=null;p.seat=null;p.stam=100;resetHopV34(p);}
-function spawnMedical(r,p){let a=r.w.rings[0].rooms.find(a=>a.kind==='medbay');spawn(p);p.x=a.x0+2.5+p.slot;p.y=3.55;p.a=Math.PI/2;p.wake=3.65;p.immune=6;p.keys={};message(p,'의무실 · 응급 회복 중');}
+function spawnMedical(r,p){let a=r.w.rings[0].rooms.find(a=>a.kind==='medbay');spawn(p);p.down59=p.drag59=0;p.carried59=p.haul59=false;p.action59="";p.x=a.x0+2.5+p.slot;p.y=3.55;p.a=Math.PI/2;p.wake=3.65;p.immune=6;p.keys={};message(p,'의무실 · 응급 회복 중');}
 function join(r,role,name){if(r.status!=='waiting')throw Error('이미 시작된 방입니다.');if(r.players.filter(q=>!q.ai).length>=(r.kind==='story'?r.capacity:5))throw Error('방이 가득 찼습니다.');if(r.kind==='story')role='survivor';if(role==='auto')role=r.players.filter(p=>p.role==='survivor').length<4?'survivor':'hunter';if(role!=='hunter'&&role!=='survivor')throw Error('역할을 선택하세요.');if(r.players.filter(p=>p.role===role).length>=(role==='hunter'?1:4))throw Error('해당 역할이 가득 찼습니다.');let p={id:token(),slot:role==='survivor'?[0,1,2,3].find(i=>!r.players.some(x=>x.role==='survivor'&&x.slot===i)):0,role,name:String(name||'PLAYER').slice(0,18),life:2,inv:[],keys:{},last:now(),stun:0,immune:0,cd:0,ability:0,boost:0,gait:0,moving:0,hit:0,hitFatal:false,actionSeq:0};spawn(p);r.players.push(p);if(r.kind==='story'){if(r.players.length===r.capacity){r.status='playing';r.start=now();r.transition=now()+12;for(const q of r.players)spawnMedical(r,q);}return p;}if(r.players.filter(p=>p.role==='survivor').length===4&&r.players.filter(p=>p.role==='hunter').length===1){r.status='playing';r.start=now();for(let p of r.players){p.keys={};message(p,'5인 접속 완료 · 대전 시작');}}return p;}
 function finish(r,winner,reason){if(r.status!=='playing')return;r.status='ended';r.winner=winner;r.reason=reason;r.ended=now();}
 function doorPanelV29(r,a,side){
@@ -79,8 +79,17 @@ function storyHunter(r,dt){
  if(t&&t.f===h.f&&w.dist(t.x,t.y,h.x,h.y,ring.size)<1.15&&w.clearLine(h.f,h.x,h.y,t.x,t.y)){
   h.a=Math.atan2(t.y-h.y,w.delta(t.x,h.x,ring.size));h.keys={};attack(r,h);return;
  }
+ if(h.keys?.w&&h.last591&&h.last591.f===h.f&&w.dist(h.x,h.y,h.last591.x,h.last591.y,ring.size)<dt*.12){
+  h.block591=(h.block591||0)+dt;
+  if(h.block591>.7){liftLanding591(h,w,true);h.pathCD=0;h.block591=0}
+ }else h.block591=0;
+ h.last591={x:h.x,y:h.y,f:h.f};
  h.pathCD=(h.pathCD||0)-dt;
- if(h.pathCD<=0){h.pathCD=.65;const n=ring.size,from=Math.floor(h.y)*n+Math.floor(h.x),to=Math.floor(goal.y)*n+Math.floor(goal.x),prev=new Int32Array(n*13).fill(-1),q=[from];prev[from]=from;for(let i=0;i<q.length;i++){const k=q[i];if(k===to)break;let x=k%n,y=Math.floor(k/n);for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const xx=ring.complex?x+dx:w.wrap(x+dx,n),yy=y+dy;if(xx<0||xx>=n||yy<0||yy>=13)continue;const k2=yy*n+xx;if(prev[k2]>=0||w.solid(h.f,xx+.5,yy+.5,true))continue;prev[k2]=k;q.push(k2);}}h.path=[];if(prev[to]>=0)for(let k=to;k!==from;k=prev[k])h.path.unshift({x:k%n+.5,y:Math.floor(k/n)+.5});}
+ if(h.pathCD<=0){h.pathCD=.65;const n=ring.size,from=Math.floor(h.y)*n+Math.floor(h.x),to=Math.floor(goal.y)*n+Math.floor(goal.x),prev=new Int32Array(n*13).fill(-1),q=[from];prev[from]=from;for(let i=0;i<q.length;i++){const k=q[i];if(k===to)break;let x=k%n,y=Math.floor(k/n);for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const xx=ring.complex?x+dx:w.wrap(x+dx,n),yy=y+dy;if(xx<0||xx>=n||yy<0||yy>=13)continue;const k2=yy*n+xx;if(prev[k2]>=0||w.solid(h.f,xx+.5,yy+.5,true))continue;
+ if(Math.abs(y-6)<=2&&ring.lifts.some(l=>Math.abs(l-x-.5)<2.2)){
+  const probe={f:h.f,x:x+.5,y:y+.5};w.move(probe,dx,dy,true);
+  if(w.dist(probe.x,probe.y,xx+.5,yy+.5,n)>.04)continue;
+ }prev[k2]=k;q.push(k2);}}h.path=[];if(prev[to]>=0)for(let k=to;k!==from;k=prev[k])h.path.unshift({x:k%n+.5,y:Math.floor(k/n)+.5});}
  while(h.path?.length&&w.dist(h.x,h.y,h.path[0].x,h.path[0].y,ring.size)<.25)h.path.shift();
  const g=h.path?.[0]||goal;if(w.dist(h.x,h.y,g.x,g.y,ring.size)<.18){h.keys={};return;}h.a=Math.atan2(g.y-h.y,w.delta(g.x,h.x,ring.size));h.keys={w:true,crouch:r.capacity<=2};
 }

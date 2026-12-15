@@ -68,6 +68,25 @@ function speed59(q){
  if(q.haul59)return .51;
  return q.inj59===1?.72:q.inj59?.86:1;
 }
+// Keep the standing capsule and its first step clear of the entire door sweep.
+function liftLanding591(q,w,force=false){
+ const r=w.rings[q.f],n=r.size;
+ if(!r.lifts||!w.solid||Math.abs(q.y-6.5)>1.28)return false;
+ for(const x of r.lifts){
+  const dx=w.delta(q.x,x,n);
+  if(Math.abs(dx)>1.20)continue;
+  const side=dx<0?-1:1;
+  for(const gap of [1.48,1.22])for(const dir of [side,-side]){
+   const px=(x+dir*gap+n)%n;
+   if([-.24,0,.24].some(u=>[-.24,0,.24].some(v=>w.solid(q.f,px+u,6.5+v,force))))continue;
+   q.x=px;q.y=6.5;q.moving=0;q.repath=0;
+   if(q.route)q.route=[];
+   if(q.path)q.path=[];
+   return true;
+  }
+ }
+ return false;
+}
 function medical59(team,w,dt,input,expired,revived){
  const valid=q=>q.life>0&&!q.out&&!q.escaped&&!q.hidden&&!q.lift&&!q.cab&&!q.seat&&!(q.wake>0||q.respawn>0);
  const near=(a,b)=>a.f===b.f&&Math.abs((a.jumpZ||0)-(b.jumpZ||0))<.32&&w.dist(a.x,a.y,b.x,b.y,w.rings[a.f].size)<1.12&&w.clearLine(a.f,a.x,a.y,b.x,b.y);
@@ -106,7 +125,7 @@ function medical59(team,w,dt,input,expired,revived){
    if(a.progress59>=1){
     if(kind==='self')a.used59=true;
     target.down59=target.drag59=0;target.life=kind==='revive'?1:2;
-    target.inj59=kind==='revive'?2:0;target.immune=4;revived(target,kind);
+    target.inj59=kind==='revive'?2:0;target.immune=4;if(kind==="revive"){resetHopV34(target);liftLanding591(target,w)}revived(target,kind);
     a.progress59=0;kind='';
    }
   }else a.progress59=0;
@@ -121,4 +140,4 @@ function public59(q){
  return {inj59:q.inj59||0,down59:q.down59||0,drag59:q.drag59||0,action59:q.action59||'',progress59:q.progress59||0,haul59:!!q.haul59,carried59:!!q.carried59,used59:!!q.used59};
 }
 
-if(typeof module==='object'&&module.exports)module.exports={wound59,speed59,medical59,public59,resetHopV34,hopStateV34,hopEventV34,stepHopV34,stopHopBoostV34,HOP_COST_V34};
+if(typeof module==='object'&&module.exports)module.exports={liftLanding591,wound59,speed59,medical59,public59,resetHopV34,hopStateV34,hopEventV34,stepHopV34,stopHopBoostV34,HOP_COST_V34};
