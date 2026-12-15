@@ -232,6 +232,16 @@ function packageSource(source,out){
       });
       b=Buffer.from(require('./host-humanoid.cjs').patch(b.toString('utf8'),models));
     }
+    if(name==='client-3.js' && b.includes('/*CREW_URLS_55*/[]')){
+      const urls=[0,1,2,3].map(i=>{
+        const data=Buffer.concat([0,1,2,3].map(j=>fs.readFileSync(path.join(source,'crew55',i+'-'+j+'.part'))));
+        if(data.toString('ascii',0,4)!=='HV55')throw Error('Invalid crew model '+i);
+        const url='/assets/crew55-'+i+'.'+hash(data).slice(0,20)+'.bin';
+        emit(url,url.slice(1),data,'application/octet-stream',true,true,true);
+        return url;
+      });
+      b=Buffer.from(b.toString('utf8').replace('/*CREW_URLS_55*/[]',JSON.stringify(urls)));
+    }
     if(ext==='.js')new vm.Script(b.toString('utf8'),{filename:name});
     const file='assets/'+path.basename(name,ext)+'.'+hash(b).slice(0,20)+ext;
     const old='/assets/'+name;
