@@ -326,7 +326,35 @@ function fingerprint(){
   if(fs.existsSync(frozen))walk(frozen,'src-v34/');else {for(const name of rootInputs())add(path.join(root,name),name);walk(path.join(root,'legacy-v34'),'legacy-v34/');}
   return h.digest('hex');
 }
-function main(){
+// Publish NASA SVS imagery with the release. The existing proxy remains a
+// recovery path when an upstream is unavailable during an offline build.
+async function publishSky59(out){
+ const pub=path.join(out,'public'),manifest=path.join(pub,'manifest.json');
+ const m=JSON.parse(fs.readFileSync(manifest,'utf8'));
+ const urls=[
+ ['earth','a002900/a002915/bluemarble-2048.png',2048,1024],
+ ['stars','a003800/a003895/starmap_4k.jpg',4096,2048],
+ ['sun','a003800/a003897/HMIsunspot.01900.jpg',4096,4096]
+ ];
+ await Promise.all(urls.map(async ([key,src,w,h])=>{
+  const ext=src.split('.').pop(),file='assets/nasa59-'+key+'.'+ext;
+  for(let attempt=0;attempt<2;attempt++){
+   try{
+    const res=await fetch('https://svs.gsfc.nasa.gov/vis/a000000/'+src,{signal:AbortSignal.timeout(18000)});
+    if(!res.ok)throw Error('HTTP '+res.status);
+    const data=Buffer.from(await res.arrayBuffer());
+    const meta=await require('sharp')(data).metadata();
+    if(meta.width!==w||meta.height!==h||meta.format!==(ext==='png'?'png':'jpeg'))throw Error('Invalid NASA image');
+    write(path.join(pub,file),data);
+    m.routes['/'+file]={file,type:'image/'+meta.format,immutable:true};
+    console.log('NASA SVS',key,w,h,hash(data));return;
+   }catch(e){console.warn('SVS',key,e.message)}
+  }
+ }));
+ write(manifest,JSON.stringify(m,null,2));
+}
+
+async function main(){
   const freeze=process.argv.includes('--freeze');
   if(freeze&&fs.existsSync(frozen))throw Error('src-v34 already exists; refusing to overwrite editable sources');
   const key=fingerprint(),stamp=path.join(dest,'build-info.json');
@@ -355,12 +383,13 @@ function main(){
     validateCreaturePresentationV383(source);
     validateCreatureAudioV385(source);
     const out=path.join(temp,'out'),report=packageSource(source,out);
+    await publishSky59(out);
     if(freeze)fs.cpSync(source,frozen,{recursive:true,errorOnExist:true,force:false});
     write(path.join(out,'build-info.json'),JSON.stringify({fingerprint:freeze?fingerprint():key,...details,...report},null,2));
     fs.rmSync(dest,{recursive:true,force:true});fs.renameSync(out,dest);
     console.log('HOST V34 Renewal build:',JSON.stringify({...details,...report}));
   }finally{fs.rmSync(temp,{recursive:true,force:true});}
 }
-if(require.main===module)main();
+if(require.main===module)main().catch(e=>{console.error(e);process.exitCode=1});
 module.exports={migrate,packageSource,exact};
 
