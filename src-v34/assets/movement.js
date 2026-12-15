@@ -1,7 +1,7 @@
 'use strict';
 // Shared player locomotion: deterministic gravity, grounded jump, crouch-release hop.
 const HOP_GRAVITY_V34=9.81, HOP_RELEASE_V34=.20, HOP_BUFFER_V34=.14, HOP_COST_V34=12;
-function resetHopV34(p){p.jumpZ=0;p.slideHop=0;p.hopV34={vz:0,charge:false,crouch:false,release:0,request:0,boost:0,dx:0,dy:0};}
+function resetHopV34(p){p.vault58=0;p.jumpZ=0;p.slideHop=0;p.hopV34={vz:0,charge:false,crouch:false,release:0,request:0,boost:0,dx:0,dy:0};}
 function hopStateV34(p){if(!p.hopV34)resetHopV34(p);return p.hopV34;}
 function hopEventV34(p,kind){
  const h=hopStateV34(p);
@@ -16,6 +16,16 @@ function stepHopV34(p,dt,input,baseSpeed,hunter=false,stage=0){
  if(h.crouch&&!wasAir)h.charge=true;
  const f=Number(input.forward)||0,s=Number(input.side)||0,len=Math.hypot(f,s)||1;
  const dx=(Math.cos(p.a)*f-Math.sin(p.a)*s)/len,dy=(Math.sin(p.a)*f+Math.cos(p.a)*s)/len;
+ p.vault58=Math.max(0,(p.vault58||0)-dt);
+ // Probe settled cargo only. The standard swept move still checks every wall.
+ if(!hunter&&!wasAir&&!h.crouch&&f>0&&h.request<=0&&!p.vault58&&input.probe58){
+  const ahead=input.probe58(dx,dy);
+  const rise=ahead-support;
+  if(rise>.025&&rise<=.58&&ahead<=.58){
+   h.vz=Math.sqrt(2*HOP_GRAVITY_V34*(rise+.035));
+   p.vault58=rise>.36?.41:0;
+  }
+ }
  let jumped=false,boosted=false,landed=false;
  if(h.request>0&&!wasAir&&(!h.crouch||!h.charge||h.request<=dt)){
   const canBoost=!h.crouch&&h.charge&&h.release>0&&f>0&&p.stam>=HOP_COST_V34;
