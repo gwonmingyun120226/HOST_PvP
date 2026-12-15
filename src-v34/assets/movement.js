@@ -10,6 +10,9 @@ function hopEventV34(p,kind){
  else if(kind==='jump')h.request=HOP_BUFFER_V34;
 }
 function stepHopV34(p,dt,input,baseSpeed,hunter=false,stage=0){
+ if(p.down59||p.carried59||p.haul59||p.action59){
+  const state=hopStateV34(p);state.request=state.boost=0;input={...input,probe58:null};
+ }
  const h=hopStateV34(p),support=Math.max(0,Number(input.support)||0),wasAir=p.jumpZ>support+.0001||h.vz>0;
  dt=Math.max(0,Math.min(.15,dt));
  if(!!input.crouch!==h.crouch)hopEventV34(p,input.crouch?'crouch_on':'crouch_off');
@@ -47,4 +50,75 @@ function stepHopV34(p,dt,input,baseSpeed,hunter=false,stage=0){
  return {dx:vx*dt,dy:vy*dt,jumped,boosted,landed};
 }
 function stopHopBoostV34(p){if(p.hopV34)p.hopV34.boost=0;p.slideHop=0;}
-if(typeof module==='object'&&module.exports)module.exports={resetHopV34,hopStateV34,hopEventV34,stepHopV34,stopHopBoostV34,HOP_COST_V34};
+// Shared V59 survivor simulation. Only send input intent over the network.
+function wound59(q,enemy,stage,w){
+ if(q.down59||q.life<=0)return;
+ const rear=Math.cos(Math.atan2(enemy.y-q.y,w.delta(enemy.x,q.x,w.rings[q.f].size))-(q.a??q.heading??0))<0;
+ const collapse=q.life===1||stage===4;
+ q.life=1;q.inj59=collapse?3:rear?2:1;
+ q.seat=null;q.progress59=0;q.action59='';q.haul59=false;q.carried59=false;
+ if(collapse){
+  q.down59=20;q.drag59=.85;q.pull59=Math.atan2(enemy.y-q.y,w.delta(enemy.x,q.x,w.rings[q.f].size));
+  resetHopV34(q);
+ }
+}
+function speed59(q){
+ if(q.drag59>0||q.carried59||q.action59)return 0;
+ if(q.down59)return .19;
+ if(q.haul59)return .51;
+ return q.inj59===1?.72:q.inj59?.86:1;
+}
+function medical59(team,w,dt,input,expired,revived){
+ const valid=q=>q.life>0&&!q.out&&!q.escaped&&!q.hidden&&!q.lift&&!q.cab&&!q.seat&&!(q.wake>0||q.respawn>0);
+ const near=(a,b)=>a.f===b.f&&Math.abs((a.jumpZ||0)-(b.jumpZ||0))<.32&&w.dist(a.x,a.y,b.x,b.y,w.rings[a.f].size)<1.12&&w.clearLine(a.f,a.x,a.y,b.x,b.y);
+ for(const a of team){
+  a.haul59=false;a.carried59=false;
+  if(a.drag59>0){
+   a.drag59=Math.max(0,a.drag59-dt);
+   w.move(a,Math.cos(a.pull59)*dt*.46,Math.sin(a.pull59)*dt*.46);
+  }
+ }
+ const busy=new Set();
+ for(const a of team){
+  const k=input(a)||{};
+  let target=null,kind='';
+  if(valid(a)&&!a.down59&&!a.jumpZ){
+   if(k.aid||k.haul){
+    for(const b of team){
+     if(a===b||!b.inj59||!valid(b)||b.drag59>0||busy.has(b)||!near(a,b))continue;
+     if(!target||b.down59&&!target.down59)target=b;
+    }
+    if(target&&k.haul&&!k.aid){
+     const angle=a.a??a.heading??0;
+     const dx=w.delta(a.x,target.x,w.rings[a.f].size)+Math.sin(angle)*.32;
+     const dy=a.y-target.y-Math.cos(angle)*.32;
+     const factor=Math.min(1,dt*2.8/Math.max(.001,Math.hypot(dx,dy)));
+     w.move(target,dx*factor,dy*factor);
+     a.haul59=true;target.carried59=true;busy.add(target);target=null;
+    }else if(target)kind=target.down59?'revive':'aid';
+   }else if(k.self&&a.inj59&&!a.used59){target=a;kind='self'}
+  }
+  if(target){
+   busy.add(target);
+   const slot=team.indexOf(target);
+   if(kind!==a.action59||slot!==a.patient59)a.progress59=0;
+   a.patient59=slot;a.progress59=(a.progress59||0)+dt/(kind==='revive'?3.2:2.4);
+   if(a.progress59>=1){
+    if(kind==='self')a.used59=true;
+    target.down59=target.drag59=0;target.life=kind==='revive'?1:2;
+    target.inj59=kind==='revive'?2:0;target.immune=4;revived(target,kind);
+    a.progress59=0;kind='';
+   }
+  }else a.progress59=0;
+  a.action59=kind;
+ }
+ for(const b of team)if(b.down59>0){
+  b.down59=Math.max(0,b.down59-dt);
+  if(!b.down59){b.life=0;b.carried59=false;expired(b)}
+ }
+}
+function public59(q){
+ return {inj59:q.inj59||0,down59:q.down59||0,drag59:q.drag59||0,action59:q.action59||'',progress59:q.progress59||0,haul59:!!q.haul59,carried59:!!q.carried59,used59:!!q.used59};
+}
+
+if(typeof module==='object'&&module.exports)module.exports={wound59,speed59,medical59,public59,resetHopV34,hopStateV34,hopEventV34,stepHopV34,stopHopBoostV34,HOP_COST_V34};
