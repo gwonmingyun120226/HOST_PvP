@@ -1,7 +1,7 @@
 const fs=require('fs'),assert=require('node:assert/strict'),vm=require('vm');
 const source=fs.readFileSync('src-v34/assets/client-3.js','utf8');
 const ctx={gpu:{},elapsed:1};
-vm.runInNewContext(source.slice(source.indexOf('const crewURLs55='),source.indexOf('function drawable48(')),ctx);
+vm.runInNewContext(source.slice(source.indexOf('const crewEye55='),source.indexOf('function drawable48(')),ctx);
 assert(source.includes('creatureMotion.x == -55.'));
 for(let i=0;i<4;i++){
  const buf=Buffer.concat([0,1,2,3].map(j=>fs.readFileSync('src-v34/crew55/'+i+'-'+j+'.part')));
@@ -16,7 +16,12 @@ for(let i=0;i<4;i++){
  assert.equal(o.k,key);assert.equal(o.motion[0],-55);
  assert.equal(ctx.crewActor55({id:i+1},pose).k,key);
  const seat=ctx.crewActor55({...b,seat:{rot:.8,h:.48}},pose);
- assert.equal(seat.pose[3],.48);assert.equal(seat.motion[2],0);
+ const crown=verts.reduce((m,v,j)=>j%8===1?Math.max(m,v):m,0),eye=crown-.164;
+ assert(Math.abs(eye*o.sc[1]-.82)<.0001 && crown*o.sc[1]<.92);
+ assert(o.sc.every(v=>v===o.sc[1]));
+ assert(Math.abs((eye+seat.pose[3]-seat.pose[1])*seat.sc[1]-.84)<.0001);
+ assert.equal(ctx.crewActor55(b,{...pose,jumpZ:.2}).y,.2);
+ assert.equal(seat.motion[2],0);
  if(process.env.DUMP_CREW55){
   for(const [type,data] of Object.entries({verts,idx,image}))fs.writeFileSync('/tmp/'+type+i,Buffer.from(data.buffer,data.byteOffset,data.byteLength));
  }
