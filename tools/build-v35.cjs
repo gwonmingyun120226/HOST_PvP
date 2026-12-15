@@ -300,6 +300,21 @@ function packageSource(source,out){
     console.log('V41.5 Stage5 six-leg rig verified '+JSON.stringify({triangles:r.indices.length/3,removedTriangles:r.removedTriangles,legCounts:r.legCounts,tailVertices:r.tailVertices,bounds:r.bounds}));
   }
 
+  // Fixed NASA snapshots, independent of runtime and build-time network.
+  const skyDir=path.join(source,'sky59');
+  if(fs.existsSync(skyDir)){
+    for(const [name,expected] of Object.entries({
+      'earth.png':'ae6214b078ed0864c96f74bcb10ae3021f6eb116f8059797efe0fa9ea8b89d35',
+      'stars.jpg':'0b33503895abebeb92fd89d3332e3ca62515b8cc458d243f208e4ca5d8c1452d',
+      'sun.jpg':'77a4aad056ad504d44d1fe51cc2bb941fb613798e57c5000b2976cb450aa8ee5'
+    })){
+      const data=fs.readFileSync(path.join(skyDir,name));
+      if(hash(data)!==expected)throw Error('NASA integrity check failed: '+name);
+      const file='assets/nasa59-'+name;
+      emit('/'+file,file,data,name.endsWith('.png')?'image/png':'image/jpeg',true,false);
+      console.log('NASA verified',file,data.length);
+    }
+  }
   emit('/','index.html',Buffer.from(html),'text/html; charset=utf-8',false,true);
   routes['/index.html']=routes['/'];
   write(path.join(pub,'manifest.json'),JSON.stringify({routes},null,2));
@@ -326,35 +341,7 @@ function fingerprint(){
   if(fs.existsSync(frozen))walk(frozen,'src-v34/');else {for(const name of rootInputs())add(path.join(root,name),name);walk(path.join(root,'legacy-v34'),'legacy-v34/');}
   return h.digest('hex');
 }
-// Publish NASA SVS imagery with the release. The existing proxy remains a
-// recovery path when an upstream is unavailable during an offline build.
-async function publishSky59(out){
- const pub=path.join(out,'public'),manifest=path.join(pub,'manifest.json');
- const m=JSON.parse(fs.readFileSync(manifest,'utf8'));
- const urls=[
- ['earth','a002900/a002915/bluemarble-2048.png',2048,1024],
- ['stars','a003800/a003895/starmap_4k.jpg',4096,2048],
- ['sun','a003800/a003897/HMIsunspot.01900.jpg',4096,4096]
- ];
- await Promise.all(urls.map(async ([key,src,w,h])=>{
-  const ext=src.split('.').pop(),file='assets/nasa59-'+key+'.'+ext;
-  for(let attempt=0;attempt<2;attempt++){
-   try{
-    const res=await fetch('https://svs.gsfc.nasa.gov/vis/a000000/'+src,{signal:AbortSignal.timeout(18000)});
-    if(!res.ok)throw Error('HTTP '+res.status);
-    const data=Buffer.from(await res.arrayBuffer());
-    const meta=await require('sharp')(data).metadata();
-    if(meta.width!==w||meta.height!==h||meta.format!==(ext==='png'?'png':'jpeg'))throw Error('Invalid NASA image');
-    write(path.join(pub,file),data);
-    m.routes['/'+file]={file,type:'image/'+meta.format,immutable:true};
-    console.log('NASA SVS',key,w,h,hash(data));return;
-   }catch(e){console.warn('SVS',key,e.message)}
-  }
- }));
- write(manifest,JSON.stringify(m,null,2));
-}
-
-async function main(){
+function main(){
   const freeze=process.argv.includes('--freeze');
   if(freeze&&fs.existsSync(frozen))throw Error('src-v34 already exists; refusing to overwrite editable sources');
   const key=fingerprint(),stamp=path.join(dest,'build-info.json');
@@ -383,13 +370,12 @@ async function main(){
     validateCreaturePresentationV383(source);
     validateCreatureAudioV385(source);
     const out=path.join(temp,'out'),report=packageSource(source,out);
-    await publishSky59(out);
     if(freeze)fs.cpSync(source,frozen,{recursive:true,errorOnExist:true,force:false});
     write(path.join(out,'build-info.json'),JSON.stringify({fingerprint:freeze?fingerprint():key,...details,...report},null,2));
     fs.rmSync(dest,{recursive:true,force:true});fs.renameSync(out,dest);
     console.log('HOST V34 Renewal build:',JSON.stringify({...details,...report}));
   }finally{fs.rmSync(temp,{recursive:true,force:true});}
 }
-if(require.main===module)main().catch(e=>{console.error(e);process.exitCode=1});
+if(require.main===module)main();
 module.exports={migrate,packageSource,exact};
 

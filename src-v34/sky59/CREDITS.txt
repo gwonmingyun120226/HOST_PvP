@@ -1,0 +1,10 @@
+NASA imagery used for the orbital view
+
+Earth: NASA GSFC SVS Blue Marble 2915, 2048 x 1024. https://svs.gsfc.nasa.gov/2915/
+Copy: https://github.com/jslai452/spaceflight-director/blob/99155f9f8cdc282f3ca8f9b46803142349e887be/assets/images/bluemarble-2048.png
+
+Stars: NASA GSFC SVS Deep Star Maps 3895, 4096 x 2048. https://svs.gsfc.nasa.gov/3895/
+Copy: https://github.com/colinabarry/Interaction-System/blob/bbac406af7748eae1563271e608544609433a118/assets/materials/textures/starmap_4k.jpg
+
+Sun: NASA/SDO and the HMI science team, 1024 x 1024 continuum snapshot from https://sdo.gsfc.nasa.gov/assets/img/latest/latest_1024_HMIIC.jpg
+Copy and provenance: https://github.com/astrofabiorocca-collab/ad-astra/blob/589a26c45cf999f3264e6206e22becaeeab6a93e/assets/laboratorio-editoriale/sole-hmi.jpg and https://github.com/astrofabiorocca-collab/ad-astra/blob/589a26c45cf999f3264e6206e22becaeeab6a93e/assets/laboratorio-editoriale/provenienza.json
