@@ -6,7 +6,24 @@ const solid=(f,x,z)=>z>7.1,asset={models:{door:{max:[1,4,1]}},crown46:{3:1.76,4:
 const beastScaleV384=()=>[1,1,1],ease=x=>Math.max(0,Math.min(1,x));
 let stage=0;
 eval(src.slice(src.indexOf('function doorDuck('),src.indexOf('let lastTissue50='))+
- src.slice(src.indexOf('function dynamics54('),src.indexOf('function safeDuck53('))+`
+ src.slice(src.indexOf('const spine55='),src.indexOf('function safeDuck53('))+`
+for(const fps of [30,60,120]){
+ const r={size:64,complex:true,grid:Array.from({length:13},(_,y)=>Array.from({length:64},(_,x)=>y<4||x>=19?1:0))};
+ const v={},o={x:14,z:-1.5,sc:[1.28,1.28,1.28],motion:[4,0,1,0]};
+ let min=9,max=0,prev=null,where=0;
+ for(let i=0;i<fps*6;i++){
+ const t=i/fps;o.x=14+.65*t;o.rot=1.85*t;o.motion[1]=t*10;o.motion[3]=t;
+ tail55(o,r,v,1/fps);
+ const a=o.tail55,c=Math.cos(o.rot),s=Math.sin(o.rot);
+ for(let j=5;j<=18;j++){
+ let x=o.x+c*a[4*j]+s*a[4*j+1],z=o.z+6.5-s*a[4*j]+c*a[4*j+1];
+ min=Math.min(min,z-4,19-x);
+ if(j===18){if(prev){let step=Math.hypot(x-prev[0],z-prev[1]);if(step>max){max=step;where=t}}prev=[x,z]}
+ }
+ }
+ assert(min>.08 && max*fps<10, [fps,min,max,where].join(","));
+}
+
 for(stage=0;stage<5;stage++){
  const st=stage+1,a={x:2.5,y:4.5};
  asset.models.door.max[1]=4;
@@ -27,7 +44,15 @@ for(stage=0;stage<5;stage++){
   }
   if(i>=30){peak=Math.max(peak,o.dynamics54[0]);low=Math.min(low,o.dynamics54[0]);}
  }
- assert(peak>.1&&low<0&&Math.abs(o.dynamics54[0])<.02);
+ assert(Math.abs(o.dynamics54[0])<.02);
+ // Sparse updates should still advance the gait between samples.
+ for(let j=0;j<60;j++){
+  if(j%3===0)o.x+=.09;
+  const before=o.motion[1];
+  dynamics54(o,r,1/60,2+j/60);
+  assert(o.motion[1]>before && o.motion[1]-before<.65);
+ }
+ assert(peak>.1&&low<0);
 }
 `);
 console.log('V54: stride, ring seam, clearance, obstacle and braking passed for five stages');
