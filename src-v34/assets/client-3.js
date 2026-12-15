@@ -373,13 +373,19 @@ if(creatureMotion.x>0. && limits54.x>0.){
  q.xz-=sign(q.xz)*excess54*excess54/(room54+excess54);
 }
 if(beastModeV375==3 && joints55[1].w>0. && tripoTailV413.x>0. && creatureMotion.x==4.){
- float coord55=clamp(-pos.z*8.,0.,17.999);
+ float coord55=clamp(-pos.z*8.,1.,17.999);
  int j55=int(coord55);
  vec4 a55=joints55[j55],b55=joints55[j55+1],p55=mix(a55,b55,fract(coord55));
  vec2 dir55=b55.xy-a55.xy;
  vec2 side55=vec2(-dir55.y,dir55.x)/max(.00001,length(dir55));
  float weight55=smoothstep(.04,.91,tripoTailV413.x);
  q.xz=mix(q.xz,p55.xy+side55*(pos.x-p55.z)*scaleV359.x,weight55);
+ // Enforce clearance after skinning and yaw, including the actual tail thickness.
+ vec2 axis56=vec2(-s,c);
+ float worldZ56=dot(axis56,q.xz)+originV359.z;
+ vec2 bounds56=joints55[0].xy;
+ float safeZ56=clamp(worldZ56,bounds56.x,bounds56.y);
+ q.xz+=axis56*(safeZ56-worldZ56)*smoothstep(.02,.45,tripoTailV413.x);
  animN.xz=mix(animN.xz,mat2(side55,vec2(-side55.y,side55.x))*norm.xz,weight55);
 }
 vec3 n=normalize(animN/scaleV359);if(abs(rxV34)>.00001){vec3 h=pivotV34*scale;float co=cos(rxV34),si=sin(rxV34);q-=h;q.yz=mat2(co,si,-si,co)*q.yz;q+=h;n.yz=mat2(co,si,-si,co)*n.yz;}vec3 v=vec3(c*q.x+s*q.z,q.y,-s*q.x+c*q.z)+originV359;n=vec3(c*n.x+s*n.z,n.y,-s*n.x+c*n.z);local=v;if(meshMode==0&&rad<10000.){float a=v.x/rad;vec3 t=vec3(cos(a),sin(a),0.),u=vec3(-sin(a),cos(a),0.);wp=vec3(rad*sin(a),rad*(1.-cos(a)),v.z)+u*v.y;wn=normalize(t*n.x+u*n.y+vec3(0.,0.,n.z));}else{wp=v;wn=n;}tc=uv;gl_Position=VP*vec4(wp,1.);}`;
@@ -563,7 +569,7 @@ function assetBytesV28(s){if(typeof Uint8Array.fromBase64==='function')return Ui
 function indexV28(buf,offset,bytes){let src=offset%4===0?new Uint32Array(buf,offset,bytes/4):new Uint32Array(buf.slice(offset,offset+bytes)),max=0;for(let v of src)max=Math.max(max,v);return max<=65535?{data:Uint16Array.from(src),type:gl.UNSIGNED_SHORT}:{data:src,type:gl.UNSIGNED_INT};}
 function perfPanelV28(now){if(!perfV28.show)return;let panel=document.getElementById('perfV28');if(!panel){panel=document.createElement('div');panel.id='perfV28';panel.style.cssText='position:fixed;right:16px;top:110px;z-index:4;pointer-events:none;background:#081016dc;color:#bce6dc;padding:10px 14px;border:1px solid #4c7377;border-radius:5px;font:12px/1.55 monospace;white-space:pre';document.body.append(panel);}
  panel.style.display=scare||medWake?'none':'block';if(now-perfV28.reportAt<250)return;perfV28.reportAt=now;
- panel.textContent=['HOST V54.1 · F8','FPS (frame interval): '+(1000/Math.max(1,perfV28.ms)).toFixed(1),'Render: '+cv.width+' × '+cv.height,'Dynamic scale: '+Math.round(scalesV28[perfV28.level]*100)+'%','Draws: '+perfV28.draws.toLocaleString(),'Instancing: '+(enableInstancingV359?'ON':'SAFE FALLBACK'),'Instancing saved: '+(perfV28.savedDrawsV359||0).toLocaleString(),'Frame tail: '+(perfV28.tailMs||0).toFixed(1)+' ms','Budget: '+['HIGH','BALANCED','BALANCED LOW','PERFORMANCE','SAFE'][perfV28.level],'Submitted tris: '+perfV28.triangles.toLocaleString(),'Model buffers: '+((perfV28.indexBytes+perfV28.vertexBytes)/1048576).toFixed(1)+' MiB','Texture estimate: '+(perfV28.textureBytes/1048576).toFixed(1)+' MiB','Surface detail: '+(surfaceDetailSizeV362?surfaceDetailSizeV362+' px':'procedural fallback'),'AA: edge-adaptive spatial',infectedDetailLabel||'Infected not in view','Actor draws: '+submitted52+' / GPU: '+(submitted52?result52:'absent')].join('\n');
+ panel.textContent=['HOST V54.2 · F8','FPS (frame interval): '+(1000/Math.max(1,perfV28.ms)).toFixed(1),'Render: '+cv.width+' × '+cv.height,'Dynamic scale: '+Math.round(scalesV28[perfV28.level]*100)+'%','Draws: '+perfV28.draws.toLocaleString(),'Instancing: '+(enableInstancingV359?'ON':'SAFE FALLBACK'),'Instancing saved: '+(perfV28.savedDrawsV359||0).toLocaleString(),'Frame tail: '+(perfV28.tailMs||0).toFixed(1)+' ms','Budget: '+['HIGH','BALANCED','BALANCED LOW','PERFORMANCE','SAFE'][perfV28.level],'Submitted tris: '+perfV28.triangles.toLocaleString(),'Model buffers: '+((perfV28.indexBytes+perfV28.vertexBytes)/1048576).toFixed(1)+' MiB','Texture estimate: '+(perfV28.textureBytes/1048576).toFixed(1)+' MiB','Surface detail: '+(surfaceDetailSizeV362?surfaceDetailSizeV362+' px':'procedural fallback'),'AA: edge-adaptive spatial',infectedDetailLabel||'Infected not in view','Actor draws: '+submitted52+' / GPU: '+(submitted52?result52:'absent')].join('\n');
 }
 document.addEventListener('keydown',e=>{if(e.code!=='F8'||e.repeat)return;e.preventDefault();perfV28.show=!perfV28.show;let panel=document.getElementById('perfV28');if(panel&&!perfV28.show)panel.style.display='none';});
 
@@ -1824,6 +1830,24 @@ function tail55(o,r,v,dt){
  const turn=delta(o.rot,state.rot??o.rot,TAU),dx=delta(x0,state.x??x0,r.size),dz=z0-(state.z??z0);
  if(Math.hypot(dx,dz)>1.2)state.fresh=true;
  const radius=scale*2.5+.35,walls=[];
+ // Ring wall panels sit at +/-1.42, ahead of the grid boundary. Keep the
+ // low tail inside the service rails even across an open side door until
+ // the pelvis enters that doorway. Release only the side being crossed.
+ const ring56=!r.complex,rail56=1.14;
+ let low56=-10,high56=10;
+ if(ring56&&Math.abs(o.z)<2.5){
+  for(const side of [-1,1]){
+   const depth=side*o.z;
+   const gate=r.rooms?.some(a=>(a.y0===1?-1:1)===side&&
+     Math.abs(delta(x0,a.doorX+.5,r.size))<.72&&(a.open||a.broken));
+   const release=gate?Math.max(0,Math.min(1,(depth-.52)/.68)):0;
+   if(depth>1.48||release>=1)continue;
+   const edge=rail56+release*release*3.6;
+   if(side<0)low56=-edge;else high56=edge;
+  }
+ }
+ data[0]=low56;data[1]=high56;
+
  for(let y=Math.max(-1,Math.floor(z0-radius));y<=Math.min(13,z0+radius);y++){
   for(let x=Math.floor(x0-radius);x<=x0+radius;x++){
    const gx=wrap(x,r.size),cell=r.grid[y]?.[gx]??1;
@@ -1833,9 +1857,14 @@ function tail55(o,r,v,dt){
     const room=r.rooms?.find(a=>a.doorY===y&&gx>=a.x0&&gx<a.x1);
     if(room){if(room.y0===1)lo=4.80;else hi=8.20}
    }
+   if(ring56&&y===4)hi=6.5-rail56;
+   if(ring56&&y===8)lo=6.5+rail56;
    walls.push([x,lo,x+1,hi]);
   }
  }
+ // Solve continuous faces last so adjacent grid tiles cannot push a link through a seam.
+ if(low56>-10)walls.push([x0-radius,0,x0+radius,6.5+low56]);
+ if(high56<10)walls.push([x0-radius,6.5+high56,x0+radius,13]);
  for(let s=1;s<=steps;s++){
   const t=1-s/steps,rot=o.rot-turn*t;
   let x=x0-dx*t,z=z0-dz*t;
@@ -1863,6 +1892,7 @@ function tail55(o,r,v,dt){
     const amount=side*slide-tangent;
     u-=az*amount;w+=ax*amount;
    }
+   if(ring56)w=Math.max(6.5+low56+rad,Math.min(6.5+high56-rad,w));
    if(Math.hypot(w-z,u-x)>.001)a=Math.atan2(w-z,u-x);
    angles[i]=a;x=u;z=w;
    if(s===steps){
@@ -1876,6 +1906,7 @@ function tail55(o,r,v,dt){
      if(gap<.00001){px=x;pz=z;break}
      if(gap<rad){px+=ex*(rad/gap-1);pz+=ez*(rad/gap-1)}
     }
+    if(ring56)pz=Math.max(6.5+low56+rad,Math.min(6.5+high56-rad,pz));
     smooth[2*i]=px;smooth[2*i+1]=pz;
     data[4*i]=cs*(px-x0)-sn*(pz-z0);data[4*i+1]=sn*(px-x0)+cs*(pz-z0);
     data[4*i+2]=spine55[i];data[4*i+3]=scale;

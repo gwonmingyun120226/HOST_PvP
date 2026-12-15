@@ -24,6 +24,23 @@ for(const fps of [30,60,120]){
  assert(min>.08 && max*fps<10, [fps,min,max,where].join(","));
 }
 
+// Ring inspection spawn has two aligned open doors. Grid-only tests miss the rails.
+for(const fps of [30,60,120]){
+ const ring={size:144,rooms:[{doorX:10,y0:1,doorY:4,open:true},{doorX:10,y0:8,doorY:8,open:true}],
+  grid:Array.from({length:13},(_,y)=>Array.from({length:144},(_,x)=>(y===4||y===8)&&x!==10?1:0))};
+ const v={},o={x:10.55,z:0,sc:[1.275,1.275,1.275],motion:[4,0,0,0]};
+ for(let i=0;i<fps*4;i++){
+  o.rot=i*TAU/fps;o.motion[3]=i/fps;
+  tail55(o,ring,v,1/fps);
+  for(let j=5;j<=18;j++){
+   const z=-Math.sin(o.rot)*o.tail55[4*j]+Math.cos(o.rot)*o.tail55[4*j+1];
+   assert(Math.abs(z)<1.14);
+  }
+ }
+ o.z=1.3;o.rot=Math.PI;
+ tail55(o,ring,v,1/fps);
+ assert(o.tail55[1]>2 && o.tail55[0]>-1.15);
+}
 for(stage=0;stage<5;stage++){
  const st=stage+1,a={x:2.5,y:4.5};
  asset.models.door.max[1]=4;
