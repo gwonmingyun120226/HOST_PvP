@@ -141,3 +141,39 @@ function public59(q){
 }
 
 if(typeof module==='object'&&module.exports)module.exports={liftLanding591,wound59,speed59,medical59,public59,resetHopV34,hopStateV34,hopEventV34,stepHopV34,stopHopBoostV34,HOP_COST_V34};
+
+// V60 cooperative stations. Only the first A storage shutter is reinforced.
+function heavy60(r,a){return r.n==='A'&&a===r.rooms.find(t=>t.kind==='storage')&&!a.broken&&!a.released60}
+function ready60(q){return q.life>0&&!q.down59&&!q.escaped&&!q.out&&!q.lift&&!q.hidden&&!q.cab&&!q.seat&&!q.wake&&!q.respawn&&!q.haul59&&!q.action59}
+function station60(w,q){
+ const r=w.rings[q.f];
+ if(q.f===0){
+  const a=r.rooms.find(t=>t.kind==='storage');
+  if(a&&!a.open&&heavy60(r,a)&&Math.abs(q.x-a.doorX-.5)<1.55&&Math.abs(q.y-a.doorY-.5)<1.7)return 'door';
+ }
+ if(q.f===2&&w.roomAt(q)?.kind==='power')return 'power'+r.rooms.indexOf(w.roomAt(q));
+ return '';
+}
+function work60(w,team,dt,state,held,done){
+ const groups=new Map();
+ for(const q of team){
+  const key=ready60(q)&&held(q)&&station60(w,q);
+  if(!key)continue;
+  if(!groups.has(key))groups.set(key,[]);
+  groups.get(key).push(q);
+ }
+ for(const key of Object.keys(state))if(!groups.has(key))delete state[key];
+ for(const [key,list] of groups){
+  const n=list.length;
+  const progress=n<2?0:(state[key]?.progress||0)+dt/(key==='door'?1.6:4);
+  state[key]={n,progress};
+  if(progress>=1){
+   if(key==='door'){
+    const r=w.rings[0],a=r.rooms.find(t=>t.kind==='storage');
+    a.released60=a.open=true;r.grid[a.doorY][a.doorX]=0;
+   }
+   delete state[key];done(key,list);
+  }
+ }
+}
+if(typeof module==='object'&&module.exports)Object.assign(module.exports,{heavy60,ready60,station60,work60});
