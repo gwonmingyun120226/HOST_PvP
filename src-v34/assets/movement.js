@@ -54,16 +54,19 @@ function stopHopBoostV34(p){if(p.hopV34)p.hopV34.boost=0;p.slideHop=0;}
 function wound59(q,enemy,stage,w){
  if(q.down59||q.life<=0)return;
  const rear=Math.cos(Math.atan2(enemy.y-q.y,w.delta(enemy.x,q.x,w.rings[q.f].size))-(q.a??q.heading??0))<0;
+ q.front61=rear?-1:1;q.impact61=.48;q.side61=Math.sin(Math.atan2(enemy.y-q.y,w.delta(enemy.x,q.x,w.rings[q.f].size))-(q.a??q.heading??0));
+ enemy.strike61=.52;
  const collapse=q.life===1||stage===4;
  q.life=1;q.inj59=collapse?3:rear?2:1;
  q.seat=null;q.progress59=0;q.action59='';q.haul59=false;q.carried59=false;
  if(collapse){
+  q.grip61=2.5;q.resist61=q.help61=q.last61=0;q.captor61=enemy;enemy.hold61=2.5;
   q.down59=20;q.drag59=.85;q.pull59=Math.atan2(enemy.y-q.y,w.delta(enemy.x,q.x,w.rings[q.f].size));
   resetHopV34(q);
  }
 }
 function speed59(q){
- if(q.drag59>0||q.carried59||q.action59)return 0;
+ if(q.hold61>0||q.grip61>0||q.drag59>0||q.carried59||q.action59)return 0;
  if(q.down59)return .19;
  if(q.haul59)return .51;
  return q.inj59===1?.72:q.inj59?.86:1;
@@ -91,10 +94,29 @@ function medical59(team,w,dt,input,expired,revived){
  const valid=q=>q.life>0&&!q.out&&!q.escaped&&!q.hidden&&!q.lift&&!q.cab&&!q.seat&&!(q.wake>0||q.respawn>0);
  const near=(a,b)=>a.f===b.f&&Math.abs((a.jumpZ||0)-(b.jumpZ||0))<.32&&w.dist(a.x,a.y,b.x,b.y,w.rings[a.f].size)<1.12&&w.clearLine(a.f,a.x,a.y,b.x,b.y);
  for(const a of team){
+  a.impact61=Math.max(0,(a.impact61||0)-dt);
   a.haul59=false;a.carried59=false;
+  if(a.grip61>0){
+   const h=a.captor61,k=input(a)||{},side=k.a&&!k.d?-1:k.d&&!k.a?1:0;
+   a.cool61=Math.max(0,(a.cool61||0)-dt);
+   if(side&&side!==a.last61&&!a.cool61){a.last61=side;a.resist61++;a.cool61=.11}
+   const helper=team.find(b=>b!==a&&valid(b)&&!b.down59&&!b.action59&&near(b,a)&&(input(b)?.aid||input(b)?.haul));
+   a.help61=helper?a.help61+dt:0;
+   const freed=a.resist61>=6||a.help61>=.65||h.stun>0||h.f!==a.f||h.lift;
+   a.grip61=freed?0:Math.max(0,a.grip61-dt);h.hold61=a.grip61;
+   if(!a.grip61){
+    a.captor61=null;a.drag59=0;
+    if(freed&&!(helper&&input(helper)?.haul&&!input(helper)?.aid)){
+     a.down59=0;a.inj59=2;a.immune=4;h.stun=Math.max(h.stun||0,.85);
+     liftLanding591(a,w);revived(a,'escape');
+    }else if(!freed)h.roar61=1.25;
+   }
+  }
   if(a.drag59>0){
    a.drag59=Math.max(0,a.drag59-dt);
-   w.move(a,Math.cos(a.pull59)*dt*.46,Math.sin(a.pull59)*dt*.46);
+   const h=a.captor61;
+   const step=h?Math.min(1.65*dt,Math.max(0,w.dist(a.x,a.y,h.x,h.y,w.rings[a.f].size)-.63)):dt*.46;
+   w.move(a,Math.cos(a.pull59)*step,Math.sin(a.pull59)*step);
   }
  }
  const busy=new Set();
@@ -104,7 +126,7 @@ function medical59(team,w,dt,input,expired,revived){
   if(valid(a)&&!a.down59&&!a.jumpZ){
    if(k.aid||k.haul){
     for(const b of team){
-     if(a===b||!b.inj59||!valid(b)||b.drag59>0||busy.has(b)||!near(a,b))continue;
+     if(a===b||b.grip61>0||!b.inj59||!valid(b)||b.drag59>0||busy.has(b)||!near(a,b))continue;
      if(!target||b.down59&&!target.down59)target=b;
     }
     if(target&&k.haul&&!k.aid){
@@ -137,7 +159,7 @@ function medical59(team,w,dt,input,expired,revived){
  }
 }
 function public59(q){
- return {inj59:q.inj59||0,down59:q.down59||0,drag59:q.drag59||0,action59:q.action59||'',progress59:q.progress59||0,haul59:!!q.haul59,carried59:!!q.carried59,used59:!!q.used59};
+ return {front61:q.front61||0,grip61:q.grip61||0,resist61:q.resist61||0,help61:q.help61||0,hold61:q.hold61||0,impact61:q.impact61||0,side61:q.side61||0,strike61:q.strike61||0,roar61:q.roar61||0,inj59:q.inj59||0,down59:q.down59||0,drag59:q.drag59||0,action59:q.action59||'',progress59:q.progress59||0,haul59:!!q.haul59,carried59:!!q.carried59,used59:!!q.used59};
 }
 
 if(typeof module==='object'&&module.exports)module.exports={liftLanding591,wound59,speed59,medical59,public59,resetHopV34,hopStateV34,hopEventV34,stepHopV34,stopHopBoostV34,HOP_COST_V34};

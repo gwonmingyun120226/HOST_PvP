@@ -3,7 +3,7 @@ if(!gl){$('story').disabled=$('free').disabled=$('lab').disabled=true;$('notice'
 const VS=`#version 300 es
 precision highp float;
 layout(location=0) in vec3 pos;layout(location=1) in vec3 norm;layout(location=2) in vec2 uv;layout(location=3) in vec4 instanceOriginYawV359;layout(location=4) in vec3 instanceScaleV359;layout(location=5) in vec4 tripoRigV413;layout(location=6) in vec2 tripoTailV413;uniform int instanceModeV359;
-out float seam50;uniform vec4 tissue50;uniform highp float fade47;uniform vec4 joints55[19];uniform vec4 limits54,dynamics54;uniform vec4 life47,react47,feet47;uniform vec2 hind47;uniform mat4 VP;uniform vec3 origin,scale;uniform float ry,rad,rxV34;uniform vec3 pivotV34;uniform int meshMode;uniform vec4 creatureMotion,bodyPose;uniform vec3 jawUpper,jawLower,mouthTarget;uniform mat4 rigBonesV26[24];uniform int rigActiveV26;uniform int beastModeV375;uniform vec2 gazeV382;uniform float predatorPoseV37;uniform int bioVertexV37;
+uniform highp float self61;out float seam50;uniform vec4 tissue50;uniform highp float fade47;uniform vec4 joints55[19];uniform vec4 limits54,dynamics54;uniform vec4 life47,react47,feet47;uniform vec2 hind47;uniform mat4 VP;uniform vec3 origin,scale;uniform float ry,rad,rxV34;uniform vec3 pivotV34;uniform int meshMode;uniform vec4 creatureMotion,bodyPose;uniform vec3 jawUpper,jawLower,mouthTarget;uniform mat4 rigBonesV26[24];uniform int rigActiveV26;uniform int beastModeV375;uniform vec2 gazeV382;uniform float predatorPoseV37;uniform int bioVertexV37;
 out vec3 wp,wn;out vec2 tc;out vec3 local;out vec3 bioPos;
 vec3 bendX(vec3 v,vec3 pivot,float a){vec3 d=v-pivot;float c=cos(a),s=sin(a);return pivot+vec3(d.x,c*d.y-s*d.z,s*d.y+c*d.z);}
 mat4 mixRigV26(mat4 a,mat4 b,float t){return a*(1.-t)+b*t;}
@@ -112,7 +112,19 @@ void main(){seam50=0.;float yawV359=instanceModeV359==1?instanceOriginYawV359.w:
    vec2 bindPoint=pos.yz;
    bindPoint.x-=lowerRest*1.4*(1.-smoothstep(C.x,B.x,pos.y));
    C.x-=lowerRest*1.4;
-   vec2 AA=A+vec2(bob,0.),CC=C+vec2(lift,travel);
+   // Stage 4: compress the haunch in recovery, open the knee during push-off.
+   float localBob61=bob;float thrust61=run*(1.-smoothstep(.02,.18,paw.x))*(1.-smoothstep(-.19,.09,travel));
+   if(!front){
+    float tuck61=(1.-thrust61)*(.042+.052*run);
+    localBob61-=tuck61;
+    travel-=.055*thrust61;
+   }
+   vec2 AA=A+vec2(localBob61,0.),CC=C+vec2(lift,travel);
+   if(!front){
+    float bound61=length(B-A)+length(C-B)-.001;
+    float reach61=sqrt(max(0.,bound61*bound61-pow(abs(CC.x-AA.x),2.)));
+    CC.y=AA.y+clamp(CC.y-AA.y,-reach61,reach61);
+   }
    float L1=length(B-A),L2=length(C-B),D=clamp(length(CC-AA),abs(L1-L2)+.0001,L1+L2-.0001);
    vec2 axis=normalize(CC-AA+vec2(.000001,0.));CC=AA+axis*D;
    float along=(L1*L1-L2*L2+D*D)/(2.*D),ht=sqrt(max(0.,L1*L1-along*along));
@@ -314,6 +326,21 @@ else if(creatureMotion.x == -55.){
   animated=bendX(prone59,center59,angle59);
   animN=bendX(norm,vec3(0.),angle59);
   animated.y=max(.008,animated.y-(.5*height55-(corpse59?.158:.249))*sin(angle59));
+  if(corpse59&&dynamics54.w>1.5){
+   int side61=pos.x<0.?3:9;
+   vec3 hips61=joints55[0].xyz,shoulders61=joints55[1].xyz;
+   vec3 spine61=mix(hips61,shoulders61,clamp((y55-.49)/.27,0.,1.));
+   spine61=mix(spine61,joints55[2].xyz,clamp((y55-.76)/.15,0.,1.));
+   vec3 base61=spine61+vec3(pos.x,-pos.z,(y55-clamp(y55,.49,.91))*height55);
+   vec3 arm61=mix(joints55[side61].xyz,joints55[side61+1].xyz,clamp((.765-y55)/.15,0.,1.));
+   arm61=mix(arm61,joints55[side61+2].xyz,clamp((.615-y55)/.175,0.,1.));
+   arm61+=vec3(pos.x-side55*height55*mix(.125,.19,clamp((.765-y55)/.325,0.,1.)),-pos.z,(y55-clamp(y55,.44,.765))*height55);
+   vec3 leg61=mix(joints55[side61+3].xyz,joints55[side61+4].xyz,clamp((.47-y55)/.215,0.,1.));
+   leg61=mix(leg61,joints55[side61+5].xyz,clamp((.255-y55)/.20,0.,1.));
+   leg61+=vec3(pos.x-side55*.072*height55,-pos.z,(y55-clamp(y55,.055,.47))*height55);
+   animated=mix(mix(base61,leg61,1.-smoothstep(.39,.50,y55)),arm61,arm55);
+   animated.y=max(.005,animated.y);
+  }
  }else if(injury59==4.){
   animated=bendX(animated,vec3(0.,.49*height55,0.),.54*torso55);
   animated.y=max(.004,animated.y-.12*torso55*(1.+.32*sin(creatureMotion.w*11.)));
@@ -402,6 +429,39 @@ if(bodyPose.x == -58. && bodyPose.z>0.001){
  animated=bendX(animated,vec3(0.,.026,-.032),t58);
  animN=bendX(animN,vec3(0.),t58);
 }
+if(creatureMotion.x == -55.&&bodyPose.z!=5.){
+ float upper61=smoothstep(.33,.74,pos.y/bodyPose.x);
+ animated.x+=upper61*dynamics54.x*.11;
+ animated.z-=upper61*dynamics54.y*.13;
+ if(dynamics54.z>0.)animated.y+=upper61*dynamics54.z*.13;
+}
+if(creatureMotion.x>0. && creatureMotion.x<=5.){
+ float grasp61=max(0.,dynamics54.w-1.);
+ float drive61=clamp(life47.w,0.,1.);
+ if(creatureMotion.x<3.){
+  float arm61=step(1.5,uv.x)*(1.-step(2.5,uv.x))*clamp(uv.y,0.,1.);
+  float hand61=(1.-smoothstep(.74,1.48,pos.y))*arm61;
+  animated.x-=sign(pos.x)*hand61*(grasp61*.13+drive61*.07);
+  animated.z+=hand61*(grasp61*.25+drive61*(creatureMotion.x==1.?.18:.12));
+  animated.y+=hand61*(grasp61*.22+drive61*(creatureMotion.x==2.?.18:.08));
+ }else{
+  float paw61=smoothstep(.08,.35,pos.z)*(1.-smoothstep(.36,.8,pos.y));
+  animated.x-=sign(pos.x)*paw61*.11*grasp61;
+  animated.y+=paw61*(.12*grasp61+drive61*(creatureMotion.x==5.?.27:.14));
+  animated.z+=paw61*drive61*(creatureMotion.x==3.?.21:.11);
+ }
+}
+if(creatureMotion.x>0.&&dynamics54.w>=1.&&self61>.5){
+ if(creatureMotion.x<3.){
+  float arm61=step(1.5,floor(uv.x+.5))*(1.-step(2.5,floor(uv.x+.5)));
+  float lift61=arm61*(1.-smoothstep(.78,1.48,pos.y));
+  animated.z+=lift61*(.57+.06*bodyPose.y);
+  animated.y+=lift61*(.49+.07*sin(creatureMotion.y+sign(pos.x)*1.57));
+ }else{
+  float front61=smoothstep(.03,.34,pos.z)*(1.-smoothstep(.48,.91,pos.y));
+  animated.z+=.17*front61;
+ }
+}
 vec3 q=animated*scaleV359;
  if(abs(fade47)>.5 && creatureMotion.x>0.){
   // An expanding front follows the ribs, then the neck, limbs and tail.
@@ -477,7 +537,7 @@ vec3 n=normalize(animN/scaleV359);if(abs(rxV34)>.00001){vec3 h=pivotV34*scale;fl
 const FS=`#version 300 es
 uniform highp float fade47;
 precision highp float;
-in float seam50;in vec3 wp,wn,local,bioPos;in vec2 tc;out vec4 outColor;
+uniform float self61;in float seam50;in vec3 wp,wn,local,bioPos;in vec2 tc;out vec4 outColor;
 uniform vec3 beam58,bulb58;uniform sampler2D baseTex,normTex,emTex,surfaceMicroV362,tripoMRV412;uniform int tripoMaterialV412;uniform int surfaceMicroReadyV362;uniform sampler2D shellKitMapV387;uniform int shellKitReadyV387;uniform float horrorLightV363,floorDeckV363;uniform vec4 threatLightV385;uniform int creatureLightV381;uniform int ceilingFixtureV363,puddleSurfaceV365;uniform samplerCube reflTex;uniform vec4 base;uniform vec3 emit,cam,forward,accent,probe,probeT,probeU,probeHalf;uniform float power,rough,metal,stageDark,rad,blackout;uniform int pickPass;uniform vec3 pickColor;uniform int surfaceKind;uniform vec2 baySpan;uniform float alarmLight;uniform vec3 alarmPos;uniform int hasBase,hasNorm,hasEmit,flashOn,isGlow,infected,reflectOn,capturePass,unlit,bioKind,exterior;uniform vec4 creatureMotion;uniform int rayCountV35;uniform int giQualityV356;uniform int finishKindV354,finishQualityV354,wetZoneCountV354;uniform vec4 wetZonesV354[8];uniform vec4 rayMinV35[24],rayMaxV35[24];
 float rayOcclusionV35(vec3 origin,vec3 dir,float lengthRay){vec3 inv=sign(dir+vec3(1e-7))/max(abs(dir),vec3(1e-6));float blocked=0.;for(int i=0;i<24;i++){if(i>=rayCountV35)break;vec3 a=(rayMinV35[i].xyz-origin)*inv,b=(rayMaxV35[i].xyz-origin)*inv;vec3 lo=min(a,b),hi=max(a,b);float enter=max(lo.x,max(lo.y,lo.z)),exit=min(hi.x,min(hi.y,hi.z));if(enter>.065&&exit>enter&&enter<lengthRay-.07){float softness=clamp((exit-enter)*6.,.15,1.);blocked=max(blocked,softness);}}return 1.-blocked*.73;}
 float hash3(vec3 p){p=fract(p*.3183099+vec3(.11,.37,.73));p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
@@ -490,7 +550,17 @@ float fixturePowerV363(float x,float z,bool bay){float index=bay?floor((x-1.5)/4
  return power*mix(1.,.28,nearThreat*smoothstep(.65,1.60,wave));}
 vec3 fres(vec3 f,float v){return f+(1.-f)*pow(1.-v,5.);}
 vec3 tone(vec3 c){return clamp((c*(2.51*c+.03))/(c*(2.43*c+.59)+.14),0.,1.);}
-vec3 fabricNormal(vec3 N,vec2 uv){vec3 a=dFdx(wp),b=dFdy(wp);vec2 x=dFdx(uv),y=dFdy(uv);vec3 T=cross(b,N)*x.x+cross(N,a)*y.x,B=cross(b,N)*x.y+cross(N,a)*y.y;float l=max(dot(T,T),dot(B,B));vec3 q=texture(normTex,uv).xyz*2.-1.;return l>1e-12?normalize(mat3(T*inversesqrt(l),B*inversesqrt(l),N)*vec3(q.xy*.57,max(.05,q.z))):N;}vec3 organicTile(vec2 uv,float tile){vec2 offset=vec2(mod(tile,2.),floor(tile*.5))*.5;vec2 q=offset+vec2(16./4096.)+fract(uv)*(2016./4096.);return textureGrad(baseTex,q,dFdx(uv)*(2016./4096.),dFdy(uv)*(2016./4096.)).rgb;}void main(){if(abs(fade47)>.5&&creatureMotion.x>0.){
+vec3 fabricNormal(vec3 N,vec2 uv){vec3 a=dFdx(wp),b=dFdy(wp);vec2 x=dFdx(uv),y=dFdy(uv);vec3 T=cross(b,N)*x.x+cross(N,a)*y.x,B=cross(b,N)*x.y+cross(N,a)*y.y;float l=max(dot(T,T),dot(B,B));vec3 q=texture(normTex,uv).xyz*2.-1.;return l>1e-12?normalize(mat3(T*inversesqrt(l),B*inversesqrt(l),N)*vec3(q.xy*.57,max(.05,q.z))):N;}vec3 organicTile(vec2 uv,float tile){vec2 offset=vec2(mod(tile,2.),floor(tile*.5))*.5;vec2 q=offset+vec2(16./4096.)+fract(uv)*(2016./4096.);return textureGrad(baseTex,q,dFdx(uv)*(2016./4096.),dFdy(uv)*(2016./4096.)).rgb;}void main(){
+ if(self61>.5){
+  if(length(wp-cam)<.14)discard;
+  if(creatureMotion.x<3.){
+   if(bioPos.y>1.48&&abs(bioPos.x)<.235)discard;
+  }else{
+   float neck61=creatureMotion.x<3.5?.39:creatureMotion.x<4.5?.32:.31;
+   if(bioPos.z>neck61&&bioPos.y>.47&&abs(bioPos.x)<.38)discard;
+  }
+ }
+ if(abs(fade47)>.5&&creatureMotion.x>0.){
  float threshold=fract(52.982*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))));
  if((fade47>0.)==(threshold>=smoothstep(-.105,.105,seam50)))discard;
 }
@@ -631,7 +701,7 @@ if(abs(fade47)>.5&&creatureMotion.x>0.)col+=vec3(.38,.036,.013)*(1.-smoothstep(.
  if(capturePass==1)col*=.82;col=pow(tone(col),vec3(1./2.2));float fog=blackout>.5?0.:1.-exp(-d*(bay?.020:.012));col=mix(col,(bay?vec3(.030,.027,.023):vec3(.018,.027,.042))*mix(1.,.36,horrorLightV363),fog);float reflectionMask=capturePass==0&&(surfaceKind==3||surfaceKind==1||finishKindV354>0||puddleSurfaceV365==1)&&(materialMetalV412>.35||wetFilm>.05)&&b.a>=.8&&blackout<.5?clamp(1.-max(materialMetalV412*(1.-rr)*.85,wetFilm*.78),.08,.98):b.a;outColor=vec4(col,creatureMotion.x>0.?1.:reflectionMask);}`;
 function shader(type,src){let s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){const message=gl.getShaderInfoLog(s)||'unknown GLSL error';const notice=document.getElementById('notice');if(notice)notice.textContent='그래픽 셰이더 초기화 오류: '+message.slice(0,350);console.error(message);gl.deleteShader(s);throw Error(message);}return s;}
 const prog=gl.createProgram();gl.attachShader(prog,shader(gl.VERTEX_SHADER,VS));gl.attachShader(prog,shader(gl.FRAGMENT_SHADER,FS));gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog));gl.useProgram(prog);
-const U={};for(let s of 'beam58 bulb58 joints55[0] limits54 dynamics54 tissue50 life47 react47 feet47 hind47 fade47 VP origin scale ry rad rxV34 pivotV34 meshMode jawUpper jawLower mouthTarget rigBonesV26[0] rigActiveV26 beastModeV375 gazeV382 predatorPoseV37 bioVertexV37 baseTex normTex emTex tripoMRV412 tripoMaterialV412 base emit cam forward accent power rough metal stageDark hasBase hasNorm hasEmit flashOn isGlow infected reflTex probe probeT probeU probeHalf reflectOn capturePass unlit creatureMotion bodyPose bioKind exterior blackout pickPass pickColor alarmLight alarmPos surfaceKind baySpan rayCountV35 rayMinV35[0] rayMaxV35[0] finishKindV354 finishQualityV354 wetZoneCountV354 wetZonesV354[0] giQualityV356 instanceModeV359 surfaceMicroV362 surfaceMicroReadyV362 shellKitMapV387 shellKitReadyV387 horrorLightV363 floorDeckV363 threatLightV385 creatureLightV381 ceilingFixtureV363 puddleSurfaceV365'.split(' '))U[s]=gl.getUniformLocation(prog,s);const i1=(k,v)=>gl.uniform1i(U[k],v),f1=(k,v)=>gl.uniform1f(U[k],v),v3=(k,v)=>gl.uniform3fv(U[k],v);f1('predatorPoseV37',0);i1('bioVertexV37',0);i1('baseTex',0);i1('normTex',1);i1('emTex',2);i1('tripoMRV412',13);i1('tripoMaterialV412',0);i1('reflTex',3);i1('surfaceMicroV362',11);i1('surfaceMicroReadyV362',0);i1('shellKitMapV387',12);i1('shellKitReadyV387',0);f1('horrorLightV363',0);i1('creatureLightV381',0);f1('floorDeckV363',0);i1('ceilingFixtureV363',0);i1('puddleSurfaceV365',0);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+const U={};for(let s of 'self61 beam58 bulb58 joints55[0] limits54 dynamics54 tissue50 life47 react47 feet47 hind47 fade47 VP origin scale ry rad rxV34 pivotV34 meshMode jawUpper jawLower mouthTarget rigBonesV26[0] rigActiveV26 beastModeV375 gazeV382 predatorPoseV37 bioVertexV37 baseTex normTex emTex tripoMRV412 tripoMaterialV412 base emit cam forward accent power rough metal stageDark hasBase hasNorm hasEmit flashOn isGlow infected reflTex probe probeT probeU probeHalf reflectOn capturePass unlit creatureMotion bodyPose bioKind exterior blackout pickPass pickColor alarmLight alarmPos surfaceKind baySpan rayCountV35 rayMinV35[0] rayMaxV35[0] finishKindV354 finishQualityV354 wetZoneCountV354 wetZonesV354[0] giQualityV356 instanceModeV359 surfaceMicroV362 surfaceMicroReadyV362 shellKitMapV387 shellKitReadyV387 horrorLightV363 floorDeckV363 threatLightV385 creatureLightV381 ceilingFixtureV363 puddleSurfaceV365'.split(' '))U[s]=gl.getUniformLocation(prog,s);const i1=(k,v)=>gl.uniform1i(U[k],v),f1=(k,v)=>gl.uniform1f(U[k],v),v3=(k,v)=>gl.uniform3fv(U[k],v);f1('predatorPoseV37',0);i1('bioVertexV37',0);i1('baseTex',0);i1('normTex',1);i1('emTex',2);i1('tripoMRV412',13);i1('tripoMaterialV412',0);i1('reflTex',3);i1('surfaceMicroV362',11);i1('surfaceMicroReadyV362',0);i1('shellKitMapV387',12);i1('shellKitReadyV387',0);f1('horrorLightV363',0);i1('creatureLightV381',0);f1('floorDeckV363',0);i1('ceilingFixtureV363',0);i1('puddleSurfaceV365',0);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
 function lodV28(d,previous,quality,force){
  if(force)return 0;
  const limits=quality===2?[2.9,6.4,13.5]:[3.2,8,17],pad=[.45,.85,1.35];
@@ -654,7 +724,7 @@ function assetBytesV28(s){if(typeof Uint8Array.fromBase64==='function')return Ui
 function indexV28(buf,offset,bytes){let src=offset%4===0?new Uint32Array(buf,offset,bytes/4):new Uint32Array(buf.slice(offset,offset+bytes)),max=0;for(let v of src)max=Math.max(max,v);return max<=65535?{data:Uint16Array.from(src),type:gl.UNSIGNED_SHORT}:{data:src,type:gl.UNSIGNED_INT};}
 function perfPanelV28(now){if(!perfV28.show)return;let panel=document.getElementById('perfV28');if(!panel){panel=document.createElement('div');panel.id='perfV28';panel.style.cssText='position:fixed;right:16px;top:110px;z-index:4;pointer-events:none;background:#081016dc;color:#bce6dc;padding:10px 14px;border:1px solid #4c7377;border-radius:5px;font:12px/1.55 monospace;white-space:pre';document.body.append(panel);}
  panel.style.display=scare||medWake?'none':'block';if(now-perfV28.reportAt<250)return;perfV28.reportAt=now;
- panel.textContent=['HOST V60 · F8','NASA SVS '+spacePhotoV35.map(q=>q.name+(q.ready?' OK':' ...')).join(' / '),'FPS (frame interval): '+(1000/Math.max(1,perfV28.ms)).toFixed(1),'Render: '+cv.width+' × '+cv.height,'Dynamic scale: '+Math.round(scalesV28[perfV28.level]*100)+'%','Draws: '+perfV28.draws.toLocaleString(),'Instancing: '+(enableInstancingV359?'ON':'SAFE FALLBACK'),'Instancing saved: '+(perfV28.savedDrawsV359||0).toLocaleString(),'Frame tail: '+(perfV28.tailMs||0).toFixed(1)+' ms','Budget: '+['HIGH','BALANCED','BALANCED LOW','PERFORMANCE','SAFE'][perfV28.level],'Submitted tris: '+perfV28.triangles.toLocaleString(),'Model buffers: '+((perfV28.indexBytes+perfV28.vertexBytes)/1048576).toFixed(1)+' MiB','Texture estimate: '+(perfV28.textureBytes/1048576).toFixed(1)+' MiB','Surface detail: '+(surfaceDetailSizeV362?surfaceDetailSizeV362+' px':'procedural fallback'),'AA: edge-adaptive spatial',infectedDetailLabel||'Infected not in view','Actor draws: '+submitted52+' / GPU: '+(submitted52?result52:'absent')].join('\n');
+ panel.textContent=['HOST V61 · F8','NASA SVS '+spacePhotoV35.map(q=>q.name+(q.ready?' OK':' ...')).join(' / '),'FPS (frame interval): '+(1000/Math.max(1,perfV28.ms)).toFixed(1),'Render: '+cv.width+' × '+cv.height,'Dynamic scale: '+Math.round(scalesV28[perfV28.level]*100)+'%','Draws: '+perfV28.draws.toLocaleString(),'Instancing: '+(enableInstancingV359?'ON':'SAFE FALLBACK'),'Instancing saved: '+(perfV28.savedDrawsV359||0).toLocaleString(),'Frame tail: '+(perfV28.tailMs||0).toFixed(1)+' ms','Budget: '+['HIGH','BALANCED','BALANCED LOW','PERFORMANCE','SAFE'][perfV28.level],'Submitted tris: '+perfV28.triangles.toLocaleString(),'Model buffers: '+((perfV28.indexBytes+perfV28.vertexBytes)/1048576).toFixed(1)+' MiB','Texture estimate: '+(perfV28.textureBytes/1048576).toFixed(1)+' MiB','Surface detail: '+(surfaceDetailSizeV362?surfaceDetailSizeV362+' px':'procedural fallback'),'AA: edge-adaptive spatial',infectedDetailLabel||'Infected not in view','Actor draws: '+submitted52+' / GPU: '+(submitted52?result52:'absent')].join('\n');
 }
 document.addEventListener('keydown',e=>{if(e.code!=='F8'||e.repeat)return;e.preventDefault();perfV28.show=!perfV28.show;let panel=document.getElementById('perfV28');if(panel&&!perfV28.show)panel.style.display='none';});
 
@@ -797,7 +867,7 @@ function drawPart(o,part,instancesV359=0){o=propTransformV34(o);if(o.crateV34){l
  if(o.motion?.[0]>0||lastFade47!==(o.fade47||0)){lastFade47=o.fade47||0;gl.uniform1f(U.fade47,lastFade47);}
  if(lastTissue50!==(o.tissue50||null)){lastTissue50=o.tissue50||null;gl.uniform4fv(U.tissue50,lastTissue50||zero47)}
  if(o.motion?.[0]>0||o.motion?.[0]===-55){
-  if(o.motion[0]===4)gl.uniform4fv(U['joints55[0]'],o.tail55||empty55);
+  if(o.motion[0]===4||o.tail55)gl.uniform4fv(U['joints55[0]'],o.tail55||empty55);
   gl.uniform4fv(U.limits54,o.limits54||zero47);
   gl.uniform4fv(U.dynamics54,o.dynamics54||zero47);
   gl.uniform4fv(U.life47,o.life47||zero47);gl.uniform4fv(U.react47,o.react47||zero47);
@@ -1758,6 +1828,8 @@ function stride56(b,q,r,dt,now,local){
   v.ev=b.ev56;
   if(b.act56)v.action={kind:b.act56,start:now};
  }
+ const impulse61=Math.sin(Math.PI*(b.impact61||0)/.48);
+ v.reaction61=[-(b.side61||0)*impulse61,(b.front61||1)*impulse61,b.grip61>0?1:0,0];
  v.injury59=b.carried59||b.haul59?6:b.down59?3:b.action59?4:b.inj59||0;
  const action=local?b.hands56:v.action;
  v.g=gestureFrame56(local&&action?.f!==p.f?null:action,now);
@@ -1782,7 +1854,7 @@ function animateCrew56(o,v,self=false){
  if(o.motion[0]!==-55)return o;
  o.rot=Math.PI/2-v.yaw+.39*(v.shoulder||0);
  o.motion[1]=v.phase;o.motion[2]=v.move;
- o.pose[2]=v.injury59||0;
+ o.pose[2]=v.injury59||0;o.dynamics54=v.reaction61;
  o.pose[3]=v.sit>.001?v.h/o.sc[1]:0;
  o.life47=[v.forward,v.side,v.turn,v.lean];
  o.react47=[v.low,v.air,v.land,v.sit];
@@ -2008,6 +2080,108 @@ function equipment58(v,dt,now,r){
 }
 
 // Bounded, deck-local tracks. Preserve death coordinates while the camera spectates.
+// A stride is integrated from travel, not key states. The head follows a filtered
+// fraction of the shoulder wave. Phase offsets mirror the paw46 contact solver.
+function hunterView61(q,r,dt,now){
+ const st=stage+1,animal=st>=3;
+ let v=p.view61;
+ if(!v||v.st!==st||v.f!==p.f)v=p.view61={st,f:p.f,x:q.x,y:q.y,a:p.a,phase:0,motion:0,speed:0,bank:0,bob:0,nod:0};
+ const travel=Math.hypot(delta(q.x,v.x,r.size),q.y-v.y),speed=travel>.95?0:Math.min(7,travel/Math.max(.001,dt));
+ const smooth=(x,y,k)=>x+(y-x)*(1-Math.exp(-dt*k));
+ v.speed=smooth(v.speed,speed,14);
+ v.motion=smooth(v.motion,Math.min(1,v.speed/1.7),16);
+ v.bank=smooth(v.bank,clampV383(delta(p.a,v.a,TAU)/dt,-3,3)*.011,9);
+ v.a=p.a;v.x=q.x;v.y=q.y;
+ const run=clampV383((v.speed-1.35)/1.65,0,1),sc=animal?beastScaleV384(st)[2]:1;
+ const length=animal?2*(st===3?.18:.155)*(1+.67*run)*sc/(.68-.295*run):.82+stage*.07;
+ if(!(p.jumpZ>.1))v.phase+=Math.min(26,TAU*v.speed/Math.max(.54,length))*dt;
+ const a=v.phase,walk=v.motion,side=.5-.355*run;
+ let taps=0,lateral=0;
+ const lag=st===5?[0,.5-.22*run,.54*run]:[0,.38+.15*run];
+ for(const pair of lag)for(const leg of [0,1]){
+  const pulse=Math.max(0,Math.cos(a+TAU*(pair+side*leg)))**8;
+  taps+=pulse;lateral+=pulse*(leg?1:-1);
+ }
+ const wave=animal?walk*((1-run)*.012*Math.sin(2*a)+run*(.031*Math.sin(a-1)+.009*Math.sin(2*a+.3))-.007*taps):.012*walk*Math.sin(2*a);
+ const roar=Math.sin(Math.PI*(p.roar61||0)/1.25);
+ const strike=Math.sin(Math.PI*(p.strike61||0)/.52);
+ v.bob=smooth(v.bob,wave+.004*Math.sin(now*2.7)-.026*strike,21);
+ v.nod=smooth(v.nod,(animal?-.32*wave+.007*run*Math.cos(a):0)+.042*roar-.034*strike,14);
+ v.roll=v.bank+.008*lateral*walk;v.run=run;v.strike=strike;v.roar=roar;
+ return v;
+}
+function hunterBody61(v,q,now,ring){
+ const st=v.st,k='infected'+st,animal=st>=3;
+ const height=asset.hostHeight42?.[st]||asset.models[k]?.max?.[1]||1.8;
+ const sy=(st===1?1.6:1.66)/height,sx=st===1?sy:.76;
+ const duck=Math.max(keys.KeyC?.85:0,doorDuck({...p,lift:liftRide},ring));
+ const reach=animal?.13:.095;
+ const grip=p.hold61>0?1:0;
+ const o={k,x:q.x-reach*Math.cos(p.a),z:q.y-6.5-reach*Math.sin(p.a),rot:Math.PI/2-p.a,y:p.jumpZ||0,
+  sc:animal?beastScaleV384(st):[sx,sy,sx],motion:[st,v.phase,v.motion,now],
+  pose:[duck,Math.max(v.strike,grip*.74,v.roar*.65),0,v.run],gazeV382:[0,0],
+  life47:[Math.sin(now*2.7),v.bank*6,0,v.strike+grip*.52],react47:[0,0,0,0],
+  dynamics54:[0,0,0,1+grip],limits54:[.59,.59,.42,.87]};
+ selectInfectedLOD(o);
+ if(animal){o.contacts47=v;feet47(o,ring,.016,now)}
+ gl.uniform1f(U.self61,1);
+ try{renderObjects([o])}finally{gl.uniform1f(U.self61,0)}
+}
+// Position based ragdoll, in the rolled-out deck tangent plane, in metres.
+function fallen61(b,o,ring,dt){
+ const h=o.pose[0]*o.sc[1],c=Math.cos(b.heading),s=Math.sin(b.heading);
+ let rig=b.rig61;
+ if(!rig){
+  const rest=[[0,.49],[0,.76],[0,.91]];
+  for(const side of [-1,1])for(const [x,y] of [[.125,.765],[.17,.615],[.19,.44],[.065,.47],[.072,.255],[.08,.055]])rest.push([x*side,y]);
+  const pts=rest.map(([x,y],i)=>{
+   const z=(y-.49)*h,side=x*h;
+   const v=[-s*side+c*z,.19+.09*y,c*side+s*z];
+   return {v,prev:[v[0]-.008*c,v[1]-.004*(i%3),v[2]-.008*s],r:i<3?.086:.039};
+  });
+  const pairs=[[0,1],[1,2],[3,9],[6,12],[3,6],[9,12],[3,12],[6,9]];
+  for(const i of [3,9])pairs.push([1,i],[i,i+1],[i+1,i+2],[0,i+3],[i+3,i+4],[i+4,i+5]);
+  const edges=pairs.map(([i,j])=>[i,j,h*Math.hypot(rest[i][0]-rest[j][0],rest[i][1]-rest[j][1])]);
+  rig=b.rig61={pts,edges,time:0,packed:new Float32Array(76)};
+ }
+ const {pts,edges,packed}=rig;
+ const blocked=(x,z)=>solid(b.f,wrap(b.x+x,ring.size),b.y+z);
+ function collide(a){
+  const v=a.v,r=a.r;
+  if(v[1]<r){v[1]=r;a.prev[1]=r;for(const j of [0,2])a.prev[j]+=(v[j]-a.prev[j])*.42}
+  if(blocked(v[0],v[2])||blocked(v[0]+r,v[2])||blocked(v[0]-r,v[2])||blocked(v[0],v[2]+r)||blocked(v[0],v[2]-r)){
+   let lo=0,hi=1;
+   for(let j=0;j<7;j++){
+    const t=(lo+hi)/2,x=v[0]*t,z=v[2]*t;
+    if(blocked(x,z)||blocked(x+r,z)||blocked(x-r,z)||blocked(x,z+r)||blocked(x,z-r))hi=t;else lo=t;
+   }
+   for(const j of [0,2])a.prev[j]=v[j]*=lo;
+  }
+ }
+ if(rig.time<2.2||rig.doors!==doorVersion){
+  if(rig.doors!==doorVersion){rig.doors=doorVersion;rig.time=0}
+  const steps=Math.max(1,Math.ceil(dt*60)),step=dt/steps;
+  for(let n=0;n<steps;n++){
+   for(const a of pts){
+    for(let j=0;j<3;j++){
+     const x=a.v[j];a.v[j]+=(x-a.prev[j])*Math.exp(-step*4)-(j===1?9.81*step*step:0);a.prev[j]=x;
+    }
+   }
+   for(let pass=0;pass<5;pass++){
+    for(const [i,j,len] of edges){
+     const a=pts[i].v,b=pts[j].v,d=Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
+     const k=.5*(d-len)/Math.max(.0001,d);
+     for(let u=0;u<3;u++){const shift=(b[u]-a[u])*k;a[u]+=shift;b[u]-=shift}
+    }
+    if(pass===1||pass===4)for(const a of pts)collide(a);
+   }
+  }
+  rig.time+=dt;
+  pts.forEach(({v:[x,y,z]},i)=>packed.set([(-s*x+c*z)/o.sc[0],y/o.sc[1],(x*c+z*s)/o.sc[2],1],4*i));
+ }
+ o.tail55=packed;o.dynamics54=[0,0,0,2];o.feet47=[0,0,0,0,1.57,0];o.y=0;
+}
+
 function remainsPass59(objects,ring,now,dt){
  if(!gpu.trace59){
   const verts=[0,0,0,0,1,0,0,0],idx=[];
@@ -2036,17 +2210,10 @@ function remainsPass59(objects,ring,now,dt){
  }
  for(const b of remains59){
   if(b.f!==p.f||dist(b.x,b.y,p.x,p.y,ring.size)>14)continue;
-  const age=now-b.born;
-  if(b.height===undefined){b.height=.12;b.vy=0;b.roll=0;b.spin=3.6}
-  if(age<2){
-   b.vy-=9.81*dt;b.height+=dt*b.vy;
-   if(b.height<0){b.height=0;b.vy*=-.19}
-   b.spin+=(-38*(b.roll-1.57)-9*b.spin)*dt;b.roll+=dt*b.spin;
-  }else{b.height=0;b.roll=1.57}
   const o=crewActor55(b,b);
   if(o.motion[0]!==-55)continue;
   o.motion[2]=0;o.pose[2]=5;o.life47=[0,0,0,0];o.react47=[0,0,0,0];
-  o.feet47=[0,0,0,0,b.roll,0];o.y=b.height;
+  fallen61(b,o,ring,dt);
   objects.push(o);
  }
 }
@@ -2314,12 +2481,13 @@ function life47(a,o,dt,now){
  const prepare=Math.min(1,load*3.5,(1-load)*2.6);
  const release=Math.sin(Math.PI*Math.max(0,(load-.58)/.42));
  const hit=pulse(v.hit,.36),recover=pulse(v.recover,.70);
- const strike=pulse(v.strike,.42),mutation=Math.sin(Math.PI*v.transition);
+ const held61=m.hold61>0?1:0,roar61=Math.sin(Math.PI*(m.roar61||0)/1.25);
+ const strike=Math.max(pulse(v.strike,.42),Math.sin(Math.PI*(m.strike61||0)/.52),held61*.7),mutation=Math.sin(Math.PI*v.transition);
  const collapse=ease(v.collapse||0,stun?1:0,stun?7:4);
  v.collapse=collapse;
  const brace=Math.max(.58*prepare,.75*collapse,.48*mutation,.24*a.attack);
  o.pose[0]=Math.max(o.pose[0],brace);
- o.pose[1]=Math.max(o.pose[1],strike);
+ o.pose[1]=Math.max(o.pose[1],strike,roar61);if(o.gazeV382)o.gazeV382[1]+=.24*roar61;
  o.motion[2]*=1-.64*prepare;
  o.pose[3]*=1-.87*prepare;
  o.life47=[Math.sin(now*[2.9,2.7,2.5,2.22,1.98][st-1]-1.57)*(.72+.28*moving),v.turn,v.lag,strike-.42*a.attack+.48*release];
@@ -2585,10 +2753,14 @@ function viewPositionV34(dt,ring){
 function render3D(){if(!asset||!scene.length)return;submitted52=0;perfV28.savedDrawsV359=0;let now=performance.now()/1000,dt=Math.min(.10,Math.max(.001,now-(animClock||now-.016)));animClock=now;let adaptive=scalesV28[perfV28.level],ratio=Math.min(devicePixelRatio,[1,1.15,.78][quality],[1440,1600,1100][quality]/innerWidth,[900,1080,720][quality]/innerHeight)*adaptive,w=Math.max(2,Math.floor(innerWidth*ratio)),h=Math.max(2,Math.floor(innerHeight*ratio));if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;}resizePost(w,h);gl.useProgram(prog);gl.enable(gl.DEPTH_TEST);let ring=rings[p.f],viewP=storyCameraV35(viewPositionV34(dt,ring)),R=ring.complex?100000:ring.size/TAU,a=ring.complex?0:viewP.x/R,up=[-Math.sin(a),Math.cos(a),0],t=[Math.cos(a),Math.sin(a),0];local56=running&&mode!=='hunter'&&!scare&&!medWake&&!cabState&&!hidden&&!liftRide&&!storyCutV35&&!storyModalV35&&p.life>0&&!netState?.me?.escaped?stride56(p,{x:viewP.x,y:viewP.y,heading:p.a,jumpZ:p.jumpZ},ring,dt,now,true):null;
 if(local56)equipment58(local56,dt,now,ring);
 helmet58(local56,dt,now);
-let eyeTarget=medWake?wakePose(medWake.t).height:mode==='hunter'?([1.38,1.44,1.50,1.55,1.60][stage]-(.43+stage*.025)*Math.max(keys.KeyC?.85:0,doorDuck({...p,lift:liftRide},ring))):scare?(.82-(scare.fatal?.44:0)*ease((scare.t-1.49)/.28)):cabState?.phase==='inside'?.68:cabState?.phase==='enter'?.68:keys.KeyC?.55:crewEye55;if(p.seat&&!scare&&!medWake)eyeTarget=p.seat.h+seatEye55;if(local56&&p.down59)eyeTarget=p.carried59?.64:.226;
+const head61=mode==='hunter'&&!liftRide&&!scare?hunterView61(viewP,ring,dt,now):null;
+let eyeTarget=medWake?wakePose(medWake.t).height:mode==='hunter'?([1.38,1.44,1.23,1.27,1.32][stage]-(.43+stage*.025)*Math.max(keys.KeyC?.85:0,doorDuck({...p,lift:liftRide},ring))):scare?(.82-(scare.fatal?.44:0)*ease((scare.t-1.49)/.28)):cabState?.phase==='inside'?.68:cabState?.phase==='enter'?.68:keys.KeyC?.55:crewEye55;if(p.seat&&!scare&&!medWake)eyeTarget=p.seat.h+seatEye55;if(local56&&p.down59)eyeTarget=p.carried59?.64:.226;
  if(local56&&p.action59)eyeTarget=.63;
  if(local56)eyeTarget-=.044*local56.land+.16*local56.g[2]+.032*Math.sin(local56.sit*Math.PI);
-eyeTarget+=scare||medWake||cabState||liftRide?0:p.jumpZ||0;crouchY+=(eyeTarget-crouchY)*(1-Math.exp(-dt*19));let shake=liftRide&&liftRide.t>LIFT_CLOSE&&!liftRide.arrived?Math.sin(liftRide.t*18)*.011*Math.sin(Math.PI*liftProgress()):0;let eye=world(viewP.x,viewP.y-6.5,crouchY+shake+(local56?.bob||0),R),f=norm([t[0]*Math.cos(p.a)*Math.cos(pitch)+up[0]*Math.sin(pitch),t[1]*Math.cos(p.a)*Math.cos(pitch)+up[1]*Math.sin(pitch),Math.sin(p.a)*Math.cos(pitch)]);f1('rad',R);gl.activeTexture(gl.TEXTURE11);gl.bindTexture(gl.TEXTURE_2D,surfaceDetailTexV362||textures[0]||null);i1('surfaceMicroReadyV362',surfaceDetailTexV362?1:0);gl.activeTexture(gl.TEXTURE0);i1('giQualityV356',quality===2||perfV28.level>=2?0:1);i1('finishQualityV354',quality===2||perfV28.level>=2?0:1);const wetRoomsV354=ring.rooms.filter(q=>/cool|freez|cryo|cold|refrig/i.test(String(q.kind||'')+' '+String(q.name||'')+' '+String(q.label||''))).slice(0,8);const wetBoundsV354=new Float32Array(32);wetRoomsV354.forEach((q,i)=>wetBoundsV354.set([q.x0,q.x1,q.y0-6.5,q.y1-5.5],i*4));i1('wetZoneCountV354',wetRoomsV354.length);gl.uniform4fv(U['wetZonesV354[0]'],wetBoundsV354);gl.uniform2f(U.baySpan,ring.warehouse?.[0]??0,ring.warehouse?.[1]??-1);v3('accent',[[.85,.56,.025],[.95,.65,.22],[1,.14,.16],[.12,.95,.55]][p.f]);f1('stageDark',(mode==='story'||isArena())?Math.min(.65,stage*.08+roarTimer*.055+mutateTimer*.055):0);f1('alarmLight',0);f1('blackout',Math.max(0.,1.-lightFlicker)*.35);const introLight=mode==='story'&&campaignV35?.episode===0&&(medWake||storyPendingV35||storyCutV35?.bright);const horrorLightV363=introLight||mode==='lab'?0:1;const threatRange=m.f===p.f?dist(p.x,p.y,m.x,m.y,ring.size):999;const threatOn=stage>=2&&horrorLightV363&&mode!=='hunter'&&m.stun!==Infinity&&!m.lift&&!blackoutActive()&&(mode!=='story'||storyHasThreatV35(campaignV35));const threatLightV385=[viewP.x+delta(m.x,viewP.x,ring.size),m.y-6.5,threatOn?Math.max(0,1-threatRange/12):0,now];gl.uniform4fv(U.threatLightV385,threatLightV385);f1('horrorLightV363',horrorLightV363);i1('creatureLightV381',mode==='lab'?labLightV381:(introLight?0:2));f1('floorDeckV363',p.f);const filter='brightness('+(introLight?1.15:blackoutActive()?1:.82)+') saturate(0.94)';if(cv.style.filter!==filter)cv.style.filter=filter;i1('rayCountV35',0);if(!liftRide&&!scare&&!medWake&&!blackoutActive()&&!storyCutV35&&(perfV28.level<3||!probeReady||probeFloorV356!==p.f))updateProbe(ring,R);gl.bindFramebuffer(gl.FRAMEBUFFER,postOK?postFB:null);gl.viewport(0,0,w,h);gl.depthMask(true);gl.colorMask(true,true,true,true);gl.clearColor(.004,.006,.012,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);let projection=perspective(w/h);if(storyCutV35){const zoom=1+.065*Math.sin(Math.PI*Math.min(1,storyCutV35.t/storyCutV35.total));projection[0]*=zoom;projection[5]*=zoom;}if(!scare&&!medWake&&!liftRide){const zoom=1-.085*Math.min(1,p.slideHop||0);projection[0]*=zoom;projection[5]*=zoom;}if(scare){let zoom=1+.085*ease(scare.t/.50);projection[0]*=zoom;projection[5]*=zoom;}let inShaft=liftRide&&liftRide.t>=LIFT_CLOSE&&!liftRide.arrived;if(!ring.complex&&!inShaft)drawSky(eye,f,up,projection);setCamera(eye,f,up,projection);f1('blackout',introLight?0:blackoutActive()?(mode==='hunter'?.82:1):(1-lightFlicker)*.35);i1('capturePass',0);i1('reflectOn',probeReady&&probeFloorV356===p.f?1:0);i1('flashOn',flash?1:0);
+eyeTarget+=scare||medWake||cabState||liftRide?0:p.jumpZ||0;crouchY+=(eyeTarget-crouchY)*(1-Math.exp(-dt*19));let shake=liftRide&&liftRide.t>LIFT_CLOSE&&!liftRide.arrived?Math.sin(liftRide.t*18)*.011*Math.sin(Math.PI*liftProgress()):0;const camPitch61=pitch+(head61?.nod||0)-.065*(p.front61||1)*Math.sin(Math.PI*(p.impact61||0)/.48);
+let eye=world(viewP.x,viewP.y-6.5,crouchY+shake+(local56?.bob||0)+(head61?.bob||0),R),f=norm([t[0]*Math.cos(p.a)*Math.cos(camPitch61)+up[0]*Math.sin(camPitch61),t[1]*Math.cos(p.a)*Math.cos(camPitch61)+up[1]*Math.sin(camPitch61),Math.sin(p.a)*Math.cos(camPitch61)]);const bank61=(head61?.roll||0)-.072*(p.side61||0)*Math.sin(Math.PI*(p.impact61||0)/.48);
+if(bank61){const axis61=norm(cross(f,up));up=norm(up.map((x,i)=>x+bank61*axis61[i]))}
+f1('rad',R);gl.activeTexture(gl.TEXTURE11);gl.bindTexture(gl.TEXTURE_2D,surfaceDetailTexV362||textures[0]||null);i1('surfaceMicroReadyV362',surfaceDetailTexV362?1:0);gl.activeTexture(gl.TEXTURE0);i1('giQualityV356',quality===2||perfV28.level>=2?0:1);i1('finishQualityV354',quality===2||perfV28.level>=2?0:1);const wetRoomsV354=ring.rooms.filter(q=>/cool|freez|cryo|cold|refrig/i.test(String(q.kind||'')+' '+String(q.name||'')+' '+String(q.label||''))).slice(0,8);const wetBoundsV354=new Float32Array(32);wetRoomsV354.forEach((q,i)=>wetBoundsV354.set([q.x0,q.x1,q.y0-6.5,q.y1-5.5],i*4));i1('wetZoneCountV354',wetRoomsV354.length);gl.uniform4fv(U['wetZonesV354[0]'],wetBoundsV354);gl.uniform2f(U.baySpan,ring.warehouse?.[0]??0,ring.warehouse?.[1]??-1);v3('accent',[[.85,.56,.025],[.95,.65,.22],[1,.14,.16],[.12,.95,.55]][p.f]);f1('stageDark',(mode==='story'||isArena())?Math.min(.65,stage*.08+roarTimer*.055+mutateTimer*.055):0);f1('alarmLight',0);f1('blackout',Math.max(0.,1.-lightFlicker)*.35);const introLight=mode==='story'&&campaignV35?.episode===0&&(medWake||storyPendingV35||storyCutV35?.bright);const horrorLightV363=introLight||mode==='lab'?0:1;const threatRange=m.f===p.f?dist(p.x,p.y,m.x,m.y,ring.size):999;const threatOn=stage>=2&&horrorLightV363&&mode!=='hunter'&&m.stun!==Infinity&&!m.lift&&!blackoutActive()&&(mode!=='story'||storyHasThreatV35(campaignV35));const threatLightV385=[viewP.x+delta(m.x,viewP.x,ring.size),m.y-6.5,threatOn?Math.max(0,1-threatRange/12):0,now];gl.uniform4fv(U.threatLightV385,threatLightV385);f1('horrorLightV363',horrorLightV363);i1('creatureLightV381',mode==='lab'?labLightV381:(introLight?0:2));f1('floorDeckV363',p.f);const filter='brightness('+(introLight?1.15:blackoutActive()?1:.82)+') saturate(0.94)';if(cv.style.filter!==filter)cv.style.filter=filter;i1('rayCountV35',0);if(!liftRide&&!scare&&!medWake&&!blackoutActive()&&!storyCutV35&&(perfV28.level<3||!probeReady||probeFloorV356!==p.f))updateProbe(ring,R);gl.bindFramebuffer(gl.FRAMEBUFFER,postOK?postFB:null);gl.viewport(0,0,w,h);gl.depthMask(true);gl.colorMask(true,true,true,true);gl.clearColor(.004,.006,.012,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);let projection=perspective(w/h);if(storyCutV35){const zoom=1+.065*Math.sin(Math.PI*Math.min(1,storyCutV35.t/storyCutV35.total));projection[0]*=zoom;projection[5]*=zoom;}if(!scare&&!medWake&&!liftRide){const zoom=1-.085*Math.min(1,p.slideHop||0);projection[0]*=zoom;projection[5]*=zoom;}if(scare){let zoom=1+.085*ease(scare.t/.50);projection[0]*=zoom;projection[5]*=zoom;}let inShaft=liftRide&&liftRide.t>=LIFT_CLOSE&&!liftRide.arrived;if(!ring.complex&&!inShaft)drawSky(eye,f,up,projection);setCamera(eye,f,up,projection);f1('blackout',introLight?0:blackoutActive()?(mode==='hunter'?.82:1):(1-lightFlicker)*.35);i1('capturePass',0);i1('reflectOn',probeReady&&probeFloorV356===p.f?1:0);i1('flashOn',flash?1:0);
 if(local56&&flash){
  const [x,y,z,ang]=local56.hands[0],right=norm(cross(f,up)),vertical=cross(right,f),tilt=ang+.13;
  const axis=f.map((n,i)=>n*Math.cos(tilt)-vertical[i]*Math.sin(tilt));
@@ -2618,9 +2790,9 @@ if(local56&&flash){
  if((isArena()||net?.kind==='story')&&!inShaft)for(let b of squad.filter(b=>b.f===p.f&&!b.out&&!b.escaped&&dist(p.x,p.y,b.x,b.y,ring.size)>.35)){const pose=net?.entered?smoothPose(b,dt,true):b;objects.push(animateCrew56(crewActor55(b,pose),stride56(b,pose,ring,dt,now,false)));}for(let s of ring.spots)if(!inShaft&&s.item&&Math.abs(delta(s.x,p.x,ring.size))<12&&(s.kind==='floor'||s.kind==='drawer'&&(s.anims?.[s.itemSlot||0]||0)>.25))objects.push(...itemObjects(s,now));objects=expandRackObjectsV34(objects,ring,p.x,p.y,true);const decorations=propVisualObjectsV34(objects,now);objects=expandStoragePropsV34(objects,now);objects.push(...decorations);storyMarkerV35(objects,now);let live50;
  for(let o of objects){
   selectInfectedLOD(o);
-  if(o.contacts47){dynamics54(o,ring,dt,now);feet47(o,ring,dt,now);if(o.previous47&&o.fade47>1)live50=o;}
+  if(o.contacts47){dynamics54(o,ring,dt,now);if(m.hold61>0)o.dynamics54[3]=2;feet47(o,ring,dt,now);if(o.previous47&&o.fade47>1)live50=o;}
  }
  if(live50&&gpu.tissue50){
   const [t,to,from]=live50.tissue50;
   objects.push({k:'tissue50',x:live50.x,z:live50.z,y:live50.y,rot:live50.rot,sc:[1,1,1],fade47:.25,tissue50:[t,to,from,-1]});
- }if(!inShaft&&!blackoutActive()&&quality===1&&perfV28.level<1)raySceneV35(objects,ring);renderObjects(cullVisualV358(objects,eye,f,up,R,projection));i1('rayCountV35',0);if(local56&&!inShaft)firstPerson56(local56,viewP,now,ring);focusPass(objects,ring,eye,f,up,projection,w,h,inShaft||liftRide||scare||medWake||cabState||hidden||p.seat||storyCutV35||storyModalV35||mode==='hunter');if(postOK){const exposureLock=!!(introLight||blackoutActive()||scare||medWake||storyCutV35||hidden||cabState);const currentExposure=updateExposureV356(now,dt,exposureLock);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,w,h);gl.disable(gl.DEPTH_TEST);gl.useProgram(post);gl.uniform1f(postUniforms.exposureV356,horrorLightV363?Math.min(1.12,currentExposure):currentExposure);gl.uniform1f(postUniforms.horrorLightV363,horrorLightV363);gl.uniform1f(postUniforms.floorDeckV363,p.f);gl.uniform4fv(postUniforms.threatLightV385,threatLightV385);gl.uniform1f(postUniforms.giStrengthV356,blackoutActive()||quality===2||perfV28.level>=2?0:(quality===1&&perfV28.level===0?.50:.24)*(horrorLightV363?.55:1));const rightFog=norm(cross(f,up)),upFog=norm(cross(rightFog,f));gl.uniform3fv(postUniforms.fogEyeV358,eye);gl.uniform3fv(postUniforms.fogFrontV358,f);gl.uniform3fv(postUniforms.fogRightV358,rightFog);gl.uniform3fv(postUniforms.fogUpV358,upFog);gl.uniform2f(postUniforms.fogBayV358,ring.warehouse?.[0]??0,ring.warehouse?.[1]??-1);gl.uniform1f(postUniforms.fogRadiusV358,R);gl.uniform1f(postUniforms.fogStrengthV358,blackoutActive()||inShaft||perfV28.level>=3?0:quality===2?.22:perfV28.level>=1?.48:.78);gl.uniform1f(postUniforms.lensStrengthV358,blackoutActive()?0:storyCutV35||scare?1:perfV28.level>=2?.12:.38);gl.uniform1f(postUniforms.sharpnessV358,storyCutV35||scare?0:adaptive<.95?.28:.12);gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,postTex);gl.uniform1i(postUniforms.image,4);gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,maskTex);gl.uniform1i(postUniforms.focusMask,5);gl.uniform1i(postUniforms.hasFocus,focused&&maskOK?1:0);gl.activeTexture(gl.TEXTURE9);gl.bindTexture(gl.TEXTURE_2D,postDepth);gl.uniform1i(postUniforms.sceneDepth,9);gl.uniform2f(postUniforms.projectionScale,projection[0],projection[5]);gl.uniform1i(postUniforms.cinemaQuality,blackoutActive()?0:quality===1&&perfV28.level===0?2:1);gl.uniform1f(postUniforms.atmosphereTime,now);gl.uniform1f(postUniforms.atmosphereStrength,quality===2||blackoutActive()||perfV28.level>=2?0:.42);gl.uniform2f(postUniforms.pixel,1/w,1/h);gl.bindVertexArray(postVAO);gl.drawArrays(gl.TRIANGLES,0,3);gl.enable(gl.DEPTH_TEST);} $('hide3d').style.display=hidden?'block':'none';}
+ }if(!inShaft&&!blackoutActive()&&quality===1&&perfV28.level<1)raySceneV35(objects,ring);renderObjects(cullVisualV358(objects,eye,f,up,R,projection));i1('rayCountV35',0);if(head61&&!inShaft)hunterBody61(head61,viewP,now,ring);if(local56&&!inShaft)firstPerson56(local56,viewP,now,ring);focusPass(objects,ring,eye,f,up,projection,w,h,inShaft||liftRide||scare||medWake||cabState||hidden||p.seat||storyCutV35||storyModalV35||mode==='hunter');if(postOK){const exposureLock=!!(introLight||blackoutActive()||scare||medWake||storyCutV35||hidden||cabState);const currentExposure=updateExposureV356(now,dt,exposureLock);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,w,h);gl.disable(gl.DEPTH_TEST);gl.useProgram(post);gl.uniform1f(postUniforms.exposureV356,horrorLightV363?Math.min(1.12,currentExposure):currentExposure);gl.uniform1f(postUniforms.horrorLightV363,horrorLightV363);gl.uniform1f(postUniforms.floorDeckV363,p.f);gl.uniform4fv(postUniforms.threatLightV385,threatLightV385);gl.uniform1f(postUniforms.giStrengthV356,blackoutActive()||quality===2||perfV28.level>=2?0:(quality===1&&perfV28.level===0?.50:.24)*(horrorLightV363?.55:1));const rightFog=norm(cross(f,up)),upFog=norm(cross(rightFog,f));gl.uniform3fv(postUniforms.fogEyeV358,eye);gl.uniform3fv(postUniforms.fogFrontV358,f);gl.uniform3fv(postUniforms.fogRightV358,rightFog);gl.uniform3fv(postUniforms.fogUpV358,upFog);gl.uniform2f(postUniforms.fogBayV358,ring.warehouse?.[0]??0,ring.warehouse?.[1]??-1);gl.uniform1f(postUniforms.fogRadiusV358,R);gl.uniform1f(postUniforms.fogStrengthV358,blackoutActive()||inShaft||perfV28.level>=3?0:quality===2?.22:perfV28.level>=1?.48:.78);gl.uniform1f(postUniforms.lensStrengthV358,blackoutActive()?0:storyCutV35||scare?1:perfV28.level>=2?.12:.38);gl.uniform1f(postUniforms.sharpnessV358,storyCutV35||scare?0:adaptive<.95?.28:.12);gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,postTex);gl.uniform1i(postUniforms.image,4);gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,maskTex);gl.uniform1i(postUniforms.focusMask,5);gl.uniform1i(postUniforms.hasFocus,focused&&maskOK?1:0);gl.activeTexture(gl.TEXTURE9);gl.bindTexture(gl.TEXTURE_2D,postDepth);gl.uniform1i(postUniforms.sceneDepth,9);gl.uniform2f(postUniforms.projectionScale,projection[0],projection[5]);gl.uniform1i(postUniforms.cinemaQuality,blackoutActive()?0:quality===1&&perfV28.level===0?2:1);gl.uniform1f(postUniforms.atmosphereTime,now);gl.uniform1f(postUniforms.atmosphereStrength,quality===2||blackoutActive()||perfV28.level>=2?0:.42);gl.uniform2f(postUniforms.pixel,1/w,1/h);gl.bindVertexArray(postVAO);gl.drawArrays(gl.TRIANGLES,0,3);gl.enable(gl.DEPTH_TEST);} $('hide3d').style.display=hidden?'block':'none';}
