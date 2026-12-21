@@ -113,6 +113,11 @@ function patch(src,models){
  }else if(beastModeV375==4){`);
  replace("stage]/asset.models['infected'+(stage+1)].max[1]", "stage]/(asset.hostHeight42?.[stage+1]||asset.models['infected'+(stage+1)].max[1])");
  replace('initExtras();modelStageV359=', 'initExtras();Promise.allSettled('+JSON.stringify(models)+'.map(a=>loadHost42(...a).catch(e=>console.warn("HOST model fallback",e))));modelStageV359=');
+ // The source renderer also supports non-humanoid fallback builds.
+ if(src.includes('HOST_CREATURE_HD_V61')){
+  replace(' (tripoMaterialV412==1||(bioKind>0', ' (skinColor.a>.5||tripoMaterialV412==1||(bioKind>0');
+  replace('creatureLightV381==1&&(bioKind>0||tripoMaterialV412==1)', 'creatureLightV381==1&&(bioKind>0||tripoMaterialV412==1||skinColor.a>.5)');
+ }
  return src+'\n'+decodeHost42+'\n'+loadHost42+'\n';
 }
 module.exports={patch,decodeHost42};
