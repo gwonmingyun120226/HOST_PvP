@@ -5,24 +5,30 @@ function decodeHost42(buf,stage,angle,hipZ){
  const end=20+u(12),doc=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,20,end-20)));
  const m=doc.meshes[0].primitives[0],a=m.attributes;
  function data(id){
-  const x=doc.accessors[id],v=doc.bufferViews[x.bufferView],T=({5121:Uint8Array,5123:Uint16Array,5125:Uint32Array,5126:Float32Array})[x.componentType];
+  const x=doc.accessors[id],v=doc.bufferViews[x.bufferView],T=({5121:Uint8Array,5122:Int16Array,5123:Uint16Array,5125:Uint32Array,5126:Float32Array})[x.componentType];
   const n=({SCALAR:1,VEC2:2,VEC3:3,VEC4:4})[x.type];
   if(!T||!n||v.byteStride&&v.byteStride!==n*T.BYTES_PER_ELEMENT)throw Error('Unsupported layout');
   return new T(buf,end+8+(v.byteOffset||0)+(x.byteOffset||0),x.count*n);
  }
+ function normalized(id){
+  const arr=data(id),x=doc.accessors[id];
+  if(!x.normalized)return arr;
+  return Float32Array.from(arr,q=>x.componentType===5122?Math.max(-1,q/32767):q/(x.componentType===5123?65535:255));
+ }
  const p=data(a.POSITION),c=data(a.COLOR_0),idx=data(m.indices),N=p.length/3,C=c.length/N;
  if(![3,4].includes(C)||idx.length%3||N<3)throw Error('Missing geometry');
- const v=new Float32Array(N*8),rgb=new Uint8Array(c),weights=data(a._RIG);
+ const v=new Float32Array(N*8),rgb=new Uint8Array(c),weights=normalized(a._RIG),normals=a.NORMAL===undefined?null:normalized(a.NORMAL),uv=a.TEXCOORD_0===undefined?null:normalized(a.TEXCOORD_0);
  if(weights.length!==2*N||C!==4)throw Error('HOST 44 invalid rig');
  for(let i=0;i<N;i++){
   rgb[i*4+3]=0; // Game shader uses inverted alpha as the vertex color flag.
   v[8*i]=p[3*i];v[8*i+1]=p[3*i+1];v[8*i+2]=p[3*i+2];
+  if(normals)for(let j=0;j<3;j++)v[8*i+3+j]=normals[3*i+j];
   v[8*i+6]=weights[2*i];v[8*i+7]=weights[2*i+1];
  }
  for(let t=0;t<idx.length;t+=3){
   const A=8*idx[t],B=8*idx[t+1],D=8*idx[t+2];
   if(Math.max(A,B,D)>=v.length)throw Error('Index');
-  for(let j=0;j<3;j++){
+  if(!normals)for(let j=0;j<3;j++){
    let r=(j+1)%3,s=(j+2)%3,n=(v[B+r]-v[A+r])*(v[D+s]-v[A+s])-(v[B+s]-v[A+s])*(v[D+r]-v[A+r]);
    v[A+3+j]+=n;v[B+3+j]+=n;v[D+3+j]+=n;
   }
@@ -32,15 +38,37 @@ function decodeHost42(buf,stage,angle,hipZ){
   if(!l)v[q+4]=1;else for(let j=3;j<6;j++)v[q+j]/=l;
  }
  if(!v.every(Number.isFinite))throw Error('Bad vertices');
- return {v,rgb,idx};
+ let detail=null;
+ if(uv){
+  const im=doc.images?.[0],bv=im&&doc.bufferViews[im.bufferView];
+  if(!normals||normals.length!==3*N||uv.length!==2*N||!uv.every(q=>q>=0&&q<=1)||!bv)throw Error('Invalid HOST surface layout');
+  detail={bytes:new Uint8Array(buf,end+8+(bv.byteOffset||0),bv.byteLength),mimeType:im.mimeType};
+ }
+ return {v,rgb,idx,uv,detail};
 }
 async function loadHost42(stage,url,angle,hipZ){
  const res=await fetch(url);if(!res.ok)throw Error('HTTP '+res.status);
- const {v,rgb,idx}=decodeHost42(await res.arrayBuffer(),stage,angle,hipZ);
- const name='infected'+stage,mesh=makeMesh(v,idx,addMat('host42_'+stage,[1,1,1,1]));
+ const {v,rgb,idx,uv,detail}=decodeHost42(await res.arrayBuffer(),stage,angle,hipZ);
+ let normal=-1;
+ if(detail){
+  const bm=await createImageBitmap(new Blob([detail.bytes],{type:detail.mimeType}),{colorSpaceConversion:'none',premultiplyAlpha:'none'});
+  const tex=gl.createTexture();gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,bm);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  setAnisoV362(gl.TEXTURE_2D,16);gl.generateMipmap(gl.TEXTURE_2D);
+  perfV28.textureBytes+=Math.ceil(bm.width*bm.height*16/3);bm.close();normal=textures.push(tex)-1;
+ }
+ const name='infected'+stage,mid=addMat('host42_'+stage,[1,1,1,1]);
+ asset.mats[mid].normal=normal;
+ const mesh=makeMesh(v,idx,mid);
  gl.bindVertexArray(mesh[0].vao);
  const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,rgb,gl.STATIC_DRAW);
- gl.enableVertexAttribArray(7);gl.vertexAttribPointer(7,4,gl.UNSIGNED_BYTE,true,0,0);gl.bindVertexArray(null);
+ gl.enableVertexAttribArray(7);gl.vertexAttribPointer(7,4,gl.UNSIGNED_BYTE,true,0,0);
+ if(uv){const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,uv,gl.STATIC_DRAW);gl.enableVertexAttribArray(8);gl.vertexAttribPointer(8,2,gl.FLOAT,false,0,0);}
+ gl.bindVertexArray(null);
+ perfV28.vertexBytes+=v.byteLength+rgb.byteLength+(uv?.byteLength||0);perfV28.indexBytes+=idx.byteLength;
  for(let i=0;i<4;i++)gpu[name+(i?'L'+i:'')]=mesh;
  (asset.hostHeight42||={})[stage]=stage===1?1.86:1.9;
  asset.infectedLOD[name]=Array(4).fill(idx.length/3);
@@ -48,15 +76,17 @@ async function loadHost42(stage,url,angle,hipZ){
 }
 function patch(src,models){
  const replace=(a,b)=>{if(!src.includes(a))throw Error('Missing '+a);src=src.replace(a,()=>b)};
- replace('out vec3 wp,wn;', 'layout(location=7) in vec4 hostColor;out vec4 skinColor;out vec3 wp,wn;');
+ replace('out vec3 wp,wn;', 'layout(location=7) in vec4 hostColor;layout(location=8) in vec2 hostSurfaceUV;out vec4 skinColor;out vec3 wp,wn;');
+ replace('tc=uv;', 'tc=skinColor.a>.5?hostSurfaceUV:uv;');
  replace('bioPos=pos;', 'bioPos=pos;skinColor=vec4(hostColor.rgb,1.-hostColor.a);');
  replace('in vec3 wp,wn,local,bioPos;', 'in vec4 skinColor;in vec3 wp,wn,local,bioPos;');
- replace('vec4 b=base;', 'vec4 b=base;if(skinColor.a>.5)b.rgb=pow(skinColor.rgb,vec3(2.2));');
+ replace('vec4 b=base;', 'vec4 b=base;if(skinColor.a>.5){b.rgb=pow(skinColor.rgb,vec3(2.2));if(hasNorm==1)b.rgb*=texture(normTex,tc).a;}');
+ replace('*(tripoMaterialV412==1?1.:.48)', '*(tripoMaterialV412==1||skinColor.a>.5?1.:.48)');
  replace('float detailRough=0.;',`float hostRough=.58;
  if(skinColor.a>.5){
   // Rest-space tissue relief with a distance cutoff to prevent sparkling.
   vec3 p=bioPos;float footprint=max(length(dFdx(p)),length(dFdy(p)));
-  float detail=1.-smoothstep(.003,.016,footprint);
+  float detail=(1.-smoothstep(.003,.016,footprint))*(hasNorm==1?.30:1.);
   float red=smoothstep(.018,.2,skinColor.r-skinColor.g);
   float stria=noise3(p*vec3(79.,17.,63.));
   float pore=noise3(p*154.);
