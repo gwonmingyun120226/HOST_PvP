@@ -221,6 +221,16 @@ function packageSource(source,out){
     }else b=fs.readFileSync(input);
     if(name==='client-3.js' && fs.existsSync(path.join(source,'humanoid','rig.json'))){
       const dir=path.join(source,'humanoid'),rig=JSON.parse(fs.readFileSync(path.join(dir,'rig.json'),'utf8'));
+      const pbr63=fs.existsSync(path.join(dir,'pbr63-stage1.webp'));
+      let microUrl=null;
+      if(pbr63){
+        const chunks=fs.readdirSync(dir).filter(n=>/^micro63-\d{2}$/.test(n)).sort();
+        if(!chunks.length||chunks.some((name,i)=>name!=='micro63-'+String(i).padStart(2,'0')))throw Error('Incomplete HOST 4K detail map');
+        const micro=Buffer.concat(chunks.map(n=>fs.readFileSync(path.join(dir,n))));
+        if(micro.length<32||micro.readUInt32LE(0)+micro.readUInt32LE(4)+8!==micro.length)throw Error('Invalid HOST micro texture');
+        microUrl='/assets/host-micro63.'+hash(micro).slice(0,20)+'.bin';
+        emit(microUrl,microUrl.slice(1),micro,'application/octet-stream',true,false);
+      }
       const models=[1,2].map(stage=>{
         const glb=Buffer.concat(fs.readdirSync(dir).filter(n=>n.startsWith('stage'+stage+'-')).sort().map(n=>fs.readFileSync(path.join(dir,n))));
         const url='/assets/host-stage'+stage+'.'+hash(glb).slice(0,20)+'.glb';
@@ -228,7 +238,12 @@ function packageSource(source,out){
         if(!Number.isFinite(yaw)||!Number.isFinite(hipZ))throw Error('Missing rig calibration');
         require('./host-humanoid.cjs').decodeHost42(glb.buffer.slice(glb.byteOffset,glb.byteOffset+glb.length),stage,yaw,hipZ);
         emit(url,url.slice(1),glb,'model/gltf-binary',true,true,true);
-        return [stage,url,yaw,hipZ];
+        if(!pbr63)return [stage,url,yaw,hipZ];
+        const pbr=fs.readFileSync(path.join(dir,'pbr63-stage'+stage+'.webp'));
+        if(pbr.length<16||pbr.toString('ascii',0,4)!=='RIFF'||pbr.toString('ascii',8,12)!=='WEBP')throw Error('Invalid HOST PBR atlas');
+        const pbrUrl='/assets/host-pbr63-'+stage+'.'+hash(pbr).slice(0,20)+'.webp';
+        emit(pbrUrl,pbrUrl.slice(1),pbr,'image/webp',true,false);
+        return [stage,url,yaw,hipZ,pbrUrl,microUrl];
       });
       b=Buffer.from(require('./host-humanoid.cjs').patch(b.toString('utf8'),models));
     }
