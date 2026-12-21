@@ -46,7 +46,7 @@ function decodeHost42(buf,stage,angle,hipZ){
  }
  return {v,rgb,idx,uv,detail};
 }
-// HOST V63: host material atlas (R roughness, G wet film, B fabric) + shared 4K RG8 microdetail.
+// HOST V64: R roughness, G wet film, B fabric, A logarithmic ray-baked tissue thickness; shared 4K RG8 microdetail.
 var hostMicro63Promise;
 async function hostTexture63(url,micro=false){
  const response=await fetch(url);if(!response.ok)throw Error('HOST PBR HTTP '+response.status);
@@ -73,7 +73,7 @@ async function hostTexture63(url,micro=false){
    bm=await createImageBitmap(await response.blob(),{colorSpaceConversion:'none',premultiplyAlpha:'none'});
    if(bm.width!==2048||bm.height!==2048)throw Error('HOST material atlas size');
    tex=gl.createTexture();gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
-   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,bm);bytes=Math.ceil(bm.width*bm.height*16/3);
+   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,bm);bytes=Math.ceil(bm.width*bm.height*16/3);
   }
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,micro?gl.REPEAT:gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,micro?gl.REPEAT:gl.CLAMP_TO_EDGE);
@@ -120,7 +120,8 @@ function patch(src,models){
  replace('tc=uv;', 'tc=skinColor.a>.5?hostSurfaceUV:uv;');
  replace('bioPos=pos;', 'bioPos=pos;skinColor=vec4(hostColor.rgb,1.-hostColor.a);');
  replace('in vec3 wp,wn,local,bioPos;', 'in vec4 skinColor;in vec3 wp,wn,local,bioPos;');
- replace('vec4 b=base;', 'vec4 b=base;bool hostPBRActive=skinColor.a>.5&&hasBase==1;vec3 hostPBR=vec3(.58,0.,0.);if(hostPBRActive)hostPBR=texture(baseTex,tc).rgb;if(skinColor.a>.5){b.rgb=pow(skinColor.rgb,vec3(2.2));if(hasNorm==1)b.rgb*=texture(normTex,tc).a;}');
+ replace('vec4 b=base;', 'vec4 b=base;bool hostPBRActive=skinColor.a>.5&&hasBase==1;vec3 hostPBR=vec3(.58,0.,0.);float hostDepth64=.16;if(hostPBRActive){vec4 hostAtlas64=texture(baseTex,tc);hostPBR=hostAtlas64.rgb;hostDepth64=.002*pow(80.,hostAtlas64.a);}if(skinColor.a>.5){b.rgb=pow(skinColor.rgb,vec3(2.2));if(hasNorm==1)b.rgb*=texture(normTex,tc).a;}');
+ replace('vec3 n=normalize(wn);if(!gl_FrontFacing)n=-n;', 'vec3 n=normalize(wn);if(!gl_FrontFacing)n=-n;vec3 hostGeo64=n;');
  replace('if(hasBase==1&&bioKind==0)', 'if(hasBase==1&&bioKind==0&&skinColor.a<.5)');
  replace('if(hasEmit==1)e*=pow', 'if(hasEmit==1&&skinColor.a<.5)e*=pow');
  replace('float rayOcclusionV35(vec3 origin', `// Dielectric GGX/Smith-Schlick response used for HOST PBR inspection and flashlight.
@@ -129,6 +130,26 @@ function patch(src,models){
   float nh=max(0.,dot(n,h)),vh=max(0.,dot(v,h)),a=r*r,a2=a*a,d=nh*nh*(a2-1.)+1.,k=(r+1.)*(r+1.)*.125;
   float D=a2/max(1e-6,3.14159265*d*d),G=nv/(nv*(1.-k)+k)*nl/(nl*(1.-k)+k),F=f0+(1.-f0)*pow(1.-vh,5.);
   return min(4.,D*G*F/max(.025,4.*nv*nl))*nl;
+ }
+ // V64: a lightweight directional diffusion + thickness-dependent transmission profile.
+ // Inward rays are baked in rest space (metres). Red wavelengths have longer effective diffusion lengths.
+ float hostSkinMask64(float cloth,float rough){
+  return (1.-smoothstep(.12,.78,cloth))*(1.-.92*smoothstep(.72,.88,rough));
+ }
+ vec3 hostScatter64(vec3 geo,vec3 viewDir,vec3 lightDir,vec3 albedo,float depth,float tissue,float wet){
+  if(tissue<.015)return vec3(0.);
+  float nl=clamp(dot(geo,lightDir),-1.,1.);
+  float direct=max(0.,nl),wrap=clamp((nl+.34)/1.34,0.,1.);
+  float spread=max(0.,wrap-direct);
+  vec3 skin=sqrt(clamp(albedo,vec3(.001),vec3(1.)));
+  // Small warm diffuse shoulder at the terminator; normal-map microfacets do not drive transmission.
+  vec3 lateral=skin*vec3(.46,.19,.095)*spread*(.80+.20*wet);
+  float back=smoothstep(.02,.83,-nl),alignment=pow(max(0.,dot(viewDir,-lightDir)),2.);
+  float path=depth/max(.38,-nl);
+  vec3 attenuation=exp(-path/vec3(.018,.0065,.0034));
+  float density=.32+.68*sqrt(clamp(dot(albedo,vec3(.2126,.7152,.0722)),0.,1.));
+  vec3 through=attenuation*vec3(.92,.34,.16)*back*(.32+.68*alignment)*density*(.86+.14*wet);
+  return tissue*(lateral+through*.76);
  }
  float rayOcclusionV35(vec3 origin`);
  replace('*(tripoMaterialV412==1?1.:.48)', '*(tripoMaterialV412==1||skinColor.a>.5?1.:.48)');
@@ -175,14 +196,20 @@ function patch(src,models){
   hostRough=clamp(.68-.29*red+detail*.13*(fold-.5),.33,.76);
   }
  }
+ float hostTissue64=hostPBRActive?hostSkinMask64(hostCloth,hostRough):0.;
  float detailRough=0.;`);
+ replace('if(rayCountV35>0&&k==0&&j==0&&ndl>.02&&capturePass==0)', 'if(rayCountV35>0&&k==0&&j==0&&(ndl>.02||(hostTissue64>.015&&dot(hostGeo64,l)<0.))&&capturePass==0)');
+ replace('if(bioKind>0){float alpha=rr*rr,aa2=alpha*alpha;', 'if(hostTissue64>.015&&capturePass==0)col+=lightColor*att*hostScatter64(hostGeo64,v,l,b.rgb,hostDepth64,hostTissue64,hostWet)*.76;if(bioKind>0){float alpha=rr*rr,aa2=alpha*alpha;');
+ replace('c=pow(tone(c),vec3(1./2.2));outColor=vec4(c,b.a);return;}float grain', 'if(hostTissue64>.015)c+=hostScatter64(hostGeo64,ev,sun,b.rgb,hostDepth64,hostTissue64,hostWet)*.78;c=pow(tone(c),vec3(1./2.2));outColor=vec4(c,b.a);return;}float grain');
  replace('vec3 f0=mix(vec3(.055),max(b.rgb,vec3(.045,.06,.085)),materialMetalV412);','if(hostPBRActive)wetFilm=hostWet;vec3 f0=mix(vec3(.055),max(b.rgb,vec3(.045,.06,.085)),materialMetalV412);if(hostPBRActive)f0=vec3(mix(.041,.027,hostCloth));');
  replace('rr=mix(rr,clamp(.085+.04*rr,.085,.125),wetFilm*.93);','if(skinColor.a>.5)rr=hostRough;if(!hostPBRActive)rr=mix(rr,clamp(.085+.04*rr,.085,.125),wetFilm*.93);else{vec3 nx=dFdx(n),ny=dFdy(n);rr=sqrt(clamp(rr*rr+min(.035,max(dot(nx,nx),dot(ny,ny))*.06),.01,.8464));}');
  replace('if(reflectOn==1&&(wetFilm>.015||','if(reflectOn==1&&(hostPBRActive||wetFilm>.015||');
  replace('if(bioKind>0)col+=env*','if(hostPBRActive)col+=env*fres(vec3(.041),ndv)*mix(.22,1.1,hostWet)*(1.-.72*hostCloth);else if(bioKind>0)col+=env*');
- replace('if(alarmLight>0.){if(emit.r>1.','if(hostPBRActive&&lamp>0.){vec3 hl=normalize(bulb58-wp);col+=vec3(.96,.97,1.)*lamp*hostSpecV63(n,v,hl,rr,mix(.041,.027,hostCloth))*.95;if(hostWet>.015)col+=vec3(1.)*lamp*hostWet*hostSpecV63(n,v,hl,.14,.0204)*.45;}if(alarmLight>0.){if(emit.r>1.');
+ replace('if(alarmLight>0.){if(emit.r>1.','if(hostPBRActive&&lamp>0.){vec3 hl=normalize(bulb58-wp);col+=vec3(.96,.97,1.)*lamp*hostSpecV63(n,v,hl,rr,mix(.041,.027,hostCloth))*.95;if(hostWet>.015)col+=vec3(1.)*lamp*hostWet*hostSpecV63(n,v,hl,.14,.0204)*.45;col+=vec3(.96,.98,1.)*lamp*hostScatter64(hostGeo64,v,hl,b.rgb,hostDepth64,hostTissue64,hostWet);}if(alarmLight>0.){if(emit.r>1.');
  replace('col=b.rgb*(vec3(.19)+vec3(1.05,.98,.91)', 'if(hostPBRActive){sp=hostSpecV63(n,v,keyDir,rr,mix(.041,.027,hostCloth))*.92+hostSpecV63(n,v,fillDir,rr,.041)*.30+hostWet*hostSpecV63(n,v,keyDir,.14,.0204)*.55;}col=b.rgb*(vec3(.19)+vec3(1.05,.98,.91)');
- replace('sp*(.60+.40*bioWetV37)', 'sp*(.60+.40*(hostPBRActive?hostWet:bioWetV37))');
+ replace('sp*(.60+.40*bioWetV37);', 'sp*(.60+.40*(hostPBRActive?hostWet:bioWetV37));if(hostTissue64>.015){col+=vec3(1.05,.98,.91)*.92*hostScatter64(hostGeo64,v,keyDir,b.rgb,hostDepth64,hostTissue64,hostWet);col+=vec3(.77,.89,1.05)*.30*hostScatter64(hostGeo64,v,fillDir,b.rgb,hostDepth64,hostTissue64,hostWet);col+=vec3(.72,.87,1.05)*.70*hostScatter64(hostGeo64,v,rimDir,b.rgb,hostDepth64,hostTissue64,hostWet);}');
+ replace('col+=b.rgb*vec3(.52,.022,.013)*redPower*(.15+.85*redN);', 'col+=b.rgb*vec3(.52,.022,.013)*redPower*(.15+.85*redN);if(hostTissue64>.015)col+=vec3(.72,.075,.042)*redPower*hostScatter64(hostGeo64,v,redDir,b.rgb,hostDepth64,hostTissue64,hostWet);');
+ replace('float ad=length(wp-alarmPos);col+=vec3(.48,.009,.004)', 'float ad=length(wp-alarmPos);if(hostTissue64>.015)col+=vec3(.48,.055,.025)*alarmLight/(.25+ad*ad)*hostScatter64(hostGeo64,v,normalize(alarmPos-wp),b.rgb,hostDepth64,hostTissue64,hostWet);col+=vec3(.48,.009,.004)');
  replace('if(beastModeV375==4){',`if(skinColor.a>.5 && creatureMotion.x>=1. && creatureMotion.x<=2.){
   bool human=creatureMotion.x==1.;
   // Continuous blends prevent the old per-vertex limb switches across the face.
