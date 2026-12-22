@@ -379,7 +379,7 @@ function patch(src,models){
  replace('vec3 fill52=b.rgb*(.09+.11*facing52)+vec3(.010,.014,.020)*(.5+1.4*(1.-facing52));', 'vec3 fill52=(b.rgb*(.09+.11*facing52)+vec3(.010,.014,.020)*(.5+1.4*(1.-facing52)))*hostAO65;');
  // Apply the existing filmic curve/fog after a restrained highlight shoulder; don't add a screen-wide pass.
  replace('col=pow(tone(col),vec3(1./2.2));', 'if(skinColor.a>.5&&capturePass==0)col=hostGrade65(col);col=pow(tone(col),vec3(1./2.2));');
- src=anatomyPatch69(materialPatch68(perfPatch67(src)));
+ src=qualityPatch70(anatomyPatch69(materialPatch68(perfPatch67(src))));
  return src+'\n'+runtime67+'\n'+decodeHost42+'\nvar hostMicro63Promise;\n'+hostTexture63+'\n'+hostContactBytes65+'\n'+loadHost42+'\nvar hostAnatomy69='+JSON.stringify(hostAnatomy69)+';\n'+applyHostAnatomy69+'\n';
 }
 module.exports={patch,decodeHost42,applyHostAnatomy69};
@@ -722,4 +722,35 @@ function anatomyPatch69(src){
  replace('float hostTissue64=hostPBRActive?hostSkinMask64(hostCloth,hostRough):0.;','float hostTissue64=hostPBRActive?(anatomy69==0?hostSkinMask64(hostCloth,hostRough):anatomy69==2?.72:anatomy69==1?.10:0.):0.;');
  replace("'HOST V68 · F8 PROFILER'","'HOST V69 · F8 PROFILER'");
  return src;
+}
+
+function creatureLOD70(d,previous,quality,budget,stage,preview,self=false){
+ if(preview)return 0;
+ if(self&&budget>=2)return 1;
+ // Only genuinely distant surfaces can switch to the reduced creature meshes.
+ const t=quality===2?[3.3,7.0,12.5]:[4.2,8.5,15.0],pad=[.45,.85,1.35];
+ const size=stage===5?1.15:stage===4?1.08:1;
+ t[0]*=size;t[1]*=size;t[2]*=size;
+ if(budget>=3){t[1]*=.93;t[2]*=.86;}
+ if(d<=t[0]-.45)return 0;
+ let l=Number.isInteger(previous)&&previous>=0&&previous<=3?previous:(d<t[0]?0:d<t[1]?1:d<t[2]?2:3);
+ while(l<3&&d>t[l]+pad[l])l++;
+ while(l>0&&d<t[l-1]-pad[l-1])l--;
+ return l;
+}
+function qualityPatch70(src){
+ const r=(a,b)=>{if(!src.includes(a))throw Error('V70 missing '+a.slice(0,140));src=src.replace(a,()=>b);};
+ // Material attribute 7 is only owned by stages 1/2; other meshes always use their original UV and PBR.
+ r('skinColor=vec4(hostColor.rgb,step(hostColor.a,.5));','skinColor=vec4(hostColor.rgb,step(hostColor.a,.5)*float(beastModeV375==0));');
+ r('function selectInfectedLOD(o){','function selectInfectedLOD(o,self70=false){');
+ r("if(!forced){const stageN=Number(base.slice(-1));if(perfV28.level>=2||stageN>=3&&perfV28.level>=1||mode==='hunter'&&stageN>=3)level=Math.max(level,1);if(perfV28.level>=3&&stageN>=3)level=Math.max(level,2);}","const stageN=Number(base.slice(-1));if(stageN>=3){level=creatureLOD70(d,lodHistoryV28.get(key+':'+self70),quality,perfV28.level,stageN,mode==='lab'||!!scare,self70);key+=':'+self70;}else if(!forced&&perfV28.level>=2)level=Math.max(level,1);");
+ r('selectInfectedLOD(o);\n if(animal){','selectInfectedLOD(o,true);\n if(animal){');
+ // Keep the budget-specific reduction for distant creatures but never flatten the close imported material.
+ r("i1('hostDetail67',o.motion?.[0]>0?(perfV28.level>=3?2:/L[2-3]$/.test(o.k)?2:perfV28.level>=2||/L1$/.test(o.k)?1:0):0);","i1('hostDetail67',o.motion?.[0]>=3?(/L[2-3]$/.test(o.k)?2:/L1$/.test(o.k)?1:0):o.motion?.[0]>0?(perfV28.level>=3?2:/L[2-3]$/.test(o.k)?2:perfV28.level>=2||/L1$/.test(o.k)?1:0):0);");
+ r('if((capturePass==1||renderBudget67>=3)&&k!=0)continue;','if((capturePass==1||renderBudget67>=3&&!(tripoMaterialV412==1&&hostDetail67==0))&&k!=0)continue;');
+ // Higher resolution floor avoids double degradation (coarse geometry plus .52 viewport).
+ // Retain lower-res tiers for the low graphics preset. Inspection keeps at least 80% resolution.
+ r('let adaptive=scalesV28[perfV28.level],ratio=','let adaptive=quality===2?Math.max(.62,scalesV28[perfV28.level]):Math.max(.72,scalesV28[perfV28.level]);if(mode===\'lab\'&&stage>=2)adaptive=Math.max(adaptive,.80);let ratio=');
+ r("'HOST V69 · F8 PROFILER'","'HOST V70 · F8 PROFILER'");
+ return src+'\n'+creatureLOD70+'\n';
 }
