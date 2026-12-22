@@ -373,7 +373,7 @@ function patch(src,models){
  replace('vec3 fill52=b.rgb*(.09+.11*facing52)+vec3(.010,.014,.020)*(.5+1.4*(1.-facing52));', 'vec3 fill52=(b.rgb*(.09+.11*facing52)+vec3(.010,.014,.020)*(.5+1.4*(1.-facing52)))*hostAO65;');
  // Apply the existing filmic curve/fog after a restrained highlight shoulder; don't add a screen-wide pass.
  replace('col=pow(tone(col),vec3(1./2.2));', 'if(skinColor.a>.5&&capturePass==0)col=hostGrade65(col);col=pow(tone(col),vec3(1./2.2));');
- src=perfPatch67(src);
+ src=materialPatch68(perfPatch67(src));
  return src+'\n'+runtime67+'\n'+decodeHost42+'\nvar hostMicro63Promise;\n'+hostTexture63+'\n'+hostContactBytes65+'\n'+loadHost42+'\n';
 }
 module.exports={patch,decodeHost42};
@@ -629,5 +629,44 @@ function perfPatch67(src){
  replace("let group=groups.get(part);if(!group){group=[];groups.set(part,group);}group.push(o);","let perPart=groups.get(part);if(!perPart){perPart=new Map();groups.set(part,perPart);}let group=perPart.get(o.k);if(!group){group=getGroup67();perPart.set(o.k,group);}group.push(o);");
  replace("for(const [part,group] of groups){if(!enableInstancingV359||group.length<2){for(const o of group)drawPart(o,part);continue;}drawBatchV359(part,group);}","for(const [part,perPart] of groups)for(const group of perPart.values()){try{if(!enableInstancingV359||group.length<2){for(const o of group)drawPart(o,part);}else drawBatchV359(part,group);}finally{releaseGroup67(group);}}");
  replace("'HOST V61 · F8'","'HOST V67 · F8 PROFILER','CPU simulation: '+(perfV28.sim67??0).toFixed(2)+' ms','CPU render/submit: '+(perfV28.cpu67??0).toFixed(2)+' ms','GPU render: '+(perfV28.gpu67==null?'timer unavailable / pending':perfV28.gpu67.toFixed(2)+' ms'),'Frustum / wall culled: '+(perfV28.frustum67||0)+' / '+(perfV28.occluded67||0)");
+ return src;
+}
+
+// V68: separate liquid coverage from red pigment. Existing V67 LOD/culling and texture slots remain unchanged.
+function materialPatch68(src){
+ const replace=(a,b)=>{if(!src.includes(a))throw Error('V68 missing '+a.slice(0,160));src=src.replace(a,()=>b);};
+ replace('vec3 hostPBR=vec3(.58,0.,0.);','vec3 hostPBR=vec3(.74,0.,0.);');
+ replace('float hostRough=.58,hostWet=0.,hostCloth=0.;','float hostRough=.74,hostWet=0.,hostCloth=0.;');
+ // Roughness no longer controls subsurface diffusion. Dry bruised skin is still biological tissue.
+ replace('(1.-smoothstep(.12,.78,cloth))*(1.-.92*smoothstep(.72,.88,rough))','(1.-smoothstep(.12,.78,cloth))*(1.-.18*smoothstep(.72,.88,rough))');
+ replace('hostRough=clamp(hostPBR.r,.10,.92);hostWet=hostPBR.g;hostCloth=hostPBR.b;','hostRough=clamp(hostPBR.r,.10,.94);hostWet=clamp(hostPBR.g,0.,1.);hostCloth=hostPBR.b;');
+ replace('float dry=smoothstep(.72,.85,hostRough)*(1.-hostCloth);','float dry=smoothstep(.72,.82,hostRough)*(1.-hostCloth)*(1.-hostWet);');
+ replace('hostWet*=1.-.94*cloth66;','hostWet*=1.-.98*cloth66;');
+ replace('hostRough=clamp(hostRough+aa*(slope-.18)*mix(.18,.11,cloth66)+pigment*.040,.10,.94);','hostRough=clamp(hostRough+(1.-smoothstep(.15,.75,hostWet))*clamp(aa*(slope-.18)*mix(.11,.08,cloth66)+pigment*.025,-.022,.022),.10,.94);');
+ replace('   // Desaturated denim/cotton, retaining local stains','   if(cloth66<.10){if(hostWet<.08)hostRough=clamp(hostRough,.65,.80);else if(hostWet>.80)hostRough=clamp(hostRough,.10,.20);}\n   // Softly compress painted-in pale sheen on dry torso, not the head, bone or fluid.\n   float body68=smoothstep(.85,1.0,p.y)*(1.-smoothstep(1.53,1.67,p.y));float pale68=smoothstep(.18,.60,dot(b.rgb,vec3(.2126,.7152,.0722)));b.rgb*=1.-.23*body68*pale68*(1.-cloth66)*(1.-smoothstep(.10,.55,hostWet));\n   // Desaturated denim/cotton, retaining local stains');
+ replace('hostRough=clamp(.68-.29*red+detail*.13*(fold-.5),.33,.76);','hostRough=clamp(.70+.07*red+detail*.055*(fold-.5),.65,.80);');
+ // One dielectric interface per light, no additive lacquer/clearcoat on top of the same roughness lobe.
+ replace('if(hostPBRActive)f0=vec3(mix(.041,.027,hostCloth));','if(skinColor.a>.5)f0=vec3(mix(mix(.029,.036,hostWet),.024,hostCloth));');
+ replace('rr=sqrt(clamp(rr*rr+min(.035,max(dot(nx,nx),dot(ny,ny))*.06),.01,.8464));','rr=sqrt(clamp(rr*rr+min(mix(.028,.014,hostWet),max(dot(nx,nx),dot(ny,ny))*mix(.052,.032,hostWet)),.01,.8836));');
+ replace('return coat*wet*(.70+1.05*grazing)*smoothstep(-.12,.15,dot(geo,l));','return coat*wet*(.78+.26*grazing)*smoothstep(-.08,.18,dot(geo,l));');
+ replace('col+=lightColor*att*(b.rgb*(1.-materialMetalV412*.80)*ndl*.46*mix(.88,1.,surfaceAOV364)+min(sp,vec3(6.))*ndl*mix(.86,1.10,metalSurfaceV364)*mix(.68,1.,surfaceAOV364));if(hostPBRActive&&wetFilm>.015&&capturePass==0&&hostDetail67==0){\n  float coatR=sqrt(clamp(.115*.115+max(0.,rr*rr-hostRough*hostRough),.011025,.0576));\n  vec3 stripAxis=vec3(cos(aa),sin(aa),0.);\n  col+=lightColor*att*hostStrip65(hostGeo64,n,v,wp,lp,stripAxis,bay?.75:.36,coatR,wetFilm*(1.-.93*hostCloth))*1.35;\n }else if(wetFilm>.015){',`vec3 directSpec68=min(sp,vec3(6.))*ndl*mix(.86,1.10,metalSurfaceV364)*mix(.68,1.,surfaceAOV364);
+ if(skinColor.a>.5){
+  directSpec68*=mix(.52,.90,hostWet);
+  if(hostPBRActive&&wetFilm>.45&&capturePass==0&&hostDetail67==0){
+   vec3 stripAxis=vec3(cos(aa),sin(aa),0.);
+   float strip68=hostStrip65(hostGeo64,n,v,wp,lp,stripAxis,bay?.75:.36,rr,1.);
+   directSpec68=mix(directSpec68,vec3(strip68*.80),smoothstep(.45,.88,wetFilm));
+  }
+ }
+ col+=lightColor*att*(b.rgb*(1.-materialMetalV412*.80)*ndl*.46*mix(.88,1.,surfaceAOV364)+directSpec68);
+ if(!hostPBRActive&&wetFilm>.015){`);
+ replace('if(hostPBRActive)col+=env*fres(vec3(.041),ndv)*mix(.22,1.1,hostWet)*(1.-.72*hostCloth)*sqrt(hostAO65)*mix(.58,1.,hostSky65);','if(hostPBRActive)col+=env*fres(vec3(mix(.029,.036,hostWet)),ndv)*mix(.075,.43,hostWet)*(1.-.82*hostCloth)*sqrt(hostAO65)*mix(.58,1.,hostSky65);');
+ replace('col+=vec3(.96,.97,1.)*lamp*hostSpecV63(n,v,hl,rr,mix(.041,.027,hostCloth))*.95;if(hostWet>.015)col+=vec3(1.)*lamp*hostWet*hostSpecV63(n,v,hl,.14,.0204)*.45;', 'float flashFacing68=clamp(dot(n,hl),0.,1.),flashHalf68=clamp(dot(n,normalize(hl+v+vec3(1e-6))),0.,1.);float flashWet68=smoothstep(.28,.82,hostWet);float flashSpec68=pow(flashHalf68,mix(112.,7.,clamp(rr,0.,1.)))*flashFacing68*mix(.018,.31,flashWet68);col+=vec3(.96,.97,1.)*lamp*flashSpec68;');
+ replace('if(hostPBRActive){sp=hostSpecV63(n,v,keyDir,rr,mix(.041,.027,hostCloth))*.92+hostSpecV63(n,v,fillDir,rr,.041)*.30+hostWet*hostSpecV63(n,v,keyDir,.14,.0204)*.55;}','if(skinColor.a>.5){sp=(hostSpecV63(n,v,keyDir,rr,f0.r)*.92+hostSpecV63(n,v,fillDir,rr,f0.r)*.30)*mix(.56,.90,hostWet);}');
+ replace('if(hostPBRActive)sp=sp*sqrt(hostAO65)+hostWet*(1.-hostCloth)*hostSpecV63(n,v,rimDir,.145,.0204)*1.20*hostLightVis65(hostAO65,hostSky65,rimDir,u);','if(skinColor.a>.5){sp*=sqrt(hostAO65);if(hostWet>.45)sp+=hostWet*(1.-hostCloth)*hostSpecV63(n,v,rimDir,rr,f0.r)*.46*hostLightVis65(hostAO65,hostSky65,rimDir,u);}');
+ replace('if(hostPBRActive){col+=vec3(.72,.075,.04)*redPower*hostSpecV63(n,v,redDir,rr,.041)*sqrt(hostAO65);if(hostWet>.015)col+=vec3(.72,.075,.04)*redPower*hostWet*(1.-hostCloth)*hostSpecV63(n,v,redDir,.15,.0204)*sqrt(hostAO65);}','if(hostPBRActive){col+=vec3(.72,.075,.04)*redPower*hostSpecV63(n,v,redDir,rr,f0.r)*sqrt(hostAO65)*mix(.52,.83,hostWet);}');
+ // Exterior inspection fallback also respects the local material.
+ replace('vec3 c=b.rgb*(.08+lit*.78)+vec3(.36,.47,.62)*shine*.37+emit*power*.55;','if(skinColor.a>.5)shine=hostSpecV63(n,ev,sun,hostRough,mix(.029,.036,hostWet))*mix(.52,.85,hostWet);vec3 c=b.rgb*(.08+lit*.78)+vec3(.36,.47,.62)*shine*.37+emit*power*.55;');
+ replace("'HOST V67 · F8 PROFILER'","'HOST V68 · F8 PROFILER'");
  return src;
 }
