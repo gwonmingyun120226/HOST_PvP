@@ -47,17 +47,19 @@ function decodeHost42(buf,stage,angle,hipZ,contact65){
  }
  return {v,rgb,idx,uv,detail};
 }
-// HOST V64: R roughness, G wet film, B fabric, A logarithmic ray-baked tissue thickness; shared 4K RG8 microdetail.
+// HOST V66: PBR/SSS atlas unchanged; versioned 4K RG8 material atlas with two 2K tangent-normal tiles and two 2K mesh-UV finish tiles.
 var hostMicro63Promise;
 async function hostTexture63(url,micro=false){
  const response=await fetch(url);if(!response.ok)throw Error('HOST PBR HTTP '+response.status);
  let bm=null,tex=null,bytes=0;
  try{
   if(micro){
-   const data=await response.arrayBuffer(),v=new DataView(data),l=v.getUint32(0,true),r=v.getUint32(4,true);
-   if(l<16||r<16||8+l+r!==data.byteLength)throw Error('HOST micro map layout');
+   const data=await response.arrayBuffer(),v=new DataView(data);
+   if(data.byteLength<12||v.getUint32(0,true)!==0x36364f48)throw Error('HOST V66 material atlas version');
+   const l=v.getUint32(4,true),r=v.getUint32(8,true);
+   if(l<16||r<16||12+l+r!==data.byteLength)throw Error('HOST V66 material atlas layout');
    const decode=(start,size)=>createImageBitmap(new Blob([new Uint8Array(data,start,size)],{type:'image/webp'}),{colorSpaceConversion:'none',premultiplyAlpha:'none'});
-   const images=await Promise.all([decode(8,l),decode(8+l,r)]);
+   const images=await Promise.all([decode(12,l),decode(12+l,r)]);
    try{
     if(images.some(im=>im.width!==4096||im.height!==4096))throw Error('HOST micro map size');
     const size=Math.min(4096,gl.getParameter(gl.MAX_TEXTURE_SIZE)),canvas=document.createElement('canvas');canvas.width=canvas.height=size;
@@ -68,7 +70,7 @@ async function hostTexture63(url,micro=false){
     tex=gl.createTexture();gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);gl.texImage2D(gl.TEXTURE_2D,0,gl.RG8,size,size,0,gl.RG,gl.UNSIGNED_BYTE,rg);gl.pixelStorei(gl.UNPACK_ALIGNMENT,4);
     bytes=Math.ceil(rg.byteLength*4/3);
-    document.documentElement.dataset.hostMicro63=String(size);
+    document.documentElement.dataset.hostMicro63=String(size);document.documentElement.dataset.hostMaterial66=String(size);
    }finally{images.forEach(im=>im.close());}
   }else{
    bm=await createImageBitmap(await response.blob(),{colorSpaceConversion:'none',premultiplyAlpha:'none'});
@@ -77,7 +79,7 @@ async function hostTexture63(url,micro=false){
    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,bm);bytes=Math.ceil(bm.width*bm.height*16/3);
   }
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
-  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,micro?gl.REPEAT:gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,micro?gl.REPEAT:gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
   setAnisoV362(gl.TEXTURE_2D,8);gl.generateMipmap(gl.TEXTURE_2D);
   perfV28.textureBytes+=bytes;return textures.push(tex)-1;
  }catch(e){if(tex)gl.deleteTexture(tex);throw e;}finally{if(bm)bm.close();gl.activeTexture(gl.TEXTURE0);}
@@ -149,6 +151,17 @@ function patch(src,models){
   float D=a2/max(1e-6,3.14159265*d*d),G=nv/(nv*(1.-k)+k)*nl/(nl*(1.-k)+k),F=f0+(1.-f0)*pow(1.-vh,5.);
   return min(4.,D*G*F/max(.025,4.*nv*nl))*nl;
  }
+ // V66: four guttered tiles, material normal slopes and per-model colour/height finish.
+ // Explicit gradients use unwrapped UVs, avoiding seam mip jumps when fract() wraps a normal tile.
+ vec2 hostTile66(vec2 uv,vec2 tile,vec2 dx,vec2 dy,bool repeatTile){
+  vec2 q=repeatTile?fract(uv):clamp(uv,vec2(0.),vec2(1.));
+  const float scale66=2032./4096.;
+  return textureGrad(emTex,tile*.5+q*scale66+vec2(8./4096.),dx*scale66,dy*scale66).rg;
+ }
+ vec2 hostSlope66(vec2 encoded){
+  vec2 xy=encoded*2.-1.;
+  return -xy*inversesqrt(max(.20,1.-dot(xy,xy)));
+ }
  // V64: a lightweight directional diffusion + thickness-dependent transmission profile.
  // Inward rays are baked in rest space (metres). Red wavelengths have longer effective diffusion lengths.
  float hostSkinMask64(float cloth,float rough){
@@ -179,23 +192,48 @@ function patch(src,models){
   if(hostPBRActive){
    hostRough=clamp(hostPBR.r,.10,.92);hostWet=hostPBR.g;hostCloth=hostPBR.b;
    float dry=smoothstep(.72,.85,hostRough)*(1.-hostCloth);
-   // Stable rest-space triplanar sampling, independent of fragmented model UV islands.
+   // Separate true tangent-normal material tiles: follicle pits and wrinkle ridges vs denim twill.
+   // Surface gradients are lifted to the animated world surface; maps remain attached to rest-space tissue.
+   float cloth66=smoothstep(.16,.82,hostCloth);
+   hostWet*=1.-.94*cloth66;
+   hostRough=mix(hostRough,max(hostRough,.83),cloth66);
    if(hasEmit==1){
-    vec3 dp=cross(dFdx(p),dFdy(p)),blend=pow(abs(dp)/max(length(dp),1e-9),vec3(4.));
+    vec3 px=dFdx(p),py=dFdy(p),dp=cross(px,py);
+    vec3 blend=pow(abs(dp)/max(length(dp),1e-9),vec3(5.));
     blend/=max(1e-6,dot(blend,vec3(1.)));
-    vec2 m=texture(emTex,p.yz*3.2).rg*blend.x+texture(emTex,p.xz*3.2).rg*blend.y+texture(emTex,p.xy*3.2).rg*blend.z;
-    float aa=1.-smoothstep(.0008,.006,footprint);
-    float thread=dot(blend,vec3(sin(p.y*1710.)*sin(p.z*1550.),sin(p.x*1650.)*sin(p.z*1550.),sin(p.x*1650.)*sin(p.y*1710.)));
-    float relief=mix((m.r-.5)*mix(.00038,.00067,dry),.00020*thread+(m.r-.5)*.00019,hostCloth);
-    float h=aa*relief*(1.-.55*hostWet);
+    bool fabric66=cloth66>.50;
+    float repeat66=fabric66?1./.43:1./.43;
+    vec2 tile=vec2(fabric66?1.:0.,0.);
+    vec2 gx=hostSlope66(hostTile66(p.yz*repeat66,tile,px.yz*repeat66,py.yz*repeat66,true)),
+         gy=hostSlope66(hostTile66(p.xz*repeat66,tile,px.xz*repeat66,py.xz*repeat66,true)),
+         gz=hostSlope66(hostTile66(p.xy*repeat66,tile,px.xy*repeat66,py.xy*repeat66,true));
+    float dsx=dot(blend,vec3(dot(gx,px.yz),dot(gy,px.xz),dot(gz,px.xy)));
+    float dsy=dot(blend,vec3(dot(gx,py.yz),dot(gy,py.xz),dot(gz,py.xy)));
+    vec2 finish=hostTile66(tc,vec2(creatureMotion.x>=1.5?1.:0.,1.),dFdx(tc),dFdy(tc),false);
+    float pigment=(finish.r*2.-1.),localHeight=(finish.g*2.-1.)*.00058;
+    float aa=1.-smoothstep(.0018,.013,footprint),meso=1.-smoothstep(.009,.027,footprint);
+    float strength=aa*mix(1.28,1.48,cloth66)*(1.-.48*hostWet);
     vec3 dx=dFdx(wp),dy=dFdy(wp),tx=cross(dy,n),ty=cross(n,dx);float det=dot(dx,tx);
-    if(abs(det)>1e-9){vec3 grad=(tx*dFdx(h)+ty*dFdy(h))*sign(det)/max(abs(det),1.e-9);n=normalize(n-grad*min(1.,.30/max(.001,length(grad))));}
-    float vein=m.g*(1.-hostCloth)*(1.-hostWet)*(1.-.7*dry);
-    b.rgb*=mix(vec3(1.),vec3(.75,.88,1.04),vein*.38);
-    b.rgb*=1.+aa*(m.r-.5)*mix(.20,.36,dry+hostCloth*.30);
-    b.rgb*=1.+aa*hostCloth*thread*.055;
-    hostRough=clamp(hostRough+aa*(m.r-.5)*.065,.10,.92);
+    float dhx=dsx*strength+dFdx(localHeight)*meso,dhy=dsy*strength+dFdy(localHeight)*meso;
+    if(abs(det)>1e-9){vec3 grad=(tx*dhx+ty*dhy)*sign(det)/max(abs(det),1.e-9);n=normalize(n-grad*min(1.,.67/max(.001,length(grad))));}
+    float slope=dot(blend,vec3(length(gx),length(gy),length(gz)));
+    float red=smoothstep(.055,.21,skinColor.r-.5*(skinColor.g+skinColor.b))*(1.-cloth66);
+    // Signed UV-baked local chroma/brightness correction reinforces the original borders and exposed fibres.
+    // Mid-scale yarn dye variation is anti-aliased separately from individual thread normals.
+    float twill66=dot(blend,vec3(sin(6.2831853*(p.y-p.z)*108.+.7*sin(p.z*67.)),
+                                sin(6.2831853*(p.x-p.z)*108.+.7*sin(p.z*67.)),
+                                sin(6.2831853*(p.x-p.y)*108.+.7*sin(p.y*67.))));
+    float fibreAA=1.-smoothstep(.0016,.0048,footprint);
+    float warpWear=dot(blend,vec3(sin(p.y*450.+p.z*33.),sin(p.x*450.+p.z*33.),sin(p.x*450.+p.y*33.)));
+    float weave=cloth66*(.105*twill66*fibreAA+.055*warpWear*meso);
+    b.rgb*=clamp(1.+pigment*1.40*meso-(slope-.15)*aa*mix(.37,.49,cloth66)*(1.-.45*hostWet)+weave,.55,1.55);
+    b.rgb*=mix(vec3(1.),mix(vec3(1.08,1.04,1.00),vec3(1.02,.83,.81),smoothstep(.12,.88,red)),red*.46);
+    hostRough=clamp(hostRough+aa*(slope-.18)*mix(.18,.11,cloth66)+pigment*.040,.10,.94);
    }
+   // Desaturated denim/cotton, retaining local stains and the geometric AO on the old albedo.
+   float clothY=dot(b.rgb,vec3(.2126,.7152,.0722));
+   vec3 denim=mix(b.rgb*vec3(.88,1.12,1.36),vec3(.049,.064,.083),.30*(1.-smoothstep(.012,.088,clothY)));
+   b.rgb=mix(b.rgb,denim,cloth66*.87);
    // Damp tissue absorbs more light; dry scales retain soft chalky diffuse response.
    b.rgb*=mix(1.,.85,hostWet);
    b.rgb=mix(b.rgb,mix(b.rgb,vec3(dot(b.rgb,vec3(.2126,.7152,.0722))),.21)*1.06,dry*.55);
