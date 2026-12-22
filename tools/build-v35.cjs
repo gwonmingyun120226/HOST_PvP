@@ -227,7 +227,12 @@ function packageSource(source,out){
         const chunks=fs.readdirSync(dir).filter(n=>/^micro63-\d{2}$/.test(n)).sort();
         if(!chunks.length||chunks.some((name,i)=>name!=='micro63-'+String(i).padStart(2,'0')))throw Error('Incomplete HOST 4K detail map');
         const micro=Buffer.concat(chunks.map(n=>fs.readFileSync(path.join(dir,n))));
-        if(micro.length<32||micro.readUInt32LE(0)+micro.readUInt32LE(4)+8!==micro.length)throw Error('Invalid HOST micro texture');
+        // HO66 prefixes the shared texture container with a four-byte version marker.
+        const header=micro.toString('ascii',0,4)==='HO66'?4:0;
+        if(micro.length<32)throw Error('Invalid HOST micro texture');
+        const l=micro.readUInt32LE(header),r=micro.readUInt32LE(header+4),offset=header+8;
+        const webp=(start,n)=>n>=16&&micro.toString('ascii',start,start+4)==='RIFF'&&micro.toString('ascii',start+8,start+12)==='WEBP';
+        if(l+r+offset!==micro.length||!webp(offset,l)||!webp(offset+l,r))throw Error('Invalid HOST micro texture');
         microUrl='/assets/host-micro63.'+hash(micro).slice(0,20)+'.bin';
         emit(microUrl,microUrl.slice(1),micro,'application/octet-stream',true,false);
       }
