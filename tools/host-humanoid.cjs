@@ -62,7 +62,7 @@ async function hostTexture63(url,micro=false){
    const images=await Promise.all([decode(12,l),decode(12+l,r)]);
    try{
     if(images.some(im=>im.width!==4096||im.height!==4096))throw Error('HOST micro map size');
-    const size=Math.min(4096,gl.getParameter(gl.MAX_TEXTURE_SIZE)),canvas=document.createElement('canvas');canvas.width=canvas.height=size;
+    const size=Math.min((navigator.deviceMemory&&navigator.deviceMemory<=4)?2048:4096,gl.getParameter(gl.MAX_TEXTURE_SIZE)),canvas=document.createElement('canvas');canvas.width=canvas.height=size;
     const ctx=canvas.getContext('2d',{willReadFrequently:true});if(!ctx)throw Error('HOST map decode');
     const rg=new Uint8Array(size*size*2);
     for(let j=0;j<2;j++){ctx.drawImage(images[j],0,0,size,size);const px=ctx.getImageData(0,0,size,size).data;for(let i=0;i<size*size;i++)rg[2*i+j]=px[4*i];}
@@ -80,7 +80,7 @@ async function hostTexture63(url,micro=false){
   }
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-  setAnisoV362(gl.TEXTURE_2D,8);gl.generateMipmap(gl.TEXTURE_2D);
+  setAnisoV362(gl.TEXTURE_2D,4);gl.generateMipmap(gl.TEXTURE_2D);
   perfV28.textureBytes+=bytes;return textures.push(tex)-1;
  }catch(e){if(tex)gl.deleteTexture(tex);throw e;}finally{if(bm)bm.close();gl.activeTexture(gl.TEXTURE0);}
 }
@@ -106,7 +106,7 @@ async function loadHost42(stage,url,angle,hipZ,pbrUrl,microUrl,contact65Encoded)
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,bm);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-  setAnisoV362(gl.TEXTURE_2D,16);gl.generateMipmap(gl.TEXTURE_2D);
+  setAnisoV362(gl.TEXTURE_2D,8);gl.generateMipmap(gl.TEXTURE_2D);
   perfV28.textureBytes+=Math.ceil(bm.width*bm.height*16/3);bm.close();normal=textures.push(tex)-1;
  }
  const name='infected'+stage,mid=addMat('host42_'+stage,[1,1,1,1]);
@@ -122,6 +122,7 @@ async function loadHost42(stage,url,angle,hipZ,pbrUrl,microUrl,contact65Encoded)
  (asset.hostHeight42||={})[stage]=stage===1?1.86:1.9;
  asset.infectedLOD[name]=Array(4).fill(idx.length/3);
  document.documentElement.dataset['hostStage'+stage]=String(idx.length/3);
+ queueHostLOD67(stage,v,idx,mid,{rgb,uv});
  pbr.then(index=>{if(index>=0){asset.mats[mid].tex=index;document.documentElement.dataset['hostPbrStage'+stage]='2048';}});
  micro.then(index=>{if(index>=0)asset.mats[mid].etex=index;});
 }
@@ -372,6 +373,261 @@ function patch(src,models){
  replace('vec3 fill52=b.rgb*(.09+.11*facing52)+vec3(.010,.014,.020)*(.5+1.4*(1.-facing52));', 'vec3 fill52=(b.rgb*(.09+.11*facing52)+vec3(.010,.014,.020)*(.5+1.4*(1.-facing52)))*hostAO65;');
  // Apply the existing filmic curve/fog after a restrained highlight shoulder; don't add a screen-wide pass.
  replace('col=pow(tone(col),vec3(1./2.2));', 'if(skinColor.a>.5&&capturePass==0)col=hostGrade65(col);col=pow(tone(col),vec3(1./2.2));');
- return src+'\n'+decodeHost42+'\nvar hostMicro63Promise;\n'+hostTexture63+'\n'+hostContactBytes65+'\n'+loadHost42+'\n';
+ src=perfPatch67(src);
+ return src+'\n'+runtime67+'\n'+decodeHost42+'\nvar hostMicro63Promise;\n'+hostTexture63+'\n'+hostContactBytes65+'\n'+loadHost42+'\n';
 }
 module.exports={patch,decodeHost42};
+
+const runtime67=String.raw`// HOST V67: visual-only adaptive renderer. Simulation/collision/network paths are unchanged.
+function hostLODYield67(){return new Promise(resolve=>setTimeout(resolve,0));}
+// Weld spatial cells before removing collapsed faces; keep original per-corner UVs/normals.
+// A single representative's position and rig is used across UV seams, so seams stay closed in motion.
+async function simplifyHost67(v,idx,extra,cell){
+ const N=v.length/8,clusters=new Map(),ids=new Uint32Array(N),rep=[],sum=[],used=new Uint8Array(N);
+ for(let i=0;i<idx.length;i++){used[idx[i]]=1;if(i%32768===32767)await hostLODYield67();}
+ let xmin=Infinity,ymin=Infinity,zmin=Infinity,xmax=-Infinity,ymax=-Infinity;
+ for(let i=0;i<N;i++){if(used[i]){const k=i*8;xmin=Math.min(xmin,v[k]);xmax=Math.max(xmax,v[k]);ymin=Math.min(ymin,v[k+1]);ymax=Math.max(ymax,v[k+1]);zmin=Math.min(zmin,v[k+2]);}if(i%16384===16383)await hostLODYield67();}
+ const nx=Math.ceil((xmax-xmin)/cell)+2,ny=Math.ceil((ymax-ymin)/cell)+2;
+ for(let i=0;i<N;i++){
+  if(used[i]){
+   const k=i*8,key=Math.floor((v[k]-xmin)/cell)+nx*(Math.floor((v[k+1]-ymin)/cell)+ny*Math.floor((v[k+2]-zmin)/cell));
+   let id=clusters.get(key);if(id===undefined){id=rep.length;clusters.set(key,id);rep.push(i);sum.push(0,0,0,0);}
+   ids[i]=id;const q=id*4;sum[q]+=v[k];sum[q+1]+=v[k+1];sum[q+2]+=v[k+2];sum[q+3]++;
+  }
+  if(i%8192===8191)await hostLODYield67();
+ }
+ const best=new Float64Array(rep.length).fill(Infinity);
+ for(let i=0;i<N;i++){
+  if(used[i]){
+   const k=i*8,id=ids[i],q=id*4,c=sum[q+3],d=(v[k]-sum[q]/c)**2+(v[k+1]-sum[q+1]/c)**2+(v[k+2]-sum[q+2]/c)**2;
+   if(d<best[id]){best[id]=d;rep[id]=i;}
+  }
+  if(i%8192===8191)await hostLODYield67();
+ }
+ const remap=new Int32Array(N).fill(-1),original=[],outIdx=new Uint32Array(idx.length);let count=0;
+ for(let i=0;i<idx.length;i+=3){
+  const a=idx[i],b=idx[i+1],c=idx[i+2];
+  if(ids[a]!==ids[b]&&ids[b]!==ids[c]&&ids[c]!==ids[a]){
+   for(let j=0;j<3;j++){const x=idx[i+j];if(remap[x]<0){remap[x]=original.length;original.push(x);}outIdx[count++]=remap[x];}
+  }
+  if(i%24576===24573)await hostLODYield67();
+ }
+ const len=original.length,verts=new Float32Array(len*8),rgb=extra.rgb?new Uint8Array(len*4):null,uv=extra.uv?new Float32Array(len*2):null,weights=extra.weights?new Float32Array(len*6):null;
+ for(let i=0;i<len;i++){
+  const j=original[i],k=rep[ids[j]],a=i*8,b=j*8,c=k*8;
+  for(let n=0;n<8;n++)verts[a+n]=v[b+n];
+  for(let n=0;n<3;n++)verts[a+n]=v[c+n];
+  if(rgb){for(let n=0;n<4;n++)rgb[i*4+n]=extra.rgb[j*4+n];verts[a+6]=v[c+6];verts[a+7]=v[c+7];}
+  if(uv){uv[i*2]=extra.uv[j*2];uv[i*2+1]=extra.uv[j*2+1];}
+  if(weights)for(let n=0;n<6;n++)weights[i*6+n]=extra.weights[k*6+n];
+  if(i%8192===8191)await hostLODYield67();
+ }
+ return {verts,idx:len<=65535?Uint16Array.from(outIdx.subarray(0,count)):outIdx.slice(0,count),rgb,uv,weights};
+}
+// Prefer a background worker; a strict CSP or older browser uses the cooperative-yield fallback.
+function makeLODWorker67(v,idx,extra){
+ if(typeof Worker!=='function'||typeof URL.createObjectURL!=='function')return null;
+ let worker,url,pending=null,failed=false;
+ const stop=()=>{if(worker)worker.terminate();if(url)URL.revokeObjectURL(url);worker=null;url=null;};
+ try{
+  const code="function hostLODYield67(){return Promise.resolve()}\n"+simplifyHost67.toString()+"\nlet src;onmessage=async e=>{if(e.data.init){src=e.data;return}try{const q=await simplifyHost67(src.v,src.idx,src.extra,e.data.cell);postMessage(q,Object.values(q).filter(Boolean).map(a=>a.buffer))}catch(err){postMessage({error:String(err)})}}";
+  url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));worker=new Worker(url);
+  worker.onmessage=e=>{const q=pending;pending=null;if(!q)return;if(e.data.error){failed=true;q.reject(Error(e.data.error));stop();}else q.resolve(e.data);};
+  worker.onerror=e=>{e.preventDefault();failed=true;const q=pending;pending=null;if(q)q.reject(Error('LOD worker blocked'));stop();};
+  worker.postMessage({init:true,v,idx,extra});
+  return {run(cell){if(failed||!worker)return Promise.reject(Error('LOD worker unavailable'));return new Promise((resolve,reject)=>{pending={resolve,reject};try{worker.postMessage({cell});}catch(e){pending=null;reject(e);}});},close:stop};
+ }catch(e){stop();return null;}
+}
+var hostLODQueue67;
+function queueHostLOD67(stage,v,idx,mat,extra={}){
+ // All expensive passes yield, and only one model is reduced at a time.
+ hostLODQueue67=(hostLODQueue67||Promise.resolve()).then(async()=>{
+  const base=stage<=2?'infected'+stage:'beast375_'+stage,canonical=gpu[base];
+  const cells=stage<=2?[.012,.023,.040]:[.010,.022,.042];let previous=idx.length,worker=makeLODWorker67(v,idx,extra);
+  try{for(let l=1;l<=3;l++){
+   let q;if(worker)try{q=await worker.run(cells[l-1]);}catch(e){worker.close();worker=null;}if(!q)q=await simplifyHost67(v,idx,extra,cells[l-1]);
+   await hostLODYield67();
+   if(gpu[base]!==canonical)return;
+   if(q.idx.length<300||q.idx.length>=previous)continue;
+   const mesh=makeMesh(q.verts,q.idx,mat);gl.bindVertexArray(mesh[0].vao);
+   const attr=(data,loc,n,type,normalize,stride=0,offset=0)=>{
+    if(!data)return;const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,n,type,normalize,stride,offset);
+   };
+   attr(q.rgb,7,4,gl.UNSIGNED_BYTE,true);attr(q.uv,8,2,gl.FLOAT,false);
+   if(q.weights){const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,q.weights,gl.STATIC_DRAW);for(const [loc,n,off] of [[5,4,0],[6,2,16]]){gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,n,gl.FLOAT,false,24,off);}}
+   gl.bindVertexArray(null);
+   perfV28.vertexBytes+=q.verts.byteLength+(q.rgb?.byteLength||0)+(q.uv?.byteLength||0)+(q.weights?.byteLength||0);perfV28.indexBytes+=q.idx.byteLength;
+   gpu[base+'L'+l]=mesh;gpu['infected'+stage+'L'+l]=mesh;
+   asset.infectedLOD[base][l]=q.idx.length/3;asset.infectedLOD['infected'+stage][l]=q.idx.length/3;previous=q.idx.length;
+   document.documentElement.dataset['hostLod'+stage]=asset.infectedLOD[base].join(',');
+   await hostLODYield67();
+  }}finally{worker?.close();}
+ }).catch(e=>console.warn('HOST V67 LOD fallback',stage,e));
+}
+const staticKeys67=new Set(['k','x','z','y','rot','sc','archDetailV35','layerV357','cosmeticV34','rackRefV34']);
+const basicBoxes67=/^(buildingwall|buildingfloor|buildingceil|shaftbox|shaftlight|shaftyellow)$/;
+const boundsCache67=new WeakMap();
+function staticVisual67(o){return !o.motion&&!o.exterior&&!o.flat&&!o.rxV34&&!o.doorRoom&&!o.drawerSpot&&!o.cabSpot&&!o.swingSpotV33&&!o.crateV34&&!o.panelLamp&&!o.eggOnV33&&!o.alertLight&&Object.keys(o).every(k=>staticKeys67.has(k));}
+function bounds67(o,R){
+ if(!staticVisual67(o))return null;
+ let cached=boundsCache67.get(o);if(cached&&cached.R===R)return cached;
+ const m=basicBoxes67.test(o.k)?{min:[-.5,-.5,-.5],max:[.5,.5,.5]}:asset.models[o.k];
+ if(!m?.min||!m?.max)return null;
+ const mx=(m.min[0]+m.max[0])*.5*o.sc[0],my=(m.min[1]+m.max[1])*.5*o.sc[1],mz=(m.min[2]+m.max[2])*.5*o.sc[2],co=Math.cos(o.rot),si=Math.sin(o.rot);
+ const x=o.x+mx*co+mz*si,y=o.y+my,z=o.z-mx*si+mz*co;
+ const hx=Math.abs((m.max[0]-m.min[0])*.5*o.sc[0]),hy=Math.abs((m.max[1]-m.min[1])*.5*o.sc[1]),hz=Math.abs((m.max[2]-m.min[2])*.5*o.sc[2]);
+ const ex=hx*Math.abs(co)+hz*Math.abs(si),ez=hx*Math.abs(si)+hz*Math.abs(co),r=Math.hypot(hx,hy,hz)*(R>10000?1:1+(Math.abs(y)+hy)/R)+.08;
+ if(!Number.isFinite(r+x+y+z))return null;
+ cached={R,c:world(x,z,y,R),r,lo:[x-ex-.03,y-hy-.03,z-ez-.03],hi:[x+ex+.03,y+hy+.03,z+ez+.03]};boundsCache67.set(o,cached);return cached;
+}
+const wallsCache67=new WeakMap();
+// Only actual opaque, fixed building-wall boxes are occluders; never doors, glass, props or collision-only cells.
+function walls67(ring){
+ const old=wallsCache67.get(ring);if(old?.epoch===sceneEpochV34)return old.walls;
+ const groups=new Map();
+ for(const o of scene[p.f]||[]){
+  if(o.k!=='buildingwall'||!basicBoxes67.test(o.k))continue;
+  const axis=Math.abs(Math.sin(o.rot))>.9?0:2,other=2-axis;
+  const coord=axis===0?o.x:o.z,mid=other===0?o.x:o.z;
+  const lo=o.y-o.sc[1]*.5+.015,hi=o.y+o.sc[1]*.5-.015,half=o.sc[0]*.5-.006;
+  if(hi<=lo||half<=0)continue;
+  const key=[axis,coord.toFixed(4),lo.toFixed(4),hi.toFixed(4)].join(':');
+  let g=groups.get(key);if(!g){g={axis,other,coord,lo,hi,intervals:[]};groups.set(key,g);}g.intervals.push([mid-half,mid+half]);
+ }
+ const out=[];
+ for(const g of groups.values()){
+  g.intervals.sort((a,b)=>a[0]-b[0]);let pair=null;
+  for(const i of g.intervals){if(pair&&i[0]<=pair[1])pair[1]=Math.max(pair[1],i[1]);else{pair=i.slice();out.push({axis:g.axis,other:g.other,coord:g.coord,lo:g.lo,hi:g.hi,range:pair});}}
+ }
+ wallsCache67.set(ring,{epoch:sceneEpochV34,walls:out});return out;
+}
+function blocked67(b,eye,w){
+ const s=w.coord-eye[w.axis];if(Math.abs(s)<.08)return false;
+ if(s>0?b.lo[w.axis]<=w.coord+.04:b.hi[w.axis]>=w.coord-.04)return false;
+ // All extreme rays through the entire bounding box must intersect strictly inside the same wall.
+ for(const ax of [b.lo[w.axis],b.hi[w.axis]]){
+  const t=s/(ax-eye[w.axis]);if(t<=0||t>=1)return false;
+  const y0=eye[1]+(b.lo[1]-eye[1])*t,y1=eye[1]+(b.hi[1]-eye[1])*t;
+  const z0=eye[w.other]+(b.lo[w.other]-eye[w.other])*t,z1=eye[w.other]+(b.hi[w.other]-eye[w.other])*t;
+  if(y0<w.lo+.02||y1>w.hi-.02||z0<w.range[0]+.02||z1>w.range[1]-.02)return false;
+ }
+ return true;
+}
+function cullHost67(objects,eye,front,up,R,projection){
+ const right=norm(cross(front,up)),vertical=norm(cross(right,front)),result=[],ring=rings[p.f],sx=1/Math.abs(projection[0]),sy=1/Math.abs(projection[5]);
+ let walls=[];
+ if(R>10000&&ring.complex){
+  for(const w of walls67(ring)){const d=Math.abs(eye[w.axis]-w.coord),q=eye[w.other],l=Math.max(0,w.range[0]-q,q-w.range[1]);if(d>.08&&d<15&&l<12)walls.push([w,d*d+l*l]);}
+  walls.sort((a,b)=>a[1]-b[1]);walls=walls.slice(0,24).map(x=>x[0]);
+ }
+ let frustum=0,occluded=0;
+ for(const o of objects){
+  let b=bounds67(o,R),actor=false;
+  // Loose animated envelope includes tail, strike poses and both historical/current models.
+  // Cull only outside the camera; moving actors never rely on the static wall test.
+  if(!b&&!scare&&o.motion?.[0]>0&&/^(infected[1-5]|beast375_[3-5])(L[1-3])?$/.test(o.k)){
+   const r=(o.motion[0]>=3?5:3.3)*Math.max(...o.sc.map(Math.abs))+.8;
+   if(Number.isFinite(r)){b={c:world(o.x,o.z,o.y,R),r};actor=true;}
+  }
+  if(!b){result.push(o);continue;}
+  const dx=b.c[0]-eye[0],dy=b.c[1]-eye[1],dz=b.c[2]-eye[2],z=dx*front[0]+dy*front[1]+dz*front[2],r=b.r;
+  if(z+r<-.04||Math.abs(dx*right[0]+dy*right[1]+dz*right[2])>Math.max(0,z)*sx+r*Math.hypot(1,sx)||Math.abs(dx*vertical[0]+dy*vertical[1]+dz*vertical[2])>Math.max(0,z)*sy+r*Math.hypot(1,sy)){frustum++;continue;}
+  if(!actor&&walls.length&&walls.some(w=>blocked67(b,eye,w))){occluded++;continue;}
+  result.push(o);
+ }
+ perfV28.frustum67=(perfV28.frustum67||0)+frustum;perfV28.occluded67=(perfV28.occluded67||0)+occluded;return result;
+}
+const wetCache67=new WeakMap(),zero2V67=new Float32Array(2);
+function wetBounds67(ring){
+ let q=wetCache67.get(ring);if(q)return q;
+ const rooms=ring.rooms.filter(r=>/cool|freez|cryo|cold|refrig/i.test(String(r.kind||'')+' '+String(r.name||'')+' '+String(r.label||''))).slice(0,8),bounds=new Float32Array(32);
+ rooms.forEach((r,i)=>bounds.set([r.x0,r.x1,r.y0-6.5,r.y1-5.5],i*4));q={count:rooms.length,bounds};wetCache67.set(ring,q);return q;
+}
+function bindMat67(m){
+ i1('hasBase',m.tex>=0?1:0);if(m.tex>=0){gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,textures[m.tex]);}
+ i1('hasNorm',m.normal>=0?1:0);if(m.normal>=0){gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,textures[m.normal]);}
+ i1('hasEmit',m.etex>=0?1:0);if(m.etex>=0){gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,textures[m.etex]);}
+}
+var poolGroups67=[];
+function getGroup67(){return poolGroups67.pop()||[];}
+function releaseGroup67(g){g.length=0;if(poolGroups67.length<128)poolGroups67.push(g);}
+var profileTimer67,profilePending67=[];
+function render3D(){
+ perfV28.frustum67=perfV28.occluded67=0;
+ const start=performance.now();
+ if(profileTimer67===undefined&&perfV28.show)profileTimer67=gl.getExtension('EXT_disjoint_timer_query_webgl2')||null;
+ let query=null;
+ if(profileTimer67&&(perfV28.frames%4===0||profilePending67.length>=3)){
+  const ext=profileTimer67;
+  if(gl.getParameter(ext.GPU_DISJOINT_EXT)){for(const q of profilePending67)gl.deleteQuery(q);profilePending67.length=0;perfV28.gpu67=null;}
+  else while(profilePending67.length&&gl.getQueryParameter(profilePending67[0],gl.QUERY_RESULT_AVAILABLE)){
+   const q=profilePending67.shift(),ms=gl.getQueryParameter(q,gl.QUERY_RESULT)/1e6;gl.deleteQuery(q);if(Number.isFinite(ms))perfV28.gpu67=perfV28.gpu67==null?ms:perfV28.gpu67*.8+ms*.2;
+  }
+  if(perfV28.show&&profilePending67.length<3&&perfV28.frames%12===0){query=gl.createQuery();if(query)gl.beginQuery(ext.TIME_ELAPSED_EXT,query);}
+ }
+ try{render3DImpl67();}finally{
+  if(query){gl.endQuery(profileTimer67.TIME_ELAPSED_EXT);profilePending67.push(query);}
+  const elapsed=performance.now()-start;perfV28.cpu67=perfV28.cpu67==null?elapsed:perfV28.cpu67*.9+elapsed*.1;
+ }
+}
+`;
+
+function perfPatch67(src){
+ const replace=(a,b)=>{if(!src.includes(a))throw Error('V67 missing '+a);src=src.replace(a,()=>b);};
+ // Independent geometry LODs also for imported Stage 3–5. No low-quality procedural substitute.
+ replace("asset.infectedLOD['beast375_'+stage]=asset.infectedLOD['infected'+stage]=Array(4).fill(renderIndices.length/3);","asset.infectedLOD['beast375_'+stage]=asset.infectedLOD['infected'+stage]=Array(4).fill(renderIndices.length/3);queueHostLOD67(stage,verts,renderIndices,mid,{weights:rig?.weights});");
+ replace("if(gpu['beast375_5'+suffix]!==mesh||gpu['infected5'+suffix]!==mesh)throw Error('Stage5 LOD alias mismatch');","if(!gpu['beast375_5'+suffix]?.length||gpu['infected5'+suffix]!==gpu['beast375_5'+suffix]||asset.infectedLOD['beast375_5'][lod]>info.triangles)throw Error('Stage5 LOD mismatch');");
+ replace("if(o.motion[0]===5&&asset.tripoStage5V415&&gpu.beast375_5?.length)return gpu.beast375_5;\n  // Imported meshes share one rig. Always use the canonical VAO for every distance.\n  if((asset.hostHeight42?.[o.motion[0]]||asset.crown46?.[o.motion[0]])&&gpu[base]?.length)return gpu[base];","// V67: actual selected mesh, canonical only if a reduced mesh is not ready.");
+ replace('if(force)return 0;\n const limits=quality===2?[2.9,6.4,13.5]:[3.2,8,17],pad=[.45,.85,1.35];','if(force)return 0;\n const limits=quality===2?[2.1,5.5,10.5]:[3.2,7,13],pad=[.45,.85,1.35];');
+ replace("forced=!!scare||mode==='lab',level=lodV28(d,lodHistoryV28.get(key),quality,forced),model=level?base+'L'+level:base;","forced=(!!scare||mode==='lab')&&perfV28.level<2,level=lodV28(d,lodHistoryV28.get(key),quality,forced);if(!forced){const stageN=Number(base.slice(-1));if(perfV28.level>=2||stageN>=3&&perfV28.level>=1||mode==='hunter'&&stageN>=3)level=Math.max(level,1);if(perfV28.level>=3&&stageN>=3)level=Math.max(level,2);}let model=level?base+'L'+level:base;");
+
+ // Pixel budget: quick degradation, gradual recovery; avoid 1080p supersampling during inspection on slow hardware.
+ replace('const scalesV28=[1,1,.90,.78,.66]','const scalesV28=[1,.88,.76,.64,.52]');
+ replace('s.ms>28?500:2200','s.ms>28?350:1600');
+ replace('s.slow>.32','s.slow>.22');
+ replace('mode===\'lab\'&&quality!==2?2:',"mode==='lab'&&quality!==2&&perfV28.level===0?2:");
+ replace("mode==='lab'&&quality!==2?2560:","mode==='lab'&&quality!==2&&perfV28.level===0?2560:");
+ replace("mode==='lab'&&quality!==2?1440:","mode==='lab'&&quality!==2&&perfV28.level===0?1440:");
+ // New shader controls: detail tiers are uniform per draw so derivatives remain well defined.
+ replace('uniform int tripoMaterialV412;','uniform int tripoMaterialV412;uniform int renderBudget67,hostDetail67;');
+ replace("self61 beam58 bulb58 joints55","renderBudget67 hostDetail67 self61 beam58 bulb58 joints55");
+ replace("function drawPart(o,part,instancesV359=0){","function drawPart(o,part,instancesV359=0){i1('hostDetail67',o.motion?.[0]>0?(perfV28.level>=3?2:/L[2-3]$/.test(o.k)?2:perfV28.level>=2||/L1$/.test(o.k)?1:0):0);");
+ replace("function render3D(){if(!asset","function render3DImpl67(){if(!asset");
+ replace('resizePost(w,h);gl.useProgram(prog);gl.enable(gl.DEPTH_TEST);','resizePost(w,h);gl.useProgram(prog);i1("renderBudget67",Math.max(quality===2?2:0,perfV28.level));gl.enable(gl.DEPTH_TEST);');
+ // Avoid costly triplanar sampling and SSS exponentials once the material detail is sub-pixel.
+ replace('if(hasEmit==1){\n    vec3 px=dFdx(p)','if(hasEmit==1&&hostDetail67==0){\n    vec3 px=dFdx(p)');
+ replace('   // Desaturated denim/cotton, retaining local stains','   if(hasEmit==1&&hostDetail67>0){vec2 finish=hostTile66(tc,vec2(creatureMotion.x>=1.5?1.:0.,1.),dFdx(tc),dFdy(tc),false);b.rgb*=clamp(1.+(finish.r*2.-1.)*.65,.67,1.33);}\n   // Desaturated denim/cotton, retaining local stains');
+ replace('float spread=max(0.,wrap-direct);','float spread=max(0.,wrap-direct);if(hostDetail67>0)return tissue*sqrt(max(albedo,vec3(.001)))*vec3(.46,.19,.095)*(spread+.09*max(0.,-nl))*(.80+.20*wet);');
+ replace('if(hostPBRActive&&wetFilm>.015&&capturePass==0){','if(hostPBRActive&&wetFilm>.015&&capturePass==0&&hostDetail67==0){');
+ // Adjacent lights remain in high/balanced modes; safe budget uses central live fixture row + baked surface AO.
+ replace('if(capturePass==1&&k!=0)continue;','if((capturePass==1||renderBudget67>=3)&&k!=0)continue;');
+ replace("if(!inShaft&&!blackoutActive()&&quality===1&&perfV28.level<1)raySceneV35(objects,ring);","if(!inShaft&&!blackoutActive()&&quality===1&&perfV28.level===0&&mode==='lab')raySceneV35(objects,ring);");
+ // Expensive postprocess is no longer unconditional on low budgets. Keep tone curve, bloom, AA, baked AO.
+ replace("blackoutActive()?0:quality===1&&perfV28.level===0?2:1","blackoutActive()||quality===2||perfV28.level>=2?0:quality===1&&perfV28.level===0?2:1");
+ replace("blackoutActive()||inShaft||perfV28.level>=3?0:quality===2?.22:perfV28.level>=1?.48:.78","blackoutActive()||inShaft||perfV28.level>=2?0:perfV28.level>=1?.35:.78");
+ replace("blackoutActive()?0:storyCutV35||scare?1:perfV28.level>=2?.12:.38","blackoutActive()||perfV28.level>=2?0:storyCutV35||scare?1:.18");
+ replace("blackoutActive()||quality===2||perfV28.level>=2?0:(quality===1&&perfV28.level===0?.50:.24)*(horrorLightV363?.55:1)","blackoutActive()||quality!==1||perfV28.level>0?0:.50*(horrorLightV363?.55:1)");
+ replace("giQualityV356',quality===2||perfV28.level>=2?0:1","giQualityV356',quality===2||perfV28.level>=1?0:1");
+ replace("for(int i=0;i<4;i++){vec3 wp=fogEyeV358","for(int i=0;i<4;i++){vec3 wp=fogEyeV358"); // Existing full-quality effect
+ replace('vec3 b=texture(image,uv+off*4.).rgb,e=texture(image,uv+off*12.).rgb;','vec3 b=texture(image,uv+off*4.).rgb,e=cinemaQuality>0?texture(image,uv+off*12.).rgb:b;');
+
+ // Stage 4/5 have six 4K RGBA textures. Keep original colour resolution except on low-memory devices; cap normal/MR at 2K.
+ replace("for(const id of textureIds){const im=doc.images[doc.textures[id].source],view=doc.bufferViews[im.bufferView];const bm=await createImageBitmap(new Blob([new Uint8Array(buf,bin+(view.byteOffset||0),view.byteLength)],{type:im.mimeType}),{colorSpaceConversion:'none',premultiplyAlpha:'none'});","for(const id of textureIds){const im=doc.images[doc.textures[id].source],view=doc.bufferViews[im.bufferView];const limited=stage>=4&&(id!==textureIds[0]||(navigator.deviceMemory&&navigator.deviceMemory<=4));const bm=await createImageBitmap(new Blob([new Uint8Array(buf,bin+(view.byteOffset||0),view.byteLength)],{type:im.mimeType}),{colorSpaceConversion:'none',premultiplyAlpha:'none',...(limited?{resizeWidth:2048,resizeHeight:2048,resizeQuality:'high'}:{})});");
+ replace("setAnisoV362(gl.TEXTURE_2D,16);gl.generateMipmap(gl.TEXTURE_2D);perfV28.textureBytes+=Math.ceil(bm.width*bm.height*16/3);bm.close();tex.push(textures.push(t)-1);","setAnisoV362(gl.TEXTURE_2D,id===textureIds[0]?8:4);gl.generateMipmap(gl.TEXTURE_2D);perfV28.textureBytes+=Math.ceil(bm.width*bm.height*16/3);bm.close();tex.push(textures.push(t)-1);");
+ // Cache immutable room bounds and avoid temporary uniform arrays every draw.
+ replace("const wetRoomsV354=ring.rooms.filter(q=>/cool|freez|cryo|cold|refrig/i.test(String(q.kind||'')+' '+String(q.name||'')+' '+String(q.label||''))).slice(0,8);const wetBoundsV354=new Float32Array(32);wetRoomsV354.forEach((q,i)=>wetBoundsV354.set([q.x0,q.x1,q.y0-6.5,q.y1-5.5],i*4));i1('wetZoneCountV354',wetRoomsV354.length);gl.uniform4fv(U['wetZonesV354[0]'],wetBoundsV354);","const wet67=wetBounds67(ring);i1('wetZoneCountV354',wet67.count);gl.uniform4fv(U['wetZonesV354[0]'],wet67.bounds);");
+ replace("gl.uniform2fv(U.gazeV382,o.gazeV382||[0,0])","gl.uniform2fv(U.gazeV382,o.gazeV382||zero2V67)");
+ replace("gl.uniform4fv(U.creatureMotion,o.motion||[0,0,0,0])","gl.uniform4fv(U.creatureMotion,o.motion||zero47)");
+ replace("for(let [k,index,unit] of [['hasBase',m.tex,0],['hasNorm',m.normal,1],['hasEmit',m.etex,2]]){i1(k,index>=0?1:0);if(index>=0){gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,textures[index]);}}","bindMat67(m);");
+ // Fewer probe updates during movement/bad frames; still complete the cubemap and retain reflections.
+ replace('(perfV28.level>=2?1100:420)','(perfV28.level>=2?1800:900)');
+ // Keep interaction picking on the uncullled scene; cull visible submission and probes only.
+ replace('function cullVisualV358(objects,eye,front,up,R,projection){','function cullVisualLegacy67(objects,eye,front,up,R,projection){');
+ replace('function cullVisualLegacy67(objects,eye,front,up,R,projection){','function cullVisualV358(objects,eye,front,up,R,projection){return cullHost67(cullVisualLegacy67(objects,eye,front,up,R,projection),eye,front,up,R,projection);}\nfunction cullVisualLegacy67(objects,eye,front,up,R,projection){');
+ // Expand instancing to immutable props with transform-only data. Key includes model identity, so material flags match.
+ replace("const staticMesh=enableInstancingV359&&/^(arch35|buildingwall$|buildingfloor$|buildingceil$|shaftbox$|shaftlight$|shaftyellow$|floorstripe$|corr_core$|wall_panel$|wall_window$)/.test(o.k)","const staticMesh=enableInstancingV359&&staticVisual67(o)");
+ replace("let group=groups.get(part);if(!group){group=[];groups.set(part,group);}group.push(o);","let perPart=groups.get(part);if(!perPart){perPart=new Map();groups.set(part,perPart);}let group=perPart.get(o.k);if(!group){group=getGroup67();perPart.set(o.k,group);}group.push(o);");
+ replace("for(const [part,group] of groups){if(!enableInstancingV359||group.length<2){for(const o of group)drawPart(o,part);continue;}drawBatchV359(part,group);}","for(const [part,perPart] of groups)for(const group of perPart.values()){try{if(!enableInstancingV359||group.length<2){for(const o of group)drawPart(o,part);}else drawBatchV359(part,group);}finally{releaseGroup67(group);}}");
+ replace("'HOST V61 · F8'","'HOST V67 · F8 PROFILER','CPU simulation: '+(perfV28.sim67??0).toFixed(2)+' ms','CPU render/submit: '+(perfV28.cpu67??0).toFixed(2)+' ms','GPU render: '+(perfV28.gpu67==null?'timer unavailable / pending':perfV28.gpu67.toFixed(2)+' ms'),'Frustum / wall culled: '+(perfV28.frustum67||0)+' / '+(perfV28.occluded67||0)");
+ return src;
+}
