@@ -385,7 +385,7 @@ function patch(src,models){
  replace('vec3 fill52=b.rgb*(.09+.11*facing52)+vec3(.010,.014,.020)*(.5+1.4*(1.-facing52));', 'vec3 fill52=(b.rgb*(.09+.11*facing52)+vec3(.010,.014,.020)*(.5+1.4*(1.-facing52)))*hostAO65;');
  // Apply the existing filmic curve/fog after a restrained highlight shoulder; don't add a screen-wide pass.
  replace('col=pow(tone(col),vec3(1./2.2));', 'if(skinColor.a>.5&&capturePass==0)col=hostGrade65(col);col=pow(tone(col),vec3(1./2.2));');
- src=referencePatch72(sculptPatch71(qualityPatch70(anatomyPatch69(materialPatch68(perfPatch67(src))))));
+ src=motionPatch73(referencePatch72(sculptPatch71(qualityPatch70(anatomyPatch69(materialPatch68(perfPatch67(src)))))));
  return src+'\n'+runtime67+'\n'+decodeHost42+'\nvar hostMicro63Promise;\n'+hostTexture63+'\n'+hostContactBytes65+'\n'+loadHost42+'\nvar hostAnatomy69='+JSON.stringify(hostAnatomy69)+';\n'+applyHostAnatomy69+'\n'+sculptHost71+'\n'+hostSculptAsync71+'\n'+refitHost72+'\n'+hostReferencePixels72+'\nvar hostReference72='+JSON.stringify(hostReference72)+';\nvar hostRefFit72='+JSON.stringify(hostRefFit72)+';\nvar hostRefMask72='+JSON.stringify(hostRefMask72)+';\n';
 }
 module.exports={patch,decodeHost42,applyHostAnatomy69,sculptHost71,refitHost72};
@@ -1076,5 +1076,31 @@ function referencePatch72(src){
  // Softer self-shadow on the reference-fitted surface; preserve room lighting and stage 2–5 materials.
  r('hostSky65=clamp(hostContact65.y,0.,1.);','hostSky65=clamp(hostContact65.y,0.,1.);if(skinColor.a>.5&&creatureMotion.x>.5&&creatureMotion.x<1.5)hostAO65=mix(hostAO65,max(hostAO65,.57),hostRefCoord72.z*.70);');
  r("'HOST V71 · F8 PROFILER'","'HOST V72 · F8 PROFILER'");
+ return src;
+}
+
+function motionPatch73(src){
+ const r=(a,b)=>{if(!src.includes(a))throw Error('V73 missing '+a.slice(0,100));src=src.replace(a,()=>b);};
+ r("function doorDuck(o,ring){if(o.lift)return 1;","function doorDuck(o,ring,infected=false){if(o.lift)return 1;\n if(infected){\n  const st=stage+1,top=st<3?[1.60,1.66][stage]:(asset.crown46?.[st]||asset.beastHeightV384?.[st]||1.65)*beastScaleV384(st)[1];\n  const heading=o.heading??o.a??0,sy=Math.abs(Math.sin(heading)),sx=Math.abs(Math.cos(heading));\n  const need=Math.min(1,Math.max(0,(top+(o.jumpZ||0)+(st<3?.10:.17)-(asset.models?.door?.max?.[1]||3.6)*.5)/(st<3?.33:.50)));\n  let duck=0;\n  if(need>0)for(const room of ring.rooms){if(room.kind==='hall'||!(room.open||room.broken))continue;\n   const dx=Math.abs(delta(o.x,room.doorX+.5,ring.size)),dy=Math.abs(o.y-(room.doorY+.5));\n   if(dx<.66&&dy<1.05&&(sy>.48||dy<.29))duck=Math.max(duck,need*(1-ease((dy-.26)/.79))*(1-ease((dx-.34)/.32)));\n  }\n  for(const x of ring.lifts){const dx=Math.abs(delta(o.x,x,ring.size)),dy=Math.abs(o.y-6.5);\n   if(dx<1.10&&dy<.53&&(sx>.55||dx<.72))duck=Math.max(duck,1-ease((dx-.70)/.40));\n  }\n  return duck;\n }");
+ r("duck:doorDuck(o,rings[o.f])","duck:mode==='lab'&&o===m?(labDuck?1:0):doorDuck(o,rings[o.f],o===m)");
+ r("const duckTarget=mode==='lab'&&labDuck?1:doorDuck({...o,x:a.x,y:a.y},r);","const duckTarget=mode==='lab'&&o===m?(labDuck?1:0):doorDuck({...o,x:a.x,y:a.y,heading:a.heading},r,o===m);");
+ r("doorDuck({...o,x:a.x+lead*Math.cos(a.heading),y:a.y+lead*Math.sin(a.heading)},r)","doorDuck({...o,x:a.x+lead*Math.cos(a.heading),y:a.y+lead*Math.sin(a.heading),heading:a.heading},r,true)");
+ r(" const fast=moving>(v.fast?.42:.68)||a.chaseV385>.42;\n const intent=!!a.intent50||m.dash>0;\n v.cool=Math.max(0,(v.cool||0)-dt);\n if(((fast&&!v.fast)||(intent&&!v.intent))&&!v.cool&&!stun&&!wind){\n  v.ready=.46;v.cool=1.05;\n }\n v.intent=intent;\n"," if(wind&&!v.wind&&!stun)v.ready=.46;\n");
+ r(" v.fast=fast;v.wind=wind;v.stun=stun;"," v.wind=wind;v.stun=stun;");
+ r("const brace=Math.max(.58*prepare,.75*collapse,.48*mutation,.24*a.attack);","const brace=Math.max(.75*collapse,.48*mutation);");
+ r(" o.motion[2]*=1-.64*prepare;\n o.pose[3]*=1-.87*prepare;\n","");
+ r("  const target=Number.isFinite(o.gait)?o.gait:a.gait;\n  const step=target-(a.rawGait48??a.gait);\n  a.rawGait48=target;\n  a.unwrapped48=(a.unwrapped48??a.gait)+Math.atan2(Math.sin(step),Math.cos(step));\n  a.gait+=(a.unwrapped48-a.gait)*k;\n }else a.gait+=( (o.gait||0)-a.gait)*k;a.move+=((o.stun>0?0:o.moving||0)-a.move)*kk;","  const stop=o.stun>0||o.wind>0||o.hold61>0||o.lift||mode==='lab'&&!labWalk||o.scan51>.65&&!(o.moving>.1);\n  const moving=stop?0:o.moving||0;\n  const target=Number.isFinite(o.gait)?o.gait:a.gait,step=Math.atan2(Math.sin(target-(a.rawGait48??a.gait)),Math.cos(target-(a.rawGait48??a.gait)));\n  a.rawGait48=target;a.phaseAge73=(a.phaseAge73||0)+dt;\n  a.unwrapped48=(a.unwrapped48??a.gait)+step;\n  if(Math.abs(step)>.0001){a.phaseRate73=Math.max(0,Math.min(46,step/Math.max(.001,a.phaseAge73)));a.phaseAge73=0;}\n  const lead=remote&&!stop&&moving>.1?Math.min(.09,a.phaseAge73)*(a.phaseRate73||0):0;\n  a.gait+=(a.unwrapped48+lead-a.gait)*k;\n  if(moving>.10){a.moveHold73=.10;a.lastMove73=moving}else a.moveHold73=Math.max(0,(a.moveHold73||0)-dt);\n  const mv=stop?0:moving>.10?moving:(a.moveHold73>0?(a.lastMove73||0)*.70:0);\n  a.move+=(mv-a.move)*(1-Math.exp(-dt*(mv>a.move?11:8)));\n }else{a.gait+=((o.gait||0)-a.gait)*k;a.move+=((o.stun>0?0:o.moving||0)-a.move)*kk;}");
+ r("downMax=(stage>=2?30:35)*Math.PI/180,upMax=(stage>=2?20:25)*Math.PI/180","downMax=(m.wind>0?23:stage>=2?14:12)*Math.PI/180,upMax=(stage>=2?15:16)*Math.PI/180");
+ r("-delta(face,pose.heading,TAU)+idleScan","(pose.intent50&&mode!=='lab'?-delta(face,pose.heading,TAU):idleScan)");
+ r("const pitchAim=clampV383(Math.atan2(crouchY-(pose.jumpZ||0)-headHeight,Math.max(.32,range)),-downMax,upMax);","const pitchAim=pose.intent50&&mode!=='lab'?clampV383(Math.atan2(crouchY-(pose.jumpZ||0)-headHeight,Math.max(1.5,range))*(m.wind>0?.8:.42),-downMax,upMax):0;");
+ r("const kLook=1-Math.exp(-dt*15);","const kLook=1-Math.exp(-dt*9);");
+ r("(pitchAim-(pose.lookPitchV382||0))*kLook","(pitchAim-(pose.lookPitchV382||0))*(1-Math.exp(-dt*6))");
+ r("drop=.043*mov+.012*(1-Math.cos(step*2))*mov","drop=.030*mov+.008*(1-Math.cos(step*2))*mov");
+ r("let run=st===1?mov*(1-duck)*(1-atk):0,","let run=st===1?Math.max(0,Math.min(1,(motion[2]-.48)/.77))*(1-duck)*(1-atk):0,");
+ r("st===2?m*(1-duck)*(1-o.pose[1]):0","st===2?Math.max(0,Math.min(1,(movement-.48)/.77))*(1-duck)*(1-o.pose[1]):0");
+ r("-.09*duck-.018*Math.sin(step+.4)*weight+.57*quad","-.09*duck-.010*Math.sin(step+.4)*weight-(.016*mov+.10*run)*(1-quad)+.57*quad");
+ r("-.055*duck-.021*Math.sin(step+.4)*weight-gaze[1]","-.055*duck-.010*Math.sin(step+.4)*weight-(.009*mov+.06*run)*(1-quad)-gaze[1]");
+ r("let footRoll=u<stance?0:.13*Math.sin(Math.PI*swingU)*weight;","let footRoll=(u<stance?.065*Math.sin(Math.PI*Math.max(0,(u/stance-.70)/.30)):.13*Math.sin(Math.PI*swingU))*weight;");
+ r("'HOST V72 · F8 PROFILER'","'HOST V73 · F8 PROFILER'");
  return src;
 }

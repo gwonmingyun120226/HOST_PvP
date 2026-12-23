@@ -23,7 +23,7 @@ function hearing51(r,h,q,w){
 }
 function hunt51(h,st,w,targets,dt,dark){
  const f=h.f,r=w.rings[f],n=r.size;
- if(h.brain51?.floor!==f)h.brain51={floor:f,time:0,next:0,stage:st,routes:new Map(),patrol:0,nextLook:0,nextPause:0};
+ if(h.brain51?.floor!==f)h.brain51={floor:f,time:0,next:0,stage:st,routes:new Map(),patrol:0};
  const b=h.brain51,t=b.time+=dt;
  if(t<b.next&&st===b.stage)return b.plan;
  b.stage=st;b.next=t+.10;
@@ -34,7 +34,7 @@ function hunt51(h,st,w,targets,dt,dark){
   return w.solid(f,x,y,true)?null:{x,y};
  }
  function plan(state,goal,pace,scan=0,cue=''){
-  if(b.plan?.state!==state){h.pathCD=0;h.repath=0}
+  if(b.plan?.state!==state&&!(['pursue','predict'].includes(b.plan?.state)&&['pursue','predict'].includes(state))){h.pathCD=0;h.repath=0}
   if(!goal)goal={x:h.x,y:h.y};
   if(cue&&t>=(b.cueAt||0)){h.cue51=cue;h.seq51=(h.seq51||0)+1;b.cueAt=t+2.1}
   h.scan51=scan;h.state51=state;
@@ -71,11 +71,6 @@ function hunt51(h,st,w,targets,dt,dark){
   b.last={id:seen,x:seen.x,y:seen.y,time:t,key,vx,vy};
   b.memory={x:seen.x,y:seen.y,until:t+[4,11,13,16,19][st],kind:'sight'};
   b.arrived=0;b.retreat=null;
-  if(!continuous&&d>7&&t>=b.nextLook){b.stare=t+1.45;b.nextLook=t+17}
-  if(t<b.stare&&d>5)return plan('stare',b.memory,0);
-  if(!b.chase)b.chase=t;
-  if(t-b.chase>4&&d>5&&t>b.nextPause){b.pause=t+.86;b.nextPause=t+16}
-  if(t<b.pause&&d>4)return plan('listen',b.memory,0,.78,'scrape');
   if(st===4&&d>3){
    const exits=b.routes.get(key);
    let best;
@@ -93,7 +88,6 @@ function hunt51(h,st,w,targets,dt,dark){
   }
   return plan('pursue',b.memory,1);
  }
- b.chase=0;b.stare=b.pause=0;
  if(heard){
   b.memory={x:heard.x,y:heard.y,until:t+5+st,kind:heard.type};
   b.retreat=null;b.arrived=0;
@@ -125,6 +119,6 @@ function hunt51(h,st,w,targets,dt,dark){
   const side=st===0&&Math.random()<.35?-1:1;
   b.way=point(h.x+side*(6+Math.random()*10),st?6.5:5.5+Math.random()*2)||point(h.x-6,6.5);
  }
- return plan('patrol',b.way,st?.67:.43+.18*Math.sin(t*2.7),.57);
+ return plan('patrol',b.way,st?.67:.47+.06*Math.sin(t*1.3),.57);
 }
 if(typeof module==='object'&&module.exports)module.exports={sound51,hearing51,hunt51};
