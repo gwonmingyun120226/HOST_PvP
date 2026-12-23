@@ -474,10 +474,10 @@ function stopCreature(){if(net?.entered){netAction('t');return;}if((mode==='aren
 function vaccine(){if(net?.entered){netAction('f');return;}if((mode==='arena'&&p.life<=0)||mode==='hunter'||!running||liftRide||hidden||!inv.includes('vaccine'))return say('백신이 없습니다.');if(p.f===m.f&&dist(p.x,p.y,m.x,m.y,rings[p.f].size)<1.75&&clearLine(p.f,p.x,p.y,m.x,m.y)){inv.splice(inv.indexOf('vaccine'),1);m.stun=Infinity;toneSfx('success');say('감염자 치료 성공! D RING 도킹 구역으로 이동하세요.');if(stActive())storySubV35(['infected','알렉세이... 내 이름은 알렉세이야.','Alexei... my name is Alexei.'],5.5);}else say('감염자와 거리가 멉니다.');}
 function path(f,sx,sy,tx,ty){let r=rings[f],n=r.size,idx=(x,y)=>y*n+x,from=idx(Math.floor(sx),Math.floor(sy)),to=idx(Math.floor(tx),Math.floor(ty)),prev=new Int32Array(n*13).fill(-1),q=[from];prev[from]=from;for(let i=0;i<q.length;i++){let z=q[i];if(z===to)break;let x=z%n,y=Math.floor(z/n);for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){let a=wrap(x+dx,n),b=y+dy;if(b<0||b>=13||solid(f,a+.5,b+.5,true)||!liftEdgeV33(r,x+.5,y+.5,dx,dy))continue;let k=idx(a,b);if(prev[k]!==-1)continue;prev[k]=z;q.push(k);}}if(prev[to]<0)return [];let result=[];for(let k=to;k!==from;k=prev[k])result.push({x:k%n+.5,y:Math.floor(k/n)+.5});return liftRoute591(r,sx,sy,tx,ty,result.reverse());}
 function localHunt51(dt,list){
- if(pursuit59&&p.life>0&&!p.down59&&!hidden&&!liftRide)return {pace:1.16,target:p,goal:p,state:'chase'};
-
  p.light51=flash;p.low51=!!keys.KeyC;
  const plan=hunt51(m,stage,{rings,delta,wrap,solid,clearLine},list,dt,blackoutActive());
+ // Chase test exercises the real stage AI, but reacquires the player when all genuine clues expire.
+ if(pursuit59&&p.life>0&&!p.down59&&!hidden&&!liftRide&&!plan.target&&!(m.brain51.memory?.until>m.brain51.time)){m.scan51=0;return {pace:1.03,target:p,goal:p,state:'chase'};}
  if(plan.pace===0){
   m.moving=0;
   if(plan.state==='stare')m.heading+=delta(Math.atan2(plan.goal.y-m.y,delta(plan.goal.x,m.x,rings[m.f].size)),m.heading,TAU)*Math.min(1,dt*8);
