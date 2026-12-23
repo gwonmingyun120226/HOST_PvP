@@ -150,11 +150,11 @@ function hunt51(h,st,w,targets,dt,dark){
   if(d>3.2&&speed>.25){
    if(st===4){
     const exit=learnedExit(observed);
-    if(exit&&distance(exit)>1.2)return plan('cutoff',exit,1.02);
+    if(exit&&distance(exit)>1.45)return plan('cutoff',exit,1.02);
    }
    const seconds=st===3?Math.min(.30,d*.045):Math.min(.85,d*.095);
    const q=leadPoint(observed,Math.min(3.4,speed*seconds));
-   if(q&&reachable(q))return plan('predict',q,1);
+   if(q&&distance(q)>1.45&&reachable(q))return plan('predict',q,1);
   }
   return plan('pursue',b.memory,1);
  }
