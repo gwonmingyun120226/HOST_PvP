@@ -101,8 +101,10 @@ async function loadHost42(stage,url,angle,hipZ,pbrUrl,microUrl,contact65Encoded)
  const [contact,shape69]=await Promise.all([hostContactBytes65(contact65Encoded),hostContactBytes65(hostAnatomy69[hash69])]);
  const original=decodeHost42(await res.arrayBuffer(),stage,angle,hipZ,contact);
  const baseVertex69=original.v.length/8,baseIndex69=original.idx.length;
- const {v,rgb,idx,uv,detail}=shape69?applyHostAnatomy69(original,shape69):original;
- if(v.length/8>baseVertex69)document.documentElement.dataset['hostAnatomy'+stage]=String((idx.length-baseIndex69)/3);
+ const anatomy=shape69?applyHostAnatomy69(original,shape69):original;
+ const {v,rgb,idx,uv,detail}=await hostSculptAsync71(anatomy,stage,baseVertex69,baseIndex69);
+ if(v.length/8>baseVertex69)document.documentElement.dataset['hostAnatomy'+stage]=String((anatomy.idx.length-baseIndex69)/3);
+ document.documentElement.dataset['hostSculpt'+stage]=String(idx.length/3);
  let normal=-1;
  if(detail){
   const bm=await createImageBitmap(new Blob([detail.bytes],{type:detail.mimeType}),{colorSpaceConversion:'none',premultiplyAlpha:'none'});
@@ -128,7 +130,7 @@ async function loadHost42(stage,url,angle,hipZ,pbrUrl,microUrl,contact65Encoded)
  asset.infectedLOD[name]=Array(4).fill(idx.length/3);
  document.documentElement.dataset['hostStage'+stage]=String(idx.length/3);
  // Distant LODs receive the actual sculpt, but omit millimetre-scale overlay geometry.
- queueHostLOD67(stage,v.subarray(0,baseVertex69*8),idx.subarray(0,baseIndex69),mid,{rgb:rgb.subarray(0,baseVertex69*4),uv:uv?.subarray(0,baseVertex69*2)});
+ queueHostLOD67(stage,v.subarray(0,baseVertex69*8),original.idx,mid,{rgb:rgb.subarray(0,baseVertex69*4),uv:uv?.subarray(0,baseVertex69*2)});
  pbr.then(index=>{if(index>=0){asset.mats[mid].tex=index;document.documentElement.dataset['hostPbrStage'+stage]='2048';}});
  micro.then(index=>{if(index>=0)asset.mats[mid].etex=index;});
 }
@@ -379,10 +381,10 @@ function patch(src,models){
  replace('vec3 fill52=b.rgb*(.09+.11*facing52)+vec3(.010,.014,.020)*(.5+1.4*(1.-facing52));', 'vec3 fill52=(b.rgb*(.09+.11*facing52)+vec3(.010,.014,.020)*(.5+1.4*(1.-facing52)))*hostAO65;');
  // Apply the existing filmic curve/fog after a restrained highlight shoulder; don't add a screen-wide pass.
  replace('col=pow(tone(col),vec3(1./2.2));', 'if(skinColor.a>.5&&capturePass==0)col=hostGrade65(col);col=pow(tone(col),vec3(1./2.2));');
- src=qualityPatch70(anatomyPatch69(materialPatch68(perfPatch67(src))));
- return src+'\n'+runtime67+'\n'+decodeHost42+'\nvar hostMicro63Promise;\n'+hostTexture63+'\n'+hostContactBytes65+'\n'+loadHost42+'\nvar hostAnatomy69='+JSON.stringify(hostAnatomy69)+';\n'+applyHostAnatomy69+'\n';
+ src=sculptPatch71(qualityPatch70(anatomyPatch69(materialPatch68(perfPatch67(src)))));
+ return src+'\n'+runtime67+'\n'+decodeHost42+'\nvar hostMicro63Promise;\n'+hostTexture63+'\n'+hostContactBytes65+'\n'+loadHost42+'\nvar hostAnatomy69='+JSON.stringify(hostAnatomy69)+';\n'+applyHostAnatomy69+'\n'+sculptHost71+'\n'+hostSculptAsync71+'\n';
 }
-module.exports={patch,decodeHost42,applyHostAnatomy69};
+module.exports={patch,decodeHost42,applyHostAnatomy69,sculptHost71};
 
 const runtime67=String.raw`// HOST V67: visual-only adaptive renderer. Simulation/collision/network paths are unchanged.
 function hostLODYield67(){return new Promise(resolve=>setTimeout(resolve,0));}
@@ -753,4 +755,171 @@ function qualityPatch70(src){
  r('let adaptive=scalesV28[perfV28.level],ratio=','let adaptive=quality===2?Math.max(.62,scalesV28[perfV28.level]):Math.max(.72,scalesV28[perfV28.level]);if(mode===\'lab\'&&stage>=2)adaptive=Math.max(adaptive,.80);let ratio=');
  r("'HOST V69 · F8 PROFILER'","'HOST V70 · F8 PROFILER'");
  return src+'\n'+creatureLOD70+'\n';
+}
+
+function sculptHost71(model,stage,baseN,baseI){
+ const {v:old,rgb:colors,uv:tex,idx:faces}=model;
+ if(!tex||stage<1||stage>2)return model;
+ const N=old.length/8,H=stage===1,clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),ss=(a,b,x)=>{x=clamp((x-a)/(b-a));return x*x*(3-2*x);},g=x=>Math.exp(-x*x);
+ // A bounded rest-space sculpt. Original animation weights and UV seams stay attached.
+ function field(x,y,z,arm,leg){
+  const u=x-(H?.035+.065*(y-1.26):.024),a=Math.abs(u),side=u<0?-1:1;
+  const chest=ss(H?.98:1.06,H?1.06:1.15,y)*(1-ss(H?1.48:1.43,H?1.57:1.50,y));
+  const inner=1-ss(.135,.221,a),front=ss(H?.025:.02,H?.12:.105,z+(H?.18*x:-.08*x));
+  const body=chest*inner*front*(1-ss(.10,.52,Math.abs(arm)))*(1-ss(.10,.45,Math.abs(leg)));
+  const cy=y+(H?0:-.035),offset=H?0:.012;
+  let d=0;
+  if(body>.001){
+   // Separate pectoralis, sternum, rectus abdominis, and sweeping costal arches.
+   d+=(H?.018:.021)*g((a-.093)/.079)*g((cy-1.423)/.063);
+   d-=.009*g(u/.016)*g((cy-1.36)/.15);
+   for(let k=0;k<3;k++){
+    const yy=1.095+.075*k+offset+side*.008;
+    d+=(H?.025:.018)*g((a-(.051+k*.006))/.037)*g((cy-yy)/.031);
+    d-=.007*g((cy-yy-.037)/.012)*g((a-.060)/.062);
+   }
+   for(let k=0;k<4;k++){
+    const yy=1.145+k*.049+.30*(a-.11)+side*.009;
+    d+=(H?.020:.023)*g((cy-yy)/.0115)*g((a-.141)/.052);
+    d-=.0055*g((cy-yy+.017)/.011)*g((a-.150)/.051);
+   }
+   d+=.007*g((a-.167)/.035)*g((cy-1.20)/.105);
+   d+=.0015*Math.sin(y*119+u*38)*Math.sin(u*184+z*31);
+  }
+  const cloth=H?ss(.125,.19,y)*(1-ss(.92,1.02,y))*ss(.22,.80,Math.abs(leg))*(1-ss(.15,.65,Math.abs(arm))):0;
+  const folds=cloth*(.0052*Math.sin(y*58+side*x*29+z*15)+.0032*Math.sin(y*101-x*47+z*24)+.004*Math.sin(y*27+x*34)*g((y-.51)/.18)+.003*Math.sin(y*148+x*48)*g((y-.23)/.11));
+  const dx=x-side*(H?.139:.20),dz=z-(.03+.05*g((y-.58)/.25)),len=Math.hypot(dx,dz)||1;
+  // Narrow longitudinal tendons on uncovered forearms; no change to the finger or eye topology.
+  const armMask=ss(.66,.94,Math.abs(arm))*ss(H?.93:.67,H?1.03:.87,y)*(1-ss(H?1.27:1.26,H?1.43:1.43,y));
+  const tendon=.0040*armMask*Math.sin(x*92+z*60+y*9)*Math.sin(y*17-z*16);
+  return [folds*dx/len,0,body*d+folds*dz/len+tendon,body*d,cloth,armMask];
+ }
+ // Subdivide only long edges on sculpted surfaces, with the same geometric rule on both sides of every UV seam.
+ const vv=Array.from(old),cc=Array.from(colors),tt=Array.from(tex),out=[],mid=new Map();
+ function edge(a,b){
+  if(a>=baseN||b>=baseN||tex[a*2]<0||tex[b*2]<0)return -1;
+  let A=a*8,B=b*8,yy=(old[A+1]+old[B+1])*.5,xx=(old[A]+old[B])*.5;
+  if(yy<(H?.16:.73)||yy>1.54||Math.abs(xx)>.34||Math.hypot(old[A]-old[B],old[A+1]-old[B+1],old[A+2]-old[B+2])<(yy>1.01?.016:.024))return -1;
+  let key=Math.min(a,b)*N+Math.max(a,b),id=mid.get(key);if(id!==undefined)return id;
+  id=vv.length/8;mid.set(key,id);for(let k=0;k<8;k++)vv.push((old[A+k]+old[B+k])*.5);
+  let len=Math.hypot(...vv.slice(id*8+3,id*8+6))||1;for(let k=3;k<6;k++)vv[id*8+k]/=len;
+  for(let k=0;k<3;k++)cc.push(Math.round((colors[a*4+k]+colors[b*4+k])*.5));
+  // Alpha is packed AO + sky. Interpolate fields separately rather than averaging the packed byte.
+  let ca=colors[a*4+3],cb=colors[b*4+3];cc.push((Math.round(((ca>>3)+(cb>>3))*.5)<<3)|Math.round(((ca&7)+(cb&7))*.5));
+  for(let k=0;k<2;k++)tt.push((tex[a*2+k]+tex[b*2+k])*.5);return id;
+ }
+ for(let i=0;i<faces.length;i+=3){
+  let a=faces[i],b=faces[i+1],c=faces[i+2],d=edge(a,b),e=edge(b,c),f=edge(c,a),mask=(d>=0?1:0)|(e>=0?2:0)|(f>=0?4:0);
+  switch(mask){
+   case 0:out.push(a,b,c);break;
+   case 1:out.push(a,d,c,d,b,c);break;
+   case 2:out.push(b,e,a,e,c,a);break;
+   case 4:out.push(c,f,b,f,a,b);break;
+   case 3:out.push(b,e,d,a,d,c,d,e,c);break;
+   case 6:out.push(c,f,e,b,e,a,e,f,a);break;
+   case 5:out.push(a,d,f,c,f,b,f,d,b);break;
+   case 7:out.push(a,d,f,d,b,e,f,e,c,d,e,f);break;
+  }
+ }
+ const sculptN=vv.length/8;
+ for(let i=0;i<sculptN;i++){
+  if(i>=baseN&&i<N)continue; // Keep the V69 dedicated facial, finger and toe meshes intact.
+  let j=i*8,x=vv[j],y=vv[j+1],z=vv[j+2],nx=vv[j+3],ny=vv[j+4],nz=vv[j+5],arm=vv[j+6],leg=vv[j+7];
+  const p=field(x,y,z,arm,leg);
+  if(Math.abs(p[0])+Math.abs(p[2])>1e-7){
+   vv[j]+=p[0];vv[j+2]+=p[2];
+   // Inverse transpose of the deformation Jacobian, sampled only on altered vertices.
+   const h=.0008,X=field(x+h,y,z,arm,leg),Y=field(x,y+h,z,arm,leg),Z=field(x,y,z+h,arm,leg);
+   const A=1+(X[0]-p[0])/h,B=(Y[0]-p[0])/h,C=(Z[0]-p[0])/h,D=(X[2]-p[2])/h,E=(Y[2]-p[2])/h,F=1+(Z[2]-p[2])/h;
+   let det=A*F-C*D,rx=F*nx-D*nz,rz=A*nz-C*nx,ry=det*ny-B*rx-E*rz,l=Math.hypot(rx,ry,rz)||1;vv[j+3]=rx/l;vv[j+4]=ry/l;vv[j+5]=rz/l;
+  }
+  const k=i*4,cloth=p[4],red=ss(8,42,cc[k]-cc[k+1]),grain=Math.sin(87*x+67*y+79*z)*Math.sin(112*y-92*z);
+  // Preserve the existing skin color pattern, adding readable pale ridges and weathered canvas tones.
+  const accent=clamp(p[3]*11,-.12,.22),skin=H?ss(.99,1.07,y)*(1-cloth):ss(1.05,1.18,y)*.55,pigment=.5+.5*Math.sin(x*31+y*26+z*41)*Math.sin(y*57-z*27),pale=skin*ss(.35,.8,pigment)*(1-.52*red)*.17,wear=cloth*(.24+.065*grain+.105*Math.sin(y*38+x*21));
+  for(let n=0;n<3;n++){
+   const c=cc[k+n],target=n===0?129:n===1?120:108;
+   cc[k+n]=Math.round(clamp(c*(1+accent*(n===0?.92:1.35))+wear*(target-c)*(1-.65*red)+pale*((n===0?174:n===1?146:141)-c),0,255));
+  }
+ }
+ // A true projected pocket, gusset and overlapping flap. It inherits the underlying rig weights.
+ // Search the original triangle topology at a small grid of points, not a painted rectangle.
+ if(H){
+  const candidates=[];
+  for(let i=0;i<baseI;i+=3){
+   const a=faces[i],b=faces[i+1],c=faces[i+2],A=a*8,B=b*8,C=c*8;
+   if(Math.min(vv[A+1],vv[B+1],vv[C+1])>.39&&Math.max(vv[A+1],vv[B+1],vv[C+1])<.87&&Math.min(Math.abs(vv[A+7]),Math.abs(vv[B+7]),Math.abs(vv[C+7]))>.5)candidates.push([a,b,c]);
+  }
+  function surface(x,y,side){
+   let best=null;
+   for(const t of candidates){
+    let [a,b,c]=t.map(q=>q*8),ax=vv[a],ay=vv[a+1],bx=vv[b],by=vv[b+1],cx=vv[c],cy=vv[c+1];
+    if(vv[a+7]*side<.5||x<Math.min(ax,bx,cx)||x>Math.max(ax,bx,cx)||y<Math.min(ay,by,cy)||y>Math.max(ay,by,cy))continue;
+    let den=(by-cy)*(ax-cx)+(cx-bx)*(ay-cy);if(Math.abs(den)<1e-9)continue;
+    let p=((by-cy)*(x-cx)+(cx-bx)*(y-cy))/den,q=((cy-ay)*(x-cx)+(ax-cx)*(y-cy))/den,r=1-p-q;if(Math.min(p,q,r)<-.0001)continue;
+    let z=p*vv[a+2]+q*vv[b+2]+r*vv[c+2];
+    if(!best||z>best.z)best={z,arm:p*vv[a+6]+q*vv[b+6]+r*vv[c+6],leg:p*vv[a+7]+q*vv[b+7]+r*vv[c+7]};
+   }
+   return best;
+  }
+  function panel(cx,cy,w,h,side,flap=false){
+   const cols=10,rows=12,P=[],start=vv.length/8;
+   for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){
+    let u=i/cols,t=j/rows,X=u*2-1,Y=t*2-1,xx=cx+X*w*.5*(1-.13*Math.pow(Math.abs(Y),6)),yy=cy+Y*h*.5+.004*Math.sin(X*7+side);
+    let s=surface(xx,yy,side);if(!s)return false;
+    let bulge=(1-X*X)*(1-Y*Y),seam=Math.max(Math.abs(X),Math.abs(Y)),edge=ss(.78,.99,seam);
+    let depth=(flap?.010:.003)+(flap?.012:.019)*bulge+.003*g((seam-.84)/.13)+.0014*Math.sin(u*17+t*21);
+    let stitch=g((seam-.84)/.12)*(.5+.5*Math.cos((Math.abs(X)>Math.abs(Y)?Y:X)*48.)),shade=(flap?110:99)+15*bulge+11*Math.sin(X*29+Y*12)*Math.sin(Y*25)-22*edge+25*stitch;
+    P.push([xx,yy,s.z+depth,0,0,1,s.arm,s.leg,shade+7,shade+4,shade,105]);
+   }
+   for(const p of P){vv.push(...p.slice(0,8));cc.push(...p.slice(8).map(Math.round));tt.push(-6,0);}
+   for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){let a=start+j*(cols+1)+i,b=a+1,c=a+cols+1,d=c+1;out.push(a,b,c,b,d,c);}
+   // Normals follow the curved bulging fabric and its seam.
+   for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){
+    let a=start+j*(cols+1)+i,L=(start+j*(cols+1)+Math.max(0,i-1))*8,R=(start+j*(cols+1)+Math.min(cols,i+1))*8,B=(start+Math.max(0,j-1)*(cols+1)+i)*8,T=(start+Math.min(rows,j+1)*(cols+1)+i)*8;
+    let x=vv[R]-vv[L],y=vv[T+1]-vv[B+1],dx=vv[R+2]-vv[L+2],dy=vv[T+2]-vv[B+2],n=[-dx*y,-x*dy,x*y],l=Math.hypot(...n)||1;for(let k=0;k<3;k++)vv[a*8+3+k]=n[k]/l;
+   }
+   return true;
+  }
+  for(const [x,y,side] of [[-.151,.711,-1],[.156,.645,1]]){
+   for(const [xx,yy,w,h] of [[x,y,.106,.151],[x+side*.014,y-.045,.090,.130],[x-side*.025,y-.086,.076,.106]]){if(panel(xx,yy,w,h,side)){panel(xx,yy+h*.42,w*1.03,.040,side,true);break;}}
+  }
+ }
+ const v=Float32Array.from(vv),rgb=Uint8Array.from(cc),uv=Float32Array.from(tt),idx=v.length/8>65535?Uint32Array.from(out):Uint16Array.from(out);
+ return {...model,v,rgb,uv,idx};
+}
+
+async function hostSculptAsync71(model,stage,N,I){
+ if(typeof Worker==='function'&&typeof URL.createObjectURL==='function'){
+  let worker,url;
+  try{
+   url=URL.createObjectURL(new Blob([sculptHost71.toString()+";onmessage=e=>{try{const q=sculptHost71(...e.data);postMessage({v:q.v,rgb:q.rgb,idx:q.idx,uv:q.uv},[q.v.buffer,q.rgb.buffer,q.idx.buffer,q.uv.buffer]);}catch(e){postMessage({error:String(e)})}}"],{type:'text/javascript'}));
+   worker=new Worker(url);
+   const q=await new Promise((resolve,reject)=>{worker.onmessage=e=>e.data.error?reject(Error(e.data.error)):resolve(e.data);worker.onerror=e=>{e.preventDefault();reject(Error('HOST sculpt worker'));};worker.postMessage([{v:model.v,rgb:model.rgb,idx:model.idx,uv:model.uv},stage,N,I]);});
+   return {...model,...q};
+  }catch(e){console.warn('HOST procedural sculpt fallback',e);}
+  finally{if(worker)worker.terminate();if(url)URL.revokeObjectURL(url);}
+ }
+ await new Promise(r=>setTimeout(r,0));
+ try{return sculptHost71(model,stage,N,I);}catch(e){console.warn('HOST sculpt original fallback',e);return model;}
+}
+function sculptPatch71(src){
+ const r=(a,b)=>{if(!src.includes(a))throw Error('V71 missing '+a.slice(0,100));src=src.replace(a,()=>b);};
+ // Generated fabric uses its own dielectric material and analytic rest-space weave, never the skin atlas.
+ r('hostCloth=0.;hostDepth64=.012;', 'hostCloth=anatomy69==6?1.:0.;hostDepth64=.012;if(anatomy69==6){hostRough=.88;hostWet=0.;float aa71=1.-smoothstep(.0015,.006,footprint);float weave71=sin(p.x*613.+p.y*28.)*sin(p.y*657.-p.x*19.);b.rgb*=1.+.16*weave71*aa71;}');
+ r('   // Desaturated denim/cotton, retaining local stains', `   // Anti-aliased local pigment contrast: keep the existing high-resolution baked normal and PBR maps.
+   if(hostDetail67==0){
+    float fade71=1.-smoothstep(.004,.018,footprint);
+    float mottled71=noise3(p*vec3(45.,60.,38.));
+    float pale71=smoothstep(.39,.70,mottled71)*(1.-hostWet)*(1.-cloth66);
+    float vein71=smoothstep(.58,.81,noise3(p*vec3(81.,30.,74.)))*(1.-cloth66);
+    b.rgb=mix(b.rgb,b.rgb*vec3(1.19,1.14,1.12)+vec3(.017,.012,.011),pale71*fade71*.70);
+    b.rgb*=mix(vec3(1.),vec3(.80,.69,.77),vein71*fade71*.32);
+    vec3 worn71=mix(vec3(.027,.024,.020),vec3(.075,.066,.053),mottled71);
+    b.rgb=mix(b.rgb,b.rgb*1.14+worn71*.21,cloth66*fade71*.70);
+   }
+   // Desaturated denim/cotton, retaining local stains`);
+ r('else if(!forced&&perfV28.level>=2)level=Math.max(level,1);', "else if(mode==='lab'||scare||(!self70&&d<2.8&&perfV28.level<4))level=0;else if(!forced&&perfV28.level>=2)level=Math.max(level,1);");
+ r("o.motion?.[0]>=3?(/L[2-3]$/.test(o.k)?2:/L1$/.test(o.k)?1:0)", "(o.motion?.[0]>=3||mode==='lab'&&o.motion?.[0]>0)?(/L[2-3]$/.test(o.k)?2:/L1$/.test(o.k)?1:0)");
+ r("'HOST V70 · F8 PROFILER'","'HOST V71 · F8 PROFILER'");
+ return src;
 }
