@@ -1,205 +1,189 @@
 'use strict';
-// Offline and co-op share the same perception, navigation goals and finite memories.
-const huntProfile75=[
- [12,4,.82,.47,.42],
- [16,8.5,1,.70,.62],
- [19,12,1.08,.62,.53],
- [22,16,1.16,.67,.51],
- [25,19,1.22,.77,.70]
+// V80 perception, bounded route learning and capsule-aware navigation shared by all AI modes.
+const PROFILE80=[
+ [12,4,.82,.72,.64,19,.14],
+ [17,8,1,.80,.76,16,.12],
+ [20,11,1.08,.83,.79,14,.11],
+ [23,15,1.15,.88,.83,12,.10],
+ [26,18,1.22,.92,.88,10,.10]
 ];
-function sound51(h,f,x,y,type){
+const HUNT_SPEED80=[2,2.65,2.85,3.05,4.25],HUNT_RANGE80=[.85,1.05,1.3,1.7,2],HUNT_WIND80=[.5,.35,.43,.30,.26];
+function dx80(w,r,x,a){return r.complex?x-a:w.delta(x,a,r.size)}
+function distance80(w,r,a,b){return Math.hypot(dx80(w,r,a.x,b.x),a.y-b.y)}
+function sound51(h,f,x,y,type,to){
  if(!h||h.f!==f||h.stun===Infinity)return;
- const events=h.noises51??=[];
- if(events.length>=10)events.shift();
- events.push({f,x,y,type,radius:{run:14,door:12,cab:10,crate:22}[type]});
+ const radius={step:5.3,run:14,door:12,cab:10,crate:22,lift:19}[type];if(!radius)return;
+ const events=h.noises51??=[];if(events.length>=12)events.shift();
+ events.push({f,x,y,type,radius,to});
 }
 function hearing51(r,h,q,w,gain=1){
- const dx=w.delta(q.x,h.x,r.size),dy=q.y-h.y,d=Math.hypot(dx,dy),radius=q.radius*gain;
+ const dx=dx80(w,r,q.x,h.x),dy=q.y-h.y,d=Math.hypot(dx,dy),radius=q.radius*gain;
  if(d>radius||q.f!==h.f)return 0;
  let strength=radius,last=0;
- for(let u=.18;u<d;u+=.28){
-  const x=w.wrap(h.x+dx*u/d,r.size),y=h.y+dy*u/d;
-  const cell=r.grid[Math.floor(y)]?.[Math.floor(x)];
-  const material=cell===4?4:cell===1?1:0;
+ for(let u=.18;u<d;u+=.3){
+  const x=w.wrap(h.x+dx*u/d,r.size),y=h.y+dy*u/d,cell=r.grid[Math.floor(y)]?.[Math.floor(x)],material=cell===4?4:cell===1||cell===3?1:0;
   if(material&&material!==last)strength*=material===4?.62:.36;
   last=material;
  }
  if(strength===radius&&!w.clearLine(h.f,h.x,h.y,q.x,q.y))strength*=.54;
  return Math.max(0,strength-d);
 }
-function hunt51(h,st,w,targets,dt,dark){
- const f=h.f,r=w.rings[f],n=r.size,[sight,memory,ear,patrol,search]=huntProfile75[st];
- if(h.brain51?.floor!==f)h.brain51={floor:f,time:0,next:0,stage:st,routes:new Map(),patrol:0};
- const b=h.brain51,t=b.time+=dt;
- if(t<b.next&&st===b.stage)return b.plan;
- if(st!==b.stage){b.tactic=null;b.tacticUsed=false;b.rushUntil=0;b.rushCD=0;b.chargeUntil=0;b.chargeCD=0;b.way=null;b.arrived=0;}
- b.stage=st;b.next=t+.10;
- const dx=x=>w.delta(x,h.x,n),distance=q=>Math.hypot(dx(q.x),q.y-h.y);
- const between=(a,q)=>Math.hypot(w.delta(q.x,a.x,n),q.y-a.y);
- const id=q=>q.id??'local';
- const chase=s=>s==='pursue'||s==='charge'||s==='stalk'||s==='rush'||s==='predict'||s==='cutoff';
- let seen=null,d=Infinity,heard=null,loud=0,bestScore=Infinity;
- function point(x,y){
-  x=r.complex?Math.min(n-1.1,Math.max(1.1,x)):w.wrap(x,n);
-  y=Math.max(.55,Math.min(12.45,y));
-  return w.solid(f,x,y,true)?null:{x,y};
- }
- function line(a,q){return w.clearLine(f,a.x,a.y,q.x,q.y)}
- function reachable(q){return q&&line(h,q)}
- function plan(state,goal,pace,scan=0,cue=''){
-  if(b.plan?.state!==state&&!(chase(b.plan?.state)&&chase(state)&&seen)){h.pathCD=0;h.repath=0}
-  if(!goal)goal={x:h.x,y:h.y};
-  if(cue&&t>=(b.cueAt||0)){h.cue51=cue;h.seq51=(h.seq51||0)+1;b.cueAt=t+2.1}
+function validPrey80(q,f){return q&&q.f===f&&q.life>0&&!q.hidden&&!q.cab&&!q.lift&&!q.escaped&&!q.out&&!q.down59&&!q.wake&&!q.respawn}
+function hunt51(h,stage,w,targets,dt,dark){
+ const st=Math.max(0,Math.min(4,stage|0)),f=h.f,r=w.rings[f],n=r.size,[sight,retention,ear,patrol,search,roam,interval]=PROFILE80[st];
+ const b=h.brain51??={floor:f,time:0,next:0,stage:st,routes:new Map(),observed:new Map(),visits:Array(w.rings.length).fill(-100),idle:0};
+ b.time+=Math.min(30,Math.max(0,dt));const t=b.time;
+ if(b.floor!==f){b.floor=f;b.next=0;b.memory=b.last=b.tactic=b.way=b.travel=null;b.idle=t;b.visits[f]=t;b.focus=null;h.nav80=null}
+ if(st!==b.stage){b.stage=st;b.next=0;b.tactic=b.way=null;b.chargeAt=b.rushAt=0;b.idle=t}
+ if(b.plan&&t<b.next&&(!b.plan.target||targets.includes(b.plan.target)&&validPrey80(b.plan.target,f)))return b.plan;
+ b.visits[f]=Math.max(b.visits[f]??-100,t-.01);b.next=t+interval;
+ const distance=q=>distance80(w,r,h,q),between=(a,q)=>distance80(w,r,a,q),dx=x=>dx80(w,r,x,h.x),id=q=>q.id??'local';
+ const line=(a,q)=>w.clearLine(f,a.x,a.y,q.x,q.y);
+ function point(x,y,avoid=false){x=r.complex?Math.max(.5,Math.min(n-.5,x)):w.wrap(x,n);y=Math.max(.45,Math.min(12.55,y));const q={x,y};return w.solid(f,x,y,true)||avoid&&b.bad?.until>t&&between(b.bad,q)<1.1?null:q}
+ let seen=null,d=Infinity,heard=null,loud=0,score=Infinity;
+ function plan(state,goal,pace,scan=0,cue='',toFloor=null){
+  if(b.plan?.state!==state||b.plan?.toFloor!==toFloor){h.pathCD=0;h.repath=0}
+  if(cue&&t>=(b.cueAt||0)){h.cue51=cue;h.seq51=(h.seq51||0)+1;b.cueAt=t+2.4}
   h.scan51=scan;h.state51=state;
-  return b.plan={state,goal,pace,target:seen,scan};
+  return b.plan={state,goal:goal||{x:h.x,y:h.y},pace,target:seen,scan,toFloor};
  }
- function learn(old,key,seen,vx,vy){
-  if(!old||old.key===key)return;
-  let row=b.routes.get(old.key);
-  if(!row){if(b.routes.size>=48)b.routes.delete(b.routes.keys().next().value);b.routes.set(old.key,row=new Map())}
-  if(!row.has(key)&&row.size>=4)row.delete(row.keys().next().value);
-  const e=row.get(key),next=point(seen.x+vx*.24,seen.y+vy*.24)||{x:seen.x,y:seen.y};
-  row.set(key,{x:next.x,y:next.y,count:Math.min(8,(e?.count||0)+1)});
+ function learn(old,q){
+  if(!old||old.key===q.key||old.f!==f||t-old.time>.55)return;
+  let row=b.routes.get(old.key);if(!row){if(b.routes.size>=64)b.routes.delete(b.routes.keys().next().value);b.routes.set(old.key,row=new Map())}
+  if(!row.has(q.key)&&row.size>=4)row.delete(row.keys().next().value);
+  const e=row.get(q.key);row.set(q.key,{x:q.x,y:q.y,count:Math.min(8,(e?.count||0)+1),time:t});
  }
- function leadPoint(l,meters){
-  const speed=Math.hypot(l.vx,l.vy);
-  if(speed<.25)return null;
-  for(const scale of [1,.55]){
-   const q=point(l.x+l.vx/speed*meters*scale,l.y+l.vy/speed*meters*scale);
-   if(q&&line(l,q))return q;
-  }
-  return null;
- }
- function learnedExit(l){
-  const row=b.routes.get(l.key),speed=Math.hypot(l.vx,l.vy);let best=null,score=-Infinity;
-  for(const e of row?.values()||[]){
-   const q=point(e.x,e.y);if(!q||e.count<2||between(l,q)>6||!line(l,q)||!reachable(q))continue;
-   const advance=speed>.25?(w.delta(q.x,l.x,n)*l.vx+(q.y-l.y)*l.vy)/speed:0;
-   if(speed>.25&&advance<.35)continue;
-   const s=e.count+advance*.35-distance(q)*.12;
-   if(s>score){score=s;best=q}
-  }
+ function lead(q,meters){const v=Math.hypot(q.vx,q.vy);if(v<.3)return null;for(const k of [1,.65,.35]){const p=point(q.x+q.vx/v*meters*k,q.y+q.vy/v*meters*k,true);if(p&&line(q,p)&&line(h,p)&&distance(p)>1.1)return p}return null}
+ function learned(q,ahead=true){let best=null,rank=-Infinity;const v=Math.hypot(q.vx,q.vy);for(const e of b.routes.get(q.key)?.values()||[]){if(e.count<2||t-e.time>180||between(q,e)>7)continue;const p=point(e.x,e.y,true);if(!p||!line(q,p)||!line(h,p))continue;const adv=v>.3?(dx80(w,r,p.x,q.x)*q.vx+(p.y-q.y)*q.vy)/v:0;if(ahead&&adv<.4)continue;const rank2=e.count+adv*.5-distance(p)*.12;if(rank2>rank){best=p;rank=rank2}}return best}
+ function intercept(q){
+  const speed=Math.hypot(q.vx,q.vy);if(speed<.4)return null;
+  const vx=q.vx/speed,vy=q.vy/speed;let best=null,bestCost=Infinity;
+  const test=(p,bonus=0)=>{if(!p||!line(q,p)||!line(h,p))return;const x=dx80(w,r,p.x,q.x),y=p.y-q.y,forward=x*vx+y*vy,cross=Math.abs(x*vy-y*vx);if(forward<.65||forward>6||cross>1.4)return;const arrival=distance(p)/(HUNT_SPEED80[st]*1.06),prey=forward/Math.max(.8,speed);if(arrival>prey+1.15)return;const cost=Math.abs(arrival-prey)*.75+cross*.35-forward*.13-bonus;if(cost<bestCost){bestCost=cost;best=p}};
+  test(learned(q),.65);
+  for(const m of [1.4,2.6,4.1,5.2])test(lead(q,m));
+  for(const a of r.rooms||[]){if(a.sealed79||Math.abs(dx80(w,r,a.doorX+.5,q.x))>6||Math.abs(a.doorY+.5-q.y)>4)continue;test(point(a.doorX+.5,a.doorY+.5,true),.28)}
   return best;
  }
- function ambushPoint(l){
-  const lead=leadPoint(l,st===2?1.8:st===3?2.6:3.5);
-  if(st===2)return reachable(lead)?lead:null;
-  const exit=lead||point(l.x,l.y);
-  if(!exit)return null;
-  const vx=Math.hypot(l.vx,l.vy)>.25?l.vx:dx(l.x),vy=Math.hypot(l.vx,l.vy)>.25?l.vy:l.y-h.y;
-  const speed=Math.hypot(vx,vy)||1,sx=-vy/speed,sy=vx/speed;
-  // Bounded, observable alternatives around the last known position or its exit.
-  let best=reachable(exit)?exit:null,score=best?-distance(best)*.16:-Infinity;
-  function offer(q){
-   if(!q||distance(q)<.45||between(q,l)>5.5||!(reachable(q)||line(h,l)&&line(l,q)))return;
-   const cover=line(l,q)?0:1.5,s=cover-distance(q)*.16;
-   if(s>score){score=s;best=q}
-  }
-  for(const side of [-1,1])offer(point(exit.x+sx*1.55*side,exit.y+sy*1.55*side));
-  // If the player rounded a corner, a nearby doorway is useful even with no velocity estimate.
-  for(const room of r.rooms||[]){
-   if(!Number.isFinite(room.doorX)||!Number.isFinite(room.doorY)||Math.abs(w.delta(room.doorX+.5,l.x,n))>3.5||Math.abs(room.doorY+.5-l.y)>3)continue;
-   for(const y of [-.75,.75])offer(point(room.doorX+.5,room.doorY+.5+y));
-  }
-  if(st===4){const q=learnedExit(l);if(q&&distance(q)>1)best=q}
-  return best;
+ function ambush(q){
+  const p=st>=3?learned(q,false):null;if(p&&distance(p)>.65)return p;
+  const ahead=lead(q,st===2?1.7:2.8);if(ahead)return ahead;
+  let best=null,cost=Infinity;
+  for(const a of r.rooms||[]){if(a.sealed79||Math.abs(dx80(w,r,a.doorX+.5,q.x))>3.8||Math.abs(a.doorY+.5-q.y)>2.8)continue;for(const off of [-.9,.9]){const p=point(a.doorX+.5,a.doorY+.5+off,true);if(!p||!line(h,p)||distance(p)<.45)continue;const rank=between(q,p)+distance(p)*.22;if(rank<cost){best=p;cost=rank}}}
+  return best||point(q.x,q.y,true);
  }
- for(const q of h.noises51||[]){
-  const level=hearing51(r,h,q,w,ear);
-  if(level>loud){loud=level;heard=q}
- }
- h.noises51=[];
+ for(const q of h.noises51||[]){const v=hearing51(r,h,q,w,ear);if(v>loud){loud=v;heard=q}}h.noises51=[];
  for(const q of targets){
-  if(q.f!==f||q.hidden||q.cab||q.lift||q.escaped||q.out||q.life<=0)continue;
-  const range=distance(q);
-  if(range>32)continue;
-  const score=range*(st>=1&&b.last?.id===id(q)&&t-b.last.time<.8?.83:1);
-  if(score>=bestScore)continue;
-  const bearing=Math.atan2(q.y-h.y,dx(q.x))-(h.heading??h.a??0);
-  const beam=q.light51&&Math.cos(Math.atan2(h.y-q.y,-dx(q.x))-(q.a||0))>.75;
-  const brightness=dark?.21:.72+.28*Math.cos(q.x*Math.PI/2.5)**2;
-  const reach=sight*brightness*(q.low51?.68:1)+(beam?13:q.light51?5:0);
-  if(range>reach||range>2.2&&Math.cos(bearing)<.31-.13*st)continue;
-  if(line(h,q)){seen=q;d=range;bestScore=score}
+  if(!validPrey80(q,f))continue;const range=distance(q);if(range>34)continue;
+  const bearing=Math.atan2(q.y-h.y,dx(q.x))-(h.heading??h.a??0),beam=q.light51&&Math.cos(Math.atan2(h.y-q.y,-dx(q.x))-(q.a??q.heading??0))>.75;
+  const brightness=dark?(st>=3?.42:.28):.78+.22*Math.cos(q.x*Math.PI/2.5)**2,reach=sight*brightness*(q.low51?.64:1)+(beam?12:q.light51?4:0);
+  if(range>reach||range>2.1&&Math.cos(bearing)<.33-st*.14||!line(h,q))continue;
+  const old=b.observed.get(id(q)),speed=old&&t-old.time<.6?between(q,old)/Math.max(.05,t-old.time):0;
+  const v=range*(b.focus===id(q)?.73:1)*(st===4&&speed<1?.91:1);
+  if(v<score){seen=q;d=range;score=v}
  }
  if(seen){
-  const old=b.last,who=id(seen),same=old&&old.id===who,continuous=same&&t-old.time<.5;
-  const lag=continuous?Math.max(.05,t-old.time):1;
-  let vx=continuous?w.delta(seen.x,old.x,n)/lag:0,vy=continuous?(seen.y-old.y)/lag:0;
-  // Teleports and deck transitions are not clues about player movement.
-  if(Math.hypot(vx,vy)>8)vx=vy=0;
-  else if(continuous){vx=.65*vx+.35*old.vx;vy=.65*vy+.35*old.vy}
-  const speed=Math.hypot(vx,vy),key=who+':'+Math.floor(seen.x/4)+':'+Math.floor(seen.y/3);
-  if(st>=2&&continuous&&speed>.25)learn(old,key,seen,vx,vy);
-  const observed=b.last={id:who,x:seen.x,y:seen.y,time:t,key,vx,vy};
-  b.memory={x:seen.x,y:seen.y,until:t+memory,kind:'sight'};
-  b.arrived=0;b.retreat=null;b.tactic=null;b.tacticUsed=false;b.way=null;
-  // Visible prey is always pursued; no scheduled pauses or involuntary crouch.
-  if(st===0)return plan('pursue',b.memory,.96+.045*Math.sin(t*1.35)+.018*Math.sin(t*3.1));
-  if(st===1){
-   const ready=d>3.2&&d<11;
-   if(ready&&t>=(b.chargeCD||0)){b.chargeUntil=t+1.35;b.chargeCD=t+4.8}
-   const charge=ready&&(h.dash>0||h.boost>0||t<(b.chargeUntil||0));
-   return plan(charge?'charge':'pursue',b.memory,h.dash>0||h.boost>0?1:charge?1.18:1);
-  }
-  if(st===2){
-   if(t>=(b.rushCD||0)&&(d<6.2||speed>2.5||same&&!continuous)){b.rushUntil=t+2.4;b.rushCD=t+4.2}
-   const rush=t<(b.rushUntil||0)||d<3.3;
-   return plan(rush?'rush':'stalk',b.memory,rush?1.09:d>6.5?.85:.96);
-  }
-  if(d>3.2&&speed>.25){
-   if(st===4){
-    const exit=learnedExit(observed);
-    if(exit&&distance(exit)>1.45)return plan('cutoff',exit,1.02);
-   }
-   const seconds=st===3?Math.min(.30,d*.045):Math.min(.85,d*.095);
-   const q=leadPoint(observed,Math.min(3.4,speed*seconds));
-   if(q&&distance(q)>1.45&&reachable(q))return plan('predict',q,1);
-  }
-  return plan('pursue',b.memory,1);
+  const who=id(seen),old=b.observed.get(who),continuous=old?.f===f&&t-old.time<.55,lag=continuous?Math.max(.05,t-old.time):1;
+  let vx=continuous?dx80(w,r,seen.x,old.x)/lag:0,vy=continuous?(seen.y-old.y)/lag:0;
+  if(Math.hypot(vx,vy)>8)vx=vy=0;else if(continuous){vx=vx*.7+old.vx*.3;vy=vy*.7+old.vy*.3}
+  const q={id:who,f,x:seen.x,y:seen.y,time:t,key:f+':'+who+':'+Math.floor(seen.x/4)+':'+Math.floor(seen.y/3),vx,vy};
+  if(st>=2&&continuous&&Math.hypot(vx,vy)>.28)learn(old,q);
+  if(!b.observed.has(who)&&b.observed.size>=8)b.observed.delete(b.observed.keys().next().value);
+  b.observed.set(who,q);b.last=q;b.focus=who;b.idle=t;b.way=b.tactic=b.travel=null;b.memory={x:q.x,y:q.y,kind:'sight',until:t+retention,search:0};b.arrived=0;b.retreat=null;
+  if(st===0)return plan('pursue',q,1);
+  if(st===1){if(d>3.1&&d<11&&t>=(b.chargeAt||0)){b.chargeAt=t+5;b.chargeEnd=t+1.25}const charge=d>2.8&&t<(b.chargeEnd||0);return plan(charge?'charge':'pursue',q,charge?(h.dash>0||h.boost>0?1:1.22):1)}
+  if(d<3.15)return plan('pursue',q,1.04);
+  if(st===2){const speed=Math.hypot(vx,vy);if((d<6.3||speed>2.5)&&t>=(b.rushAt||0)){b.rushAt=t+4.4;b.rushEnd=t+2.1}const rush=t<(b.rushEnd||0),p=rush?lead(q,Math.min(1.9,speed*.4)):null;return plan(rush?'pounce':'stalk',p||q,rush?1.12:.95)}
+  if(st===3){const learnedGoal=learned(q);if(learnedGoal&&distance(learnedGoal)>1.4)return plan('anticipate',learnedGoal,1.05);const p=lead(q,Math.min(2.7,Math.hypot(vx,vy)*.58));return plan(p?'predict':'pursue',p||q,1.02)}
+  const p=intercept(q)||lead(q,Math.min(3.3,Math.hypot(vx,vy)*.75));return plan(p?'cutoff':'pursue',p||q,1.07);
  }
- // A sound is a clue, never a live player coordinate. Higher stages retain recent sight.
- if(heard&&(!(st>=3&&b.memory?.kind==='sight'&&t-(b.last?.time??-100)<.85)||between(b.memory,heard)<3)){
-  b.memory={x:heard.x,y:heard.y,until:t+5+st,kind:heard.type};
-  b.retreat=null;b.arrived=0;b.tactic=null;b.tacticUsed=false;
+ // Noise and vision leave coordinates, not a reference to a hidden player.
+ if(heard&&(!(b.memory?.kind==='sight'&&t-(b.last?.time??-100)<.8)||between(b.memory,heard)<2.5||heard.type==='lift')){
+  b.memory={x:heard.x,y:heard.y,kind:heard.type,until:t+[5,7,8,10,11][st],search:0};b.idle=t;b.arrived=0;b.tactic=b.travel=b.way=null;
+  if(heard.type==='lift'&&Number.isInteger(heard.to)&&Math.abs(heard.to-f)===1&&w.rings[heard.to])b.travel={x:heard.x,y:6.5,to:heard.to,until:t+28};
  }
+ if(b.travel&&t<b.travel.until)return plan('transfer',b.travel,Math.max(.82,patrol),.12,'',b.travel.to);
+ b.travel=null;
  const mem=b.memory;
  if(mem&&t<mem.until){
-  const age=t-(b.last?.time??-100);
-  if(st>=2&&mem.kind==='sight'&&(age<4.5||b.tactic&&t<b.tactic.end)){
-   if(!b.tacticUsed){
-    b.tacticUsed=true;
-    const q=ambushPoint(b.last);
-    if(q&&distance(q)>.45)b.tactic={goal:q,end:t+Math.min(7,Math.max(2.6,distance(q)/1.65+(st===2?.25:1.05))),arrive:0};
-   }
-   const a=b.tactic;
-   if(a&&t<a.end){
-    if(distance(a.goal)>.75&&!a.arrive)return plan(st===2?'stalk':'flank',a.goal,st===2?.83:st===3?.92:1,.20);
-    a.arrive||=t;
-    // A short, intentional ambush is only possible after losing sight.
-    if(st>=3&&t-a.arrive<(st===3?.85:.55))return plan('ambush',a.goal,0,.40,'breath');
-   }
-   b.tactic=null;
+  if(st>=2&&mem.kind==='sight'&&b.last&&!mem.tacticDone){
+   if(!b.tactic){mem.tacticDone=true;const q=ambush(b.last);if(q)b.tactic={x:q.x,y:q.y,until:t+Math.min(6,Math.max(2,distance(q)/HUNT_SPEED80[st]+1.2)),arrive:0}}
   }
-  const goal=point(mem.x,mem.y)||point(mem.x,6.5);
-  if(b.retreat)return plan('withdraw',b.retreat,.68,.25);
-  if(!b.arrived&&goal&&distance(goal)>1.25)return plan('investigate',goal,st===0?.71:st===1?.96:.87,.24);
+  const a=b.tactic;if(a&&t<a.until){
+   if(distance(a)>.55&&!a.arrive)return plan(st===2?'ambush-approach':'flank',a,st===2?.91:1,.22);
+   a.arrive||=t;if(t-a.arrive<(st===2?.62:st===3?.72:.46))return plan('ambush',a,0,.32,'breath');
+  }
+  b.tactic=null;
+  const goal=point(mem.x,mem.y,true)||point(mem.x,6.5,true);
+  if(!b.arrived&&goal&&distance(goal)>.65)return plan('investigate',goal,st===0?.76:st===1?.94:.92,.16);
   b.arrived||=t;
-  const wait=t-b.arrived;
-  if(mem.kind==='door'&&st<2){
-   if(wait<1.1)return plan('door',mem,0,.42,'breath');
-   b.retreat=point(h.x+(dx(mem.x)>0?-5:5),6.5)||point(h.x+4,6.5);
-   return plan('withdraw',b.retreat,.64);
-  }
-  const interval=[2.1,1.5,1.7,1.5,1.2][st],k=Math.floor(wait/interval),a=k*2.4+.8,radius=st===0?1.2+k%2:1.8+k%3;
-  const around=point(mem.x+Math.cos(a)*radius,mem.y+Math.sin(a)*(st===0?1.1:1.65))||point(mem.x+Math.cos(a)*2,6.5)||goal;
-  return plan('search',around,search,.78,k===1?'scrape':'');
+  // A bounded moving sweep; there is no pause loop or live coordinates for concealed prey.
+  const k=Math.floor((t-b.arrived)/[1.6,1.3,1.2,1.1,.95][st])+(mem.search||0);
+  let q=null;for(let j=0;j<6&&!q;j++){const a=(k+j)*2.399+.7,rad=1.6+((k+j)%3)*1.2;q=point(mem.x+Math.cos(a)*rad,mem.y+Math.sin(a)*1.3,true);if(q&&distance(q)<.6)q=null}
+  return plan('search',q||point(h.x+(k%2?3:-3),6.5,true)||goal,search,.58,k===1?'scrape':'');
  }
- if(!b.way||distance(b.way)<1.2||t>b.patrol){
-  b.patrol=t+(st===0?5:7);
-  const side=Math.random()<.35?-1:1;
-  b.way=point(h.x+side*(6+Math.random()*9),st===0?5.5+Math.random()*2:6.5)||point(h.x-6,6.5);
+ b.memory=b.tactic=null;b.focus=null;
+ // No knowledge of other players' floors: investigate heard elevators or periodically sweep an adjacent deck.
+ if(t-b.idle>roam&&w.rings.length>1&&r.lifts?.length){
+  const choices=[f-1,f+1].filter(i=>w.rings[i]);choices.sort((a,c)=>(b.visits[a]??-100)-(b.visits[c]??-100));
+  const lift=r.lifts.slice().sort((a,c)=>distance({x:a,y:6.5})-distance({x:c,y:6.5}))[0];
+  if(choices.length&&Number.isFinite(lift)){b.travel={x:lift,y:6.5,to:choices[0],until:t+38};b.idle=t;return plan('transfer',b.travel,patrol,.12,'',choices[0])}
  }
- return plan('patrol',b.way,st===0?patrol+.055*Math.sin(t*1.3):patrol,.57);
+ if(!b.way||distance(b.way)<.65||t>(b.patrolUntil||0)||b.bad?.until>t&&between(b.bad,b.way)<1.1){
+  b.way=null;b.patrolUntil=t+7;const sign=Math.random()<.5?-1:1;
+  for(const off of [sign*(7+Math.random()*8),-sign*8,sign*4,-sign*4,sign*2]){const q=point(h.x+off,6.5,true);if(q&&distance(q)>1&&line(h,q)){b.way=q;break}}
+  if(!b.way)for(const off of [sign*7,-sign*7,sign*3,-sign*3]){const q=point(h.x+off,6.5,true);if(q&&distance(q)>1){b.way=q;break}}
+  b.way??=point(h.x,6.5,true);
+ }
+ return plan('patrol',b.way,patrol,.44);
 }
-if(typeof module==='object'&&module.exports)module.exports={sound51,hearing51,hunt51};
+// Continuous clearance uses exactly the actor's collision footprint. Cached route work is only needed near obstructions.
+function pass80(w,f,x,y){return !w.solid(f,x-.19,y-.19,true)&&!w.solid(f,x+.19,y-.19,true)&&!w.solid(f,x-.19,y+.19,true)&&!w.solid(f,x+.19,y+.19,true)}
+function segment80(w,f,a,b,maxStep=.28){const r=w.rings[f],dx=dx80(w,r,b.x,a.x),dy=b.y-a.y,d=Math.hypot(dx,dy),k=Math.max(1,Math.ceil(d/maxStep));for(let i=1;i<=k;i++){const x=a.x+dx*i/k,y=a.y+dy*i/k;if(!pass80(w,f,r.complex?x:w.wrap(x,r.size),y))return false}return true}
+function huntRoute80(h,w,goal){
+ const f=h.f,r=w.rings[f],n=r.size,H=r.grid.length,lim=n*H,from=Math.floor(h.y)*n+Math.floor(w.wrap(h.x,n)),to=Math.floor(goal.y)*n+Math.floor(w.wrap(goal.x,n));
+ if(from<0||from>=lim||to<0||to>=lim)return [];
+ const prev=new Int32Array(lim).fill(-1),walk=new Int8Array(lim),q=[from];prev[from]=from;
+ const at=k=>({x:k%n+.5,y:Math.floor(k/n)+.5});
+ let best=from,rank=distance80(w,r,h,goal);
+ for(let i=0;i<q.length;i++){
+  const k=q[i],p=k===from?h:at(k),d=distance80(w,r,p,goal);if(d<rank){rank=d;best=k}
+  if(k===to){best=k;break}
+  const x=k%n,y=Math.floor(k/n);
+  for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+   const xx=r.complex?x+dx:w.wrap(x+dx,n),yy=y+dy;if(xx<0||xx>=n||yy<0||yy>=H)continue;
+   const next=yy*n+xx;if(prev[next]>=0)continue;const v=at(next);
+   if(!walk[next])walk[next]=pass80(w,f,v.x,v.y)?1:-1;
+   if(walk[next]<0||!(k===from?segment80(w,f,p,v,.5):pass80(w,f,r.complex?(p.x+v.x)/2:w.wrap(p.x+dx80(w,r,v.x,p.x)*.5,n),(p.y+v.y)/2)))continue;
+   prev[next]=k;q.push(next)
+  }
+ }
+ const path=[];for(let k=best;k!==from;k=prev[k])path.push(at(k));path.reverse();
+ const last=path.at(-1)||h;if(distance80(w,r,last,goal)<9&&distance80(w,r,last,goal)>.10&&segment80(w,f,last,goal))path.push({x:goal.x,y:goal.y});
+ return path;
+}
+function huntWaypoint80(h,w,goal,dt){
+ if(!goal||!Number.isFinite(goal.x)||!Number.isFinite(goal.y))return null;
+ const r=w.rings[h.f],d=(a,b)=>distance80(w,r,a,b);
+ let nav=h.nav80;if(!nav||nav.f!==h.f)nav=h.nav80={f:h.f,time:0,next:0,path:[],goal:null,stuck:0};
+ nav.time+=dt;const t=nav.time;
+ if(nav.last&&nav.active){nav.stuck=d(h,nav.last)<Math.max(.001,dt*.14)?nav.stuck+dt:0}else nav.stuck=0;
+ nav.last={x:h.x,y:h.y};nav.active=false;
+ if(d(h,goal)<.12)return null;
+ if(nav.stuck>.5){nav.next=0;nav.path=[];nav.stuck=0}
+ if(!nav.goal||d(nav.goal,goal)>1.15||t>=nav.next){
+  nav.goal={x:goal.x,y:goal.y};const dx=dx80(w,r,goal.x,h.x),dy=goal.y-h.y,len=Math.hypot(dx,dy),a=Math.min(1,8/len);
+  const p={x:r.complex?h.x+dx*a:w.wrap(h.x+dx*a,r.size),y:h.y+dy*a};
+  if(segment80(w,h.f,h,p)){nav.path=[p];nav.next=t+.18}
+  else{nav.path=huntRoute80(h,w,goal);nav.next=t+.72}
+ }
+ while(nav.path.length&&d(h,nav.path[0])<.14)nav.path.shift();
+ if(!nav.path.length&&d(h,goal)>.14&&d(h,goal)<8&&segment80(w,h.f,h,goal))nav.path=[{x:goal.x,y:goal.y}];
+ if(!nav.path.length){
+  if(h.brain51&&d(h,goal)>.5){const b=h.brain51;b.bad={x:goal.x,y:goal.y,until:b.time+2.1};b.way=b.tactic=null;if(b.memory)b.memory.search=(b.memory.search||0)+1}
+  return null
+ }
+ // Shortcut only within the existing collision-safe route; no teleports or grid-center stops.
+ if(nav.path.length>1&&t>=(nav.smoothAt||0)){nav.smoothAt=t+.18;for(let i=Math.min(4,nav.path.length-1);i>0;i--)if(segment80(w,h.f,h,nav.path[i])){nav.path.splice(0,i);break}}
+ nav.active=true;return nav.path[0];
+}
+if(typeof module==='object'&&module.exports)module.exports={sound51,hearing51,hunt51,validPrey80,huntRoute80,huntWaypoint80,HUNT_SPEED80,HUNT_RANGE80,HUNT_WIND80,distance80,segment80};
