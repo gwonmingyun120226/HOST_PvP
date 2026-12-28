@@ -1,5 +1,5 @@
 const s=require('../src-v34/server.js'), assert=require('node:assert/strict'),r=s.create('pvp'),crew=Array.from({length:4},(_,i)=>s.join(r,'survivor','p'+i)),h=s.join(r,'hunter','enemy');
-const [a,b]=crew;
+const a=crew[0],b=crew.find(q=>q!==a&&!(q.job81&1));
 Object.assign(h,{f:0,x:14.7,y:6.5,a:0});
 Object.assign(a,{f:0,x:15.5,y:6.5,immune:0});
 Object.assign(b,{f:0,x:16,y:6.5});

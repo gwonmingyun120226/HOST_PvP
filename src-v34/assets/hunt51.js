@@ -10,11 +10,11 @@ const PROFILE80=[
 const HUNT_SPEED80=[2,2.65,2.85,3.05,4.25],HUNT_RANGE80=[.85,1.05,1.3,1.7,2],HUNT_WIND80=[.5,.35,.43,.30,.26];
 function dx80(w,r,x,a){return r.complex?x-a:w.delta(x,a,r.size)}
 function distance80(w,r,a,b){return Math.hypot(dx80(w,r,a.x,b.x),a.y-b.y)}
-function sound51(h,f,x,y,type,to){
+function sound51(h,f,x,y,type,to,gain=1){
  if(!h||h.f!==f||h.stun===Infinity)return;
  const radius={step:5.3,run:14,door:12,cab:10,crate:22,lift:19}[type];if(!radius)return;
  const events=h.noises51??=[];if(events.length>=12)events.shift();
- events.push({f,x,y,type,radius,to});
+ events.push({f,x,y,type,radius:radius*gain,to});
 }
 function hearing51(r,h,q,w,gain=1){
  const dx=dx80(w,r,q.x,h.x),dy=q.y-h.y,d=Math.hypot(dx,dy),radius=q.radius*gain;

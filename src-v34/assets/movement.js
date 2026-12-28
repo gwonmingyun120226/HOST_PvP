@@ -1,4 +1,17 @@
 'use strict';
+const MEDIC81=1,ENGINEER81=2,SCOUT81=4,DEFENDER81=8;
+function hasJob81(q,job){return !!((q?.job81||0)&job)}
+function assignJobs81(team,random=Math.random){
+ const roster=shuffle78(team.slice(),random),jobs=shuffle78([MEDIC81,ENGINEER81,SCOUT81,DEFENDER81],random);
+ if(!roster.length||roster.length>4)return;
+ for(const q of roster)q.job81=0;
+ for(let i=0;i<jobs.length;i++)roster[i%roster.length].job81|=jobs[i];
+}
+function medicalRate81(q){return hasJob81(q,MEDIC81)?1.6:1}
+function repairRate81(q){return hasJob81(q,ENGINEER81)?1.5:1}
+function footGain81(q){return hasJob81(q,SCOUT81)?.7:1}
+function stunTime81(q){return hasJob81(q,DEFENDER81)?7.5:5}
+if(typeof module==='object'&&module.exports)module.exports={MEDIC81,ENGINEER81,SCOUT81,DEFENDER81,hasJob81,assignJobs81,medicalRate81,repairRate81,footGain81,stunTime81};
 // Shared player locomotion: deterministic gravity, grounded jump, crouch-release hop.
 const HOP_GRAVITY_V34=9.81, HOP_RELEASE_V34=.20, HOP_BUFFER_V34=.14, HOP_COST_V34=12;
 function resetHopV34(p){p.vault58=0;p.jumpZ=0;p.slideHop=0;p.hopV34={vz:0,charge:false,crouch:false,release:0,request:0,boost:0,dx:0,dy:0};}
@@ -101,7 +114,7 @@ function medical59(team,w,dt,input,expired,revived){
    a.cool61=Math.max(0,(a.cool61||0)-dt);
    if(side&&side!==a.last61&&!a.cool61){a.last61=side;a.resist61++;a.cool61=.11}
    const helper=team.find(b=>b!==a&&valid(b)&&!b.down59&&!b.action59&&near(b,a)&&(input(b)?.aid||input(b)?.haul));
-   a.help61=helper?a.help61+dt:0;
+   a.help61=helper?a.help61+dt*medicalRate81(helper):0;
    const freed=a.resist61>=6||a.help61>=.65||h.stun>0||h.f!==a.f||h.lift;
    a.grip61=freed?0:Math.max(0,a.grip61-dt);h.hold61=a.grip61;
    if(!a.grip61){
@@ -143,7 +156,7 @@ function medical59(team,w,dt,input,expired,revived){
    busy.add(target);
    const slot=team.indexOf(target);
    if(kind!==a.action59||slot!==a.patient59)a.progress59=0;
-   a.patient59=slot;a.progress59=(a.progress59||0)+dt/(kind==='revive'?3.2:2.4);
+   a.patient59=slot;a.progress59=(a.progress59||0)+dt*medicalRate81(a)/(kind==='revive'?3.2:2.4);
    if(a.progress59>=1){
     if(kind==='self')a.used59=true;
     target.down59=target.drag59=0;target.life=kind==='revive'?1:2;
@@ -162,7 +175,7 @@ function public59(q){
  return {front61:q.front61||0,grip61:q.grip61||0,resist61:q.resist61||0,help61:q.help61||0,hold61:q.hold61||0,impact61:q.impact61||0,side61:q.side61||0,strike61:q.strike61||0,roar61:q.roar61||0,inj59:q.inj59||0,down59:q.down59||0,drag59:q.drag59||0,action59:q.action59||'',progress59:q.progress59||0,haul59:!!q.haul59,carried59:!!q.carried59,used59:!!q.used59};
 }
 
-if(typeof module==='object'&&module.exports)module.exports={liftLanding591,wound59,speed59,medical59,public59,resetHopV34,hopStateV34,hopEventV34,stepHopV34,stopHopBoostV34,HOP_COST_V34};
+if(typeof module==='object'&&module.exports)Object.assign(module.exports,{liftLanding591,wound59,speed59,medical59,public59,resetHopV34,hopStateV34,hopEventV34,stepHopV34,stopHopBoostV34,HOP_COST_V34});
 
 // V60 cooperative stations. Only the first A storage shutter is reinforced.
 function heavy60(r,a){return r.n==='A'&&a===r.rooms.find(t=>t.kind==='storage')&&!a.broken&&!a.released60}
@@ -187,7 +200,7 @@ function work60(w,team,dt,state,held,done){
  for(const key of Object.keys(state))if(!groups.has(key))delete state[key];
  for(const [key,list] of groups){
   const n=list.length;
-  const progress=n<2?0:(state[key]?.progress||0)+dt/(key==='door'?1.6:4);
+  const progress=n<2?0:(state[key]?.progress||0)+dt*list.reduce((sum,q)=>sum+repairRate81(q),0)/n/(key==='door'?1.6:4);
   state[key]={n,progress};
   if(progress>=1){
    if(key==='door'){
@@ -254,16 +267,16 @@ function tickOps78(s,w,team,t,dt,held,notify=()=>{}){
   const p=Math.floor((t-e.start)/12);
   if(p!==s.pulse){s.pulse=p;notify('scan',e,team)}
  }
- let n=0;
- for(const q of team)if(q.f===e.f&&held(q)&&readyOps78(q)&&nearOps78(e,w,q))n++;
- s.workers=n;s.progress=Math.max(0,s.progress+Math.min(.15,Math.max(0,dt))*(n?Math.min(2.4,1+(n-1)*.85)/5:-.28));
+ let n=0,bonus=0;
+ for(const q of team)if(q.f===e.f&&held(q)&&readyOps78(q)&&nearOps78(e,w,q)){n++;bonus+=repairRate81(q)-1}
+ s.workers=n;s.progress=Math.max(0,s.progress+Math.min(.15,Math.max(0,dt))*(n?Math.min(2.4,1+(n-1)*.85+bonus)/5:-.28));
  if(s.progress>=1){s.repaired++;s.i++;s.current=null;s.progress=s.workers=0;s.rewardUntil=t+20;
   for(const q of team)if(q.life>0&&!q.escaped&&Number.isFinite(q.stam))q.stam=Math.min(100,q.stam+20);
   notify('repaired',e,team);
  }
 }
 function viewOps78(s){return s?{e:s.current,progress:Math.min(100,Math.round(s.progress*100)),workers:s.workers,repaired:s.repaired,missed:s.missed,rewardUntil:s.rewardUntil,next:s.plan[s.i]?.warning??0}:null}
-function staminaOps78(e,t,f,run,dt){return (run?-(activeOps78(e,t,f,'cool')?25:20):(activeOps78(e,t,f,'cool')?7:13))*dt}
+function staminaOps78(e,t,f,run,dt,q){return (run?-(activeOps78(e,t,f,'cool')?25:20)*(hasJob81(q,SCOUT81)?.75:1):(activeOps78(e,t,f,'cool')?7:13))*dt}
 function speedOps78(e,t,f){return activeOps78(e,t,f,'cool')?.84:1}
 if(typeof module==='object'&&module.exports)Object.assign(module.exports,{rng78,loot78,createOps78,station78,activeOps78,scanOps78,nearOps78,readyOps78,tickOps78,viewOps78,staminaOps78,speedOps78});
 
