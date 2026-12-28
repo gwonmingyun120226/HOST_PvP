@@ -385,7 +385,7 @@ function patch(src,models){
  replace('vec3 fill52=b.rgb*(.09+.11*facing52)+vec3(.010,.014,.020)*(.5+1.4*(1.-facing52));', 'vec3 fill52=(b.rgb*(.09+.11*facing52)+vec3(.010,.014,.020)*(.5+1.4*(1.-facing52)))*hostAO65;');
  // Apply the existing filmic curve/fog after a restrained highlight shoulder; don't add a screen-wide pass.
  replace('col=pow(tone(col),vec3(1./2.2));', 'if(skinColor.a>.5&&capturePass==0)col=hostGrade65(col);col=pow(tone(col),vec3(1./2.2));');
- src=motionPatch74(referencePatch72(sculptPatch71(qualityPatch70(anatomyPatch69(materialPatch68(perfPatch67(src)))))));
+ src=lightingPatch76(motionPatch74(referencePatch72(sculptPatch71(qualityPatch70(anatomyPatch69(materialPatch68(perfPatch67(src))))))));
  return src+'\n'+runtime67+'\n'+decodeHost42+'\nvar hostMicro63Promise;\n'+hostTexture63+'\n'+hostContactBytes65+'\n'+loadHost42+'\nvar hostAnatomy69='+JSON.stringify(hostAnatomy69)+';\n'+applyHostAnatomy69+'\n'+sculptHost71+'\n'+hostSculptAsync71+'\n'+refitHost72+'\n'+hostReferencePixels72+'\nvar hostReference72='+JSON.stringify(hostReference72)+';\nvar hostRefFit72='+JSON.stringify(hostRefFit72)+';\nvar hostRefMask72='+JSON.stringify(hostRefMask72)+';\n';
 }
 module.exports={patch,decodeHost42,applyHostAnatomy69,sculptHost71,refitHost72};
@@ -1093,5 +1093,42 @@ function motionPatch74(src){
  // Keep the full leg geometry a little farther from the viewer; distant LODs remain enabled.
  r("const t=quality===2?[3.3,7.0,12.5]:[4.2,8.5,15.0]","const t=quality===2?[4.0,8.0,12.5]:[5.0,9.5,15.0]");
  r("'HOST V72 · F8 PROFILER'","'HOST V74 · F8 PROFILER'");
+ return src;
+}
+
+function lightingPatch76(src){
+ const r=(a,b)=>{if(!src.includes(a))throw Error('V76 missing '+a.slice(0,100));src=src.replace(a,()=>b);};
+ r('float flick=1.-blackout*.32;',`bool hostLit76=creatureMotion.x>0.&&capturePass==0&&creatureLightV381!=1;
+ float hostA76=1.,hostProbeSum76=0.,hostProbeWeight76=0.;
+ if(hostLit76){
+  float down76=smoothstep(.05,.88,-dot(hostGeo64,u));
+  vec3 restNormal76=cross(dFdx(bioPos),dFdy(bioPos));
+  restNormal76/=max(length(restNormal76),1e-8);
+  float side76=creatureMotion.x>=4.?bioPos.z:bioPos.x;
+  float normalSide76=creatureMotion.x>=4.?restNormal76.z:restNormal76.x;
+  float scale76=creatureMotion.x>=3.?(creatureMotion.x<4.?1.70:creatureMotion.x<5.?1.40:1.65):1.;
+  float inward76=smoothstep(.15,.85,-sign(side76)*normalSide76)*smoothstep(.02,.09,abs(side76)/scale76)*(1.-smoothstep(.24,.70,abs(side76)/scale76));
+  hostA76=clamp((1.-.69*down76)*(1.-.51*inward76)*mix(.52,1.,microAO),.15,1.);
+ }
+ float flick=1.-blackout*.32;`);
+ r('if(hostPBRActive)wetFilm=hostWet;','vec3 hostAmbient76=col;if(hostLit76)col=vec3(0.);if(hostPBRActive)wetFilm=hostWet;');
+ r('if(creatureMotion.x>0.&&blackout<.5&&skinColor.a<.5)circuitPower=mix(.80,1.,circuitPower);if(circuitPower<.01)continue;',`if(hostLit76){vec2 delta76=vec2(center-local.x,side-local.z);float w76=1./(.55+dot(delta76,delta76));hostProbeSum76+=w76*circuitPower;hostProbeWeight76+=w76;}
+ if(!hostLit76&&creatureMotion.x>0.&&blackout<.5&&skinColor.a<.5)circuitPower=mix(.80,1.,circuitPower);if(circuitPower<.01)continue;`);
+ r('if(hostTissue64>.015&&capturePass==0)col+=lightColor*att*hostScatter64','if(hostLit76)hostVis65*=mix(.52,1.,hostA76);if(hostTissue64>.015&&capturePass==0)col+=lightColor*att*hostScatter64');
+ r('hostAO65*(.035+.055*max(0.,dot(hostGeo64,uu)))','hostAO65*(.035+.055*max(0.,dot(hostGeo64,uu)))*(hostLit76?hostA76:1.)');
+ r('if(reflectOn==1&&capturePass==0&&blackout<.5&&giQualityV356>0){',`float hostProbe76=hostLit76?clamp(hostProbeSum76/max(.0001,hostProbeWeight76),0.,1.):1.;
+ float hostIndirect76=hostLit76?hostA76*mix(.08,1.,hostProbe76):1.;
+ if(hostLit76)col+=hostAmbient76*hostIndirect76;
+ if(reflectOn==1&&capturePass==0&&blackout<.5&&giQualityV356>0){`);
+ r('contact*probeFade*.32*mix(1.,.48,horrorLightV363)','contact*probeFade*.32*mix(1.,.48,horrorLightV363)*hostIndirect76');
+ r('vec3 env=pow(max(envSample,vec3(0.)),vec3(mix(3.6,2.65,metalSurfaceV364)));','vec3 env=pow(max(envSample,vec3(0.)),vec3(mix(3.6,2.65,metalSurfaceV364)))*(hostLit76?mix(.10,1.,hostProbe76)*sqrt(hostA76):1.);');
+ r('vec3(.012,.007,.004)*hostAO65','vec3(.012,.007,.004)*hostAO65*hostIndirect76');
+ r('b.rgb*(.068+.055*rim)*mix(1.,.25,horrorLightV363)','b.rgb*(.068+.055*rim)*mix(1.,.25,horrorLightV363)*(hostLit76?.22*hostIndirect76:1.)');
+ r('b.rgb*vec3(.092,.043,.024)*thin;','b.rgb*vec3(.092,.043,.024)*thin*(hostLit76?.30*hostIndirect76:1.);');
+ r('redPower*(.15+.85*redN);','redPower*(.15+.85*redN)*(hostLit76?mix(.28,1.,hostA76):1.);');
+ r('(.35+.65*redZone);vec3 redH','(.35+.65*redZone)*(hostLit76?.25*hostIndirect76:1.);vec3 redH');
+ r('if(!all(lessThan(abs(col),vec3(1e10))))col=b.rgb*.22;','if(!all(lessThan(abs(col),vec3(1e10))))col=b.rgb*(hostLit76?.003:.22);');
+ r('col=max(col,fill52*mix(.29,1.,near52));','if(!hostLit76)col=max(col,fill52*mix(.29,1.,near52));');
+ r("'HOST V74 · F8 PROFILER'","'HOST V76 · F8 PROFILER'");
  return src;
 }
