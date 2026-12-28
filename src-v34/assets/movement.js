@@ -266,3 +266,42 @@ function viewOps78(s){return s?{e:s.current,progress:Math.min(100,Math.round(s.p
 function staminaOps78(e,t,f,run,dt){return (run?-(activeOps78(e,t,f,'cool')?25:20):(activeOps78(e,t,f,'cool')?7:13))*dt}
 function speedOps78(e,t,f){return activeOps78(e,t,f,'cool')?.84:1}
 if(typeof module==='object'&&module.exports)Object.assign(module.exports,{rng78,loot78,createOps78,station78,activeOps78,scanOps78,nearOps78,readyOps78,tickOps78,viewOps78,staminaOps78,speedOps78});
+
+// V79: real two-key interlock chain; clearance is permanent and shared by the survivor team.
+const ACCESS_KEYS79=['maint79','research79'],ACCESS_NAMES79=['정비실 열쇠','연구동 암호키'],MATS79=['capsule','cure','stab','catalyst79'];
+function materials79(base,state){return state?MATS79:base}
+function accessKey79(id){return ACCESS_KEYS79.indexOf(id)}
+function setupAccess79(w,seed=Math.floor(Math.random()*4294967296)){
+ const rand=rng78(seed),pick=(f,ids)=>{
+  const r=w.rings[f],pool=ids.flatMap(i=>r.spots.filter(s=>s.r===r.rooms[i]&&s.kind==='drawer'&&!s.item&&(s.maxDrawers||3)>=1).map(s=>({f,i,s})));
+  return pool[Math.floor(rand()*pool.length)];
+ };
+ const a=pick(0,[2,13,16]),b=pick(2,[13,17,23]),c=pick(1,[2,15,20]);
+ if(!a||!b||!c)return null;
+ for(const [q,id] of [[a,ACCESS_KEYS79[0]],[b,ACCESS_KEYS79[1]],[c,'catalyst79']]){
+  q.s.item=id;q.s.itemSlot=Math.floor(rand()*Math.max(1,Math.min(3,q.s.maxDrawers||1)));
+ }
+ const state={keys:[false,false],opened:[false,false],gates:[{f:b.f,i:b.i},{f:c.f,i:c.i}],clue:{f:a.f,i:a.i}};
+ syncAccess79(w,state);
+ for(const g of state.gates){const r=w.rings[g.f],room=r.rooms[g.i];room.open=false;room.anim=0;r.grid[room.doorY][room.doorX]=3}
+ return state;
+}
+function syncAccess79(w,state){if(!state)return;state.gates.forEach((g,i)=>{const a=w.rings[g.f]?.rooms[g.i];if(a){a.access79=i+1;a.sealed79=!state.opened[i]}})}
+function takeAccess79(state,spot){
+ const i=accessKey79(spot?.item);if(!state||i<0)return -1;
+ state.keys[i]=true;spot.item=null;spot.searched=true;return i;
+}
+function openAccess79(state,ring,room){
+ const i=(room?.access79||0)-1;if(!state||i<0||!state.keys[i])return false;
+ state.opened[i]=true;room.sealed79=false;room.open=true;ring.grid[room.doorY][room.doorX]=0;return true;
+}
+function accessGoal79(w,state,team,bot){
+ if(!state)return null;
+ for(const [i,g] of state.gates.entries())if(state.keys[i]&&!state.opened[i]&&!team.some(q=>q!==bot&&ready60(q)&&!q.help59&&q.goal?.type==='security79'&&q.goal.i===i)){
+  const a=w.rings[g.f].rooms[g.i];return {type:'security79',i,f:g.f,x:a.doorX+.5,y:6.5,room:a}
+ }
+ return null;
+}
+// Verified slit centers are 0.73975, 0.77525, 0.81025, 0.84525 world units.
+function cabPeek79(c,a,pitch){if(c?.phase!=='inside'||!c.spot||!Number.isFinite(c.face))return null;const face=c.face,delta=((a-face+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI;return {x:c.spot.x,y:c.spot.y+Math.sin(face)*.075,height:.77525,yaw:face+Math.max(-.48,Math.min(.48,delta)),pitch:Math.max(-.075,Math.min(.075,pitch||0))}}
+if(typeof module==='object'&&module.exports)Object.assign(module.exports,{ACCESS_KEYS79,ACCESS_NAMES79,MATS79,materials79,accessKey79,setupAccess79,syncAccess79,takeAccess79,openAccess79,accessGoal79,cabPeek79});
