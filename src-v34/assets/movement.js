@@ -199,3 +199,70 @@ function work60(w,team,dt,state,held,done){
  }
 }
 if(typeof module==='object'&&module.exports)Object.assign(module.exports,{heavy60,ready60,station60,work60});
+
+// V78 match operations; deterministic, shared between local play and the authoritative room.
+function rng78(seed){let n=(seed>>>0)||0xa341316c;return ()=>{n^=n<<13;n^=n>>>17;n^=n<<5;return (n>>>0)/4294967296}}
+function shuffle78(a,random){for(let i=a.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function loot78(w,random){
+ // Only reuse proven, occupied storage locations. Preserve the vault's access dependency.
+ const tasks=[],defense=[];
+ for(const r of w.rings)for(const s of r.spots)if(s.item&&s.r?.kind!=='hall'){
+  if(['key','crowbar','pistol','hammer','capsule','cure','stab'].includes(s.item))tasks.push(s);
+  else if(['crossbow','tranq'].includes(s.item))defense.push(s);
+ }
+ for(const group of [tasks,defense]){
+  const ids=shuffle78(group.map(s=>s.item),random);
+  group.forEach((s,i)=>{s.item=ids[i];if(s.kind==='drawer'&&s.maxDrawers>1&&s.maxDrawers<=3)s.itemSlot=Math.floor(random()*s.maxDrawers)});
+ }
+}
+function station78(w,f,kind,random){
+ const r=w.rings[f],preferred=kind==='power'?['power','server','comms','control']:kind==='cool'?['cooling','cold','workshop','lab']:['control','comms','server','office'];
+ const rooms=shuffle78(r.rooms.filter(a=>a.kind!=='hall'&&preferred.includes(a.kind)),random);
+ const reach=new Set(),queue=[];
+ const pass=(x,y)=>[0,4].includes(r.grid[y]?.[x])&&(r.grid[y][x]===4||!w.solid(f,x+.5,y+.5,false));
+ const add=(x,y)=>{if(!r.complex)x=(x+r.size)%r.size;const k=y*r.size+x;if(x>=0&&x<r.size&&y>=0&&y<r.grid.length&&!reach.has(k)&&pass(x,y)){reach.add(k);queue.push([x,y])}};
+ for(const x of r.lifts)add(Math.floor(x),6);
+ for(let i=0;i<queue.length;i++){const [x,y]=queue[i];add(x-1,y);add(x+1,y);add(x,y-1);add(x,y+1)}
+ const clear=x=>reach.has(6*r.size+Math.floor(x))&&r.grid[6]?.[Math.floor(x)]===0&&!r.lifts.some(l=>w.dist(x,6.5,l,6.5,r.size)<2)&&[-.24,.24].every(dx=>[-.24,.24].every(dy=>!w.solid(f,x+dx,6.5+dy,false)));
+ for(const a of rooms)for(const off of [0,1,-1,2,-2,3,-3,4,-4,5,-5,6,-6]){const x=a.doorX+.5+off;if(x>1&&x<r.size-1&&clear(x))return {x,y:6.5,room:a.kind}}
+ for(let x=5.5;x<r.size-1;x++)if(clear(x))return {x,y:6.5,room:'corridor'};
+ return null;
+}
+function createOps78(w,seed=Math.floor(Math.random()*4294967296)){
+ const random=rng78(seed);loot78(w,random);
+ const floors=shuffle78([0,1,2,3],random),kinds=shuffle78(['power','cool','scan'],random),plan=[];
+ let warning=32+Math.floor(random()*9);
+ for(let i=0;i<5;i++){
+  const f=floors[i%4],kind=kinds[i%3],site=station78(w,f,kind,random),start=warning+14;
+  if(site)plan.push({id:i+1,f,kind,...site,warning,start,end:start+(kind==='power'?30:43)});
+  warning+=105+Math.floor(random()*12);
+ }
+ return {plan,i:0,current:null,progress:0,workers:0,repaired:0,missed:0,rewardUntil:0,started:false,pulse:-1};
+}
+function activeOps78(e,t,f,kind){return !!(e&&e.kind===kind&&e.f===f&&t>=e.start&&t<e.end)}
+function scanOps78(e,t,f){return activeOps78(e,t,f,'scan')&&(t-e.start)%12<3}
+function nearOps78(e,w,q){return !!(e&&q&&q.f===e.f&&w.dist(q.x,q.y,e.x,e.y,w.rings[e.f].size)<1.35&&w.clearLine(e.f,q.x,q.y,e.x,e.y))}
+function readyOps78(q){return ready60(q)&&!(q.stun>0)&&!(q.grip61>0)&&!(q.jumpZ>.12)&&!q.carried59}
+function tickOps78(s,w,team,t,dt,held,notify=()=>{}){
+ if(!s)return;
+ if(!s.current){const e=s.plan[s.i];if(!e||t<e.warning)return;s.current=e;s.progress=s.workers=0;s.started=false;s.pulse=-1;notify('warning',e,team)}
+ const e=s.current;
+ if(t>=e.end){s.missed++;s.i++;s.current=null;s.progress=s.workers=0;notify('missed',e,team);return}
+ if(t<e.start)return;
+ if(!s.started){s.started=true;notify('active',e,team)}
+ if(e.kind==='scan'&&scanOps78(e,t,e.f)){
+  const p=Math.floor((t-e.start)/12);
+  if(p!==s.pulse){s.pulse=p;notify('scan',e,team)}
+ }
+ let n=0;
+ for(const q of team)if(q.f===e.f&&held(q)&&readyOps78(q)&&nearOps78(e,w,q))n++;
+ s.workers=n;s.progress=Math.max(0,s.progress+Math.min(.15,Math.max(0,dt))*(n?Math.min(2.4,1+(n-1)*.85)/5:-.28));
+ if(s.progress>=1){s.repaired++;s.i++;s.current=null;s.progress=s.workers=0;s.rewardUntil=t+20;
+  for(const q of team)if(q.life>0&&!q.escaped&&Number.isFinite(q.stam))q.stam=Math.min(100,q.stam+20);
+  notify('repaired',e,team);
+ }
+}
+function viewOps78(s){return s?{e:s.current,progress:Math.min(100,Math.round(s.progress*100)),workers:s.workers,repaired:s.repaired,missed:s.missed,rewardUntil:s.rewardUntil,next:s.plan[s.i]?.warning??0}:null}
+function staminaOps78(e,t,f,run,dt){return (run?-(activeOps78(e,t,f,'cool')?25:20):(activeOps78(e,t,f,'cool')?7:13))*dt}
+function speedOps78(e,t,f){return activeOps78(e,t,f,'cool')?.84:1}
+if(typeof module==='object'&&module.exports)Object.assign(module.exports,{rng78,loot78,createOps78,station78,activeOps78,scanOps78,nearOps78,readyOps78,tickOps78,viewOps78,staminaOps78,speedOps78});
