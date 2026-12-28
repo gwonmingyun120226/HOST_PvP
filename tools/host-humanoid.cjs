@@ -386,7 +386,7 @@ function patch(src,models){
  // Apply the existing filmic curve/fog after a restrained highlight shoulder; don't add a screen-wide pass.
  replace('col=pow(tone(col),vec3(1./2.2));', 'if(skinColor.a>.5&&capturePass==0)col=hostGrade65(col);col=pow(tone(col),vec3(1./2.2));');
  src=lightingPatch76(motionPatch74(referencePatch72(sculptPatch71(qualityPatch70(anatomyPatch69(materialPatch68(perfPatch67(src))))))));
- return src+'\n'+runtime67+'\n'+decodeHost42+'\nvar hostMicro63Promise;\n'+hostTexture63+'\n'+hostContactBytes65+'\n'+loadHost42+'\nvar hostAnatomy69='+JSON.stringify(hostAnatomy69)+';\n'+applyHostAnatomy69+'\n'+sculptHost71+'\n'+hostSculptAsync71+'\n'+refitHost72+'\n'+hostReferencePixels72+'\nvar hostReference72='+JSON.stringify(hostReference72)+';\nvar hostRefFit72='+JSON.stringify(hostRefFit72)+';\nvar hostRefMask72='+JSON.stringify(hostRefMask72)+';\n';
+ return smoothPatch77(src+'\n'+runtime67+'\n'+decodeHost42+'\nvar hostMicro63Promise;\n'+hostTexture63+'\n'+hostContactBytes65+'\n'+loadHost42+'\nvar hostAnatomy69='+JSON.stringify(hostAnatomy69)+';\n'+applyHostAnatomy69+'\n'+sculptHost71+'\n'+hostSculptAsync71+'\n'+refitHost72+'\n'+hostReferencePixels72+'\nvar hostReference72='+JSON.stringify(hostReference72)+';\nvar hostRefFit72='+JSON.stringify(hostRefFit72)+';\nvar hostRefMask72='+JSON.stringify(hostRefMask72)+';\n');
 }
 module.exports={patch,decodeHost42,applyHostAnatomy69,sculptHost71,refitHost72};
 
@@ -1130,5 +1130,64 @@ function lightingPatch76(src){
  r('if(!all(lessThan(abs(col),vec3(1e10))))col=b.rgb*.22;','if(!all(lessThan(abs(col),vec3(1e10))))col=b.rgb*(hostLit76?.003:.22);');
  r('col=max(col,fill52*mix(.29,1.,near52));','if(!hostLit76)col=max(col,fill52*mix(.29,1.,near52));');
  r("'HOST V74 · F8 PROFILER'","'HOST V76 · F8 PROFILER'");
+ return src;
+}
+
+function smoothPatch77(src){
+ const r=(a,b)=>{if(!(typeof a==='string'?src.includes(a):a.test(src)))throw Error('V77 missing '+String(a).slice(0,100));src=src.replace(a,()=>b);};
+ r(/function perfStepV28\(s,raw,active,now\)\{[\s\S]*?\n\}(?=\nconst perfV28)/,`function perfStepV28(s,raw,active,now){
+ if(!Number.isFinite(raw)||raw<=0)return;raw=Math.min(raw,.25);
+ if(!active){s.slow=s.fast=0;s.active77=false;return;}
+ if(s.active77===false){s.ms=s.tailMs=16.67;s.late77=0;s.slow=s.fast=0;s.changed=now;s.active77=true;return;}
+ s.active77=true;const ms=raw*1000;
+ s.ms+=(ms-s.ms)*.13;s.tailMs=Math.max(ms,(s.tailMs||16.67)*.94);s.late77=(s.late77||0)*.88+(ms>20?.12:0);
+ const gpu=now-(s.gpuAt77||0)<2500?s.gpu67:null,cpu=(s.sim67||0)+(s.cpu67||0);
+ const slow=(s.ms>19.1&&s.late77>.17)||s.late77>.30||(gpu!=null&&gpu>16.3&&s.ms>15.);
+ const fast=s.ms<17.05&&s.late77<.025&&s.tailMs<24&&cpu<10.5&&(gpu==null||gpu<10.8);
+ if(slow){s.fast=0;s.slow+=raw;
+  if(s.slow>.26&&now-s.changed>(s.ms>32?400:850)&&s.level<4){s.level=Math.min(4,s.level+(s.ms>40?2:1));s.changed=now;s.retry77=now+28000;s.slow=0;}
+ }else if(fast){s.slow=0;s.fast+=raw;
+  if(s.fast>9&&now-s.changed>9000&&now>(s.retry77||0)&&s.level>(quality===2?1:0)){s.level--;s.changed=now;s.fast=0;}
+ }else{s.slow=s.fast=0;}
+ }`);
+ r('const scalesV28=[1,.88,.76,.64,.52]','const scalesV28=[1,.90,.79,.67,.54]');
+ r("let adaptive=quality===2?Math.max(.62,scalesV28[perfV28.level]):Math.max(.72,scalesV28[perfV28.level]);if(mode==='lab'&&stage>=2)adaptive=Math.max(adaptive,.80);","let adaptive=scalesV28[perfV28.level];");
+ r('Math.floor(innerWidth*ratio)),h=Math.max(2,Math.floor(innerHeight*ratio))','Math.floor(innerWidth*ratio/4)*4),h=Math.max(2,Math.floor(innerHeight*ratio/4)*4)');
+ r('const i1=(k,v)=>gl.uniform1i(U[k],v),f1=(k,v)=>gl.uniform1f(U[k],v),v3=(k,v)=>gl.uniform3fv(U[k],v);',`const scalar77=Object.create(null),vector77=Object.create(null);
+ const i1=(k,v)=>{if(scalar77[k]!==v){gl.uniform1i(U[k],v);scalar77[k]=v;}},
+ f1=(k,v)=>{if(scalar77[k]!==v){gl.uniform1f(U[k],v);scalar77[k]=v;}},
+ v3=(k,v)=>{let q=vector77[k];if(!q||q[0]!==v[0]||q[1]!==v[1]||q[2]!==v[2]){gl.uniform3fv(U[k],v);if(!q)vector77[k]=q=[0,0,0];q[0]=v[0];q[1]=v[1];q[2]=v[2];}};`);
+ r('gl.uniform1f(U.fade47,lastFade47)',"f1('fade47',lastFade47)");
+ r('gl.uniform1f(U.self61,1)',"f1('self61',1)");
+ r('gl.uniform1f(U.self61,0)',"f1('self61',0)");
+ r(/function bindMat67\(m\)\{[\s\S]*?\n\s*\}(?=\s*var poolGroups67)/,`const boundTex77=[-1,-1,-1,-1];
+ function tex77(unit,id,slot=unit){const tex=textures[id];if(boundTex77[slot]!==tex){gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,tex);boundTex77[slot]=tex;}}
+ function bindMat67(m){
+  i1('hasBase',m.tex>=0?1:0);if(m.tex>=0)tex77(0,m.tex);
+  i1('hasNorm',m.normal>=0?1:0);if(m.normal>=0)tex77(1,m.normal);
+  i1('hasEmit',m.etex>=0?1:0);if(m.etex>=0)tex77(2,m.etex);
+ }`);
+ r('gl.activeTexture(gl.TEXTURE13);gl.bindTexture(gl.TEXTURE_2D,textures[m.mrV412]);','tex77(13,m.mrV412,3);');
+ r('perfV28.frustum67=perfV28.occluded67=0;','perfV28.frustum67=perfV28.occluded67=0;boundTex77.fill(-1);');
+ r('if(profileTimer67===undefined&&perfV28.show)','if(profileTimer67===undefined)');
+ r('perfV28.frames%4===0||profilePending67.length>=3','perfV28.frames%6===0||profilePending67.length>=2');
+ r('profilePending67.length=0;perfV28.gpu67=null;','profilePending67.length=0;perfV28.gpu67=null;perfV28.gpuAt77=0;');
+ r('if(Number.isFinite(ms))perfV28.gpu67=perfV28.gpu67==null?ms:perfV28.gpu67*.8+ms*.2;','if(Number.isFinite(ms)){perfV28.gpu67=perfV28.gpu67==null||start-perfV28.gpuAt77>2500?ms:perfV28.gpu67*.75+ms*.25;perfV28.gpuAt77=start;}');
+ r('if(perfV28.show&&profilePending67.length<3&&perfV28.frames%12===0)','if(profilePending67.length<2&&perfV28.frames%(perfV28.show?12:18)===0)');
+ r(/else if\(\(o\.motion\?\.\[0\]>0\|\|o\.motion\?\.\[0\]===-55\)&&part\.count>61440\)\{[\s\S]*?\}else gl\.drawElements\(gl\.TRIANGLES,part\.count,part\.indexType\|\|gl\.UNSIGNED_INT,0\);/,'else gl.drawElements(gl.TRIANGLES,part.count,part.indexType||gl.UNSIGNED_INT,0);');
+ // Same light formula. Skip the flicker calculation when a circuit has no power or threat.
+ const a='float power=mix(1.,circuitV363(index,side),horrorLightV363);',b=a+'if(power<=0.||threatLightV385.z<=0.)return power;';
+ if(src.split(a).length!==3)throw Error('V77 fixture shaders');src=src.split(a).join(b);
+ const c='float nearThreat=threatLightV385.z*(1.-smoothstep(2.,12.,length(vec2(x,z)-threatLightV385.xy)));';
+ if(src.split(c).length!==3)throw Error('V77 local threat');src=src.split(c).join(c+'if(nearThreat<=0.)return power;');
+ // Keep V76 lighting of all moving infected independent of the adaptive background-light budget.
+ r('renderBudget67>=3&&!(tripoMaterialV412==1&&hostDetail67==0)','renderBudget67>=3&&creatureMotion.x<=0.');
+ r('vec2 ap=uv*vec2(86.,48.)','if(atmosphereStrength>0.){vec2 ap=uv*vec2(86.,48.)');
+ r('atmosphereStrength*smoothstep(.16,.65,dot(c,vec3(.299,.587,.114)))*.24;','atmosphereStrength*smoothstep(.16,.65,dot(c,vec3(.299,.587,.114)))*.24;}');
+ r('float film=fract(sin(dot(gl_FragCoord.xy+','if(lensStrengthV358>0.){float film=fract(sin(dot(gl_FragCoord.xy+');
+ r('))*lensStrengthV358;float gray=dot(c,vec3(.2126,.7152,.0722));','))*lensStrengthV358;}float gray=dot(c,vec3(.2126,.7152,.0722));');
+ r('const clock=performance.now();if(clock-(updateProbe.lastV34||0)<','const clock=performance.now();if(probeReady&&probeFloorV356===p.f&&perfV28.level>=2&&perfV28.tailMs>32)return;if(clock-(updateProbe.lastV34||0)<');
+ r("'HOST V76 · F8 PROFILER'","'HOST V77 · F8 PROFILER'");
+ r("'FPS (frame interval): '+(1000/Math.max(1,perfV28.ms)).toFixed(1)","'FPS (frame interval): '+(1000/Math.max(1,perfV28.ms)).toFixed(1)+' · target 60','Frame peak (decaying): '+perfV28.tailMs.toFixed(1)+' ms'");
  return src;
 }
