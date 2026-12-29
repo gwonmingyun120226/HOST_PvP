@@ -70,7 +70,7 @@ function wound59(q,enemy,stage,w){
  q.front61=rear?-1:1;q.impact61=.48;q.side61=Math.sin(Math.atan2(enemy.y-q.y,w.delta(enemy.x,q.x,w.rings[q.f].size))-(q.a??q.heading??0));
  enemy.strike61=.52;
  const collapse=q.life===1||stage===4;
- q.life=1;q.inj59=collapse?3:rear?2:1;
+ q.life=1;q.inj59=collapse?3:rear?2:1;q.stain82=Math.max(q.stain82||0,q.inj59);
  q.seat=null;q.progress59=0;q.action59='';q.haul59=false;q.carried59=false;
  if(collapse){
   q.grip61=2.5;q.resist61=q.help61=q.last61=0;q.captor61=enemy;enemy.hold61=2.5;
@@ -171,8 +171,53 @@ function medical59(team,w,dt,input,expired,revived){
   if(!b.down59){b.life=0;b.carried59=false;expired(b)}
  }
 }
+const BLOOD_TTL82=120,BLOOD_CAP82=80;
+function injuryVision82(q){
+ if(!q||q.life<=0||q.escaped||q.wake>0)return 0;
+ if(q.down59>0)return Math.min(.97,.64+.31*(1-Math.min(20,q.down59)/20)+(q.grip61>0?.05:0));
+ return q.inj59===1?.20:q.inj59===2?.43:q.inj59===3?.64:0;
+}
+function bodyStatus82(q){
+ if(!q||q.life<=0)return '사망';
+ return q.down59>0?'위급 · 구조 필요':q.inj59===1?'다리 부상 · 출혈':q.inj59===2?'상체 부상 · 출혈':q.inj59===3?'중상 · 출혈':'정상';
+}
+function bloodState82(){return {seq:0,marks:[]}}
+function trimBlood82(s,t){while(s.marks.length&&(s.marks.length>BLOOD_CAP82||t-s.marks[0][6]>BLOOD_TTL82))s.marks.shift()}
+function bloodMark82(s,w,f,x,y,angle,kind,t,size){
+ const r=w.rings[f];if(!r||!Number.isFinite(x+y+angle+t+size)||r.complex&&(x<.15||x>r.size-.15)||y<.15||y>12.85)return;
+ x=r.complex?x:w.wrap(x,r.size);if(w.solid(f,x,y,false))return;
+ const round=n=>Math.round(n*100)/100;
+ s.marks.push([++s.seq,f,round(x),round(y),round(angle),kind,round(t),round(size)]);trimBlood82(s,t);
+}
+function bloodHit82(s,w,q,h,t){
+ if(!q.inj59||q.life<=0)return;
+ const r=w.rings[q.f],a=Math.atan2(q.y-h.y,w.delta(q.x,h.x,r.size)),size=q.down59?.95:.60;
+ bloodMark82(s,w,q.f,q.x,q.y,a,2,t,size);
+ q.trace82={f:q.f,x:q.x,y:q.y,t,side:1,kind:2};
+}
+function tickBlood82(s,w,team,t){
+ trimBlood82(s,t);
+ for(const q of team){
+  if(!q.inj59||q.life<=0||q.out||q.escaped||q.hidden||q.cab||q.lift||q.wake>0||q.respawn>0||(q.jumpZ||0)>.09){q.trace82=null;continue}
+  const r=w.rings[q.f];if(!r)continue;
+  let last=q.trace82;if(!last||last.f!==q.f){q.trace82={f:q.f,x:q.x,y:q.y,t,side:1,kind:-1};continue}
+  const dx=w.delta(q.x,last.x,r.size),dy=q.y-last.y,d=Math.hypot(dx,dy),age=t-last.t,down=q.down59>0;
+  if(age<(down?.38:q.inj59===2?.48:.65))continue;
+  const moving=d>(down?.25:.52),pool=down&&!q.carried59&&!moving&&age>1.4&&last.kind!==3;
+  if(!moving&&!pool&&!(age>3.2&&last.kind!==0&&last.kind!==3))continue;
+  const a=moving?Math.atan2(dy,dx):(q.a??q.heading??0),side=-last.side,kind=down?(q.carried59?0:3):moving&&side>0?1:0;
+  const off=kind===1?.09*side:0,size=down?(q.carried59?.28:moving?Math.min(.85,.35+d*.27):.74):kind===1?.38:q.inj59===2?.25:.17;
+  bloodMark82(s,w,q.f,q.x-Math.sin(a)*off,q.y+Math.cos(a)*off,a,kind,t,size);
+  q.trace82={f:q.f,x:q.x,y:q.y,t,side,kind};
+ }
+}
+function viewBlood82(s,w,p,t){
+ if(!s||!p||!w.rings[p.f])return [];
+ const r=w.rings[p.f];return s.marks.filter(a=>a[1]===p.f&&t-a[6]<=BLOOD_TTL82&&w.dist(p.x,p.y,a[2],a[3],r.size)<19).slice(-28);
+}
+if(typeof module==='object'&&module.exports)Object.assign(module.exports,{BLOOD_TTL82,BLOOD_CAP82,injuryVision82,bodyStatus82,bloodState82,bloodMark82,bloodHit82,tickBlood82,viewBlood82});
 function public59(q){
- return {front61:q.front61||0,grip61:q.grip61||0,resist61:q.resist61||0,help61:q.help61||0,hold61:q.hold61||0,impact61:q.impact61||0,side61:q.side61||0,strike61:q.strike61||0,roar61:q.roar61||0,inj59:q.inj59||0,down59:q.down59||0,drag59:q.drag59||0,action59:q.action59||'',progress59:q.progress59||0,haul59:!!q.haul59,carried59:!!q.carried59,used59:!!q.used59};
+ return {stain82:q.stain82||0,front61:q.front61||0,grip61:q.grip61||0,resist61:q.resist61||0,help61:q.help61||0,hold61:q.hold61||0,impact61:q.impact61||0,side61:q.side61||0,strike61:q.strike61||0,roar61:q.roar61||0,inj59:q.inj59||0,down59:q.down59||0,drag59:q.drag59||0,action59:q.action59||'',progress59:q.progress59||0,haul59:!!q.haul59,carried59:!!q.carried59,used59:!!q.used59};
 }
 
 if(typeof module==='object'&&module.exports)Object.assign(module.exports,{liftLanding591,wound59,speed59,medical59,public59,resetHopV34,hopStateV34,hopEventV34,stepHopV34,stopHopBoostV34,HOP_COST_V34});
