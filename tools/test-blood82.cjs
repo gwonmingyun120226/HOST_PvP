@@ -22,3 +22,9 @@ assert(S.snapshot(r,q).blood82.length);assert(S.snapshot(r,hunter).blood82.lengt
 hunter.cd=q.immune=0;S.act(r,hunter,'e',0,null);assert(q.down59&&r.blood82.marks.length>=2);assert(M.injuryVision82(q)>.6);
 crew[1].f=1;assert(S.snapshot(r,crew[1]).blood82.every(a=>a[1]===1));
 S.rooms.delete(r.code);console.log('Authoritative online blood snapshots and down state OK');
+// The production packager applies the existing humanoid model patch, not the raw renderer.
+const {readFileSync}=require('node:fs'),{Script}=require('node:vm');
+const {patch}=require('./host-humanoid.cjs');
+const packaged=patch(readFileSync(require.resolve('../src-v34/assets/client-3.js'),'utf8'),[[1,'/demo1.glb',0,0,'/pbr1.webp','/micro.bin'],[2,'/demo2.glb',0,0,'/pbr2.webp','/micro.bin']]);
+new Script(packaged);assert(packaged.includes('survivorWound82')&&packaged.includes('injuryV82')&&packaged.includes('initLayersV357();if(!bloodMeshes82)initBlood82()'));
+console.log('Production humanoid patch and blood renderer compatibility OK');
