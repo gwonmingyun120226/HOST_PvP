@@ -273,15 +273,15 @@ function loot78(w,random){
   group.forEach((s,i)=>{s.item=ids[i];if(s.kind==='drawer'&&s.maxDrawers>1&&s.maxDrawers<=3)s.itemSlot=Math.floor(random()*s.maxDrawers)});
  }
 }
-function station78(w,f,kind,random){
- const r=w.rings[f],preferred=kind==='power'?['power','server','comms','control']:kind==='cool'?['cooling','cold','workshop','lab']:['control','comms','server','office'];
+function station78(w,f,kind,random,override=null,avoid=[]){
+ const r=w.rings[f],preferred=override||(kind==='power'?['power','server','comms','control']:kind==='cool'?['cooling','cold','workshop','lab']:['control','comms','server','office']);
  const rooms=shuffle78(r.rooms.filter(a=>a.kind!=='hall'&&preferred.includes(a.kind)),random);
  const reach=new Set(),queue=[];
  const pass=(x,y)=>[0,4].includes(r.grid[y]?.[x])&&(r.grid[y][x]===4||!w.solid(f,x+.5,y+.5,false));
  const add=(x,y)=>{if(!r.complex)x=(x+r.size)%r.size;const k=y*r.size+x;if(x>=0&&x<r.size&&y>=0&&y<r.grid.length&&!reach.has(k)&&pass(x,y)){reach.add(k);queue.push([x,y])}};
  for(const x of r.lifts)add(Math.floor(x),6);
  for(let i=0;i<queue.length;i++){const [x,y]=queue[i];add(x-1,y);add(x+1,y);add(x,y-1);add(x,y+1)}
- const clear=x=>reach.has(6*r.size+Math.floor(x))&&r.grid[6]?.[Math.floor(x)]===0&&!r.lifts.some(l=>w.dist(x,6.5,l,6.5,r.size)<2)&&[-.24,.24].every(dx=>[-.24,.24].every(dy=>!w.solid(f,x+dx,6.5+dy,false)));
+ const clear=x=>avoid.every(q=>q.f!==f||w.dist(x,6.5,q.x,q.y,r.size)>3.6)&&reach.has(6*r.size+Math.floor(x))&&r.grid[6]?.[Math.floor(x)]===0&&!r.lifts.some(l=>w.dist(x,6.5,l,6.5,r.size)<2)&&[-.24,.24].every(dx=>[-.24,.24].every(dy=>!w.solid(f,x+dx,6.5+dy,false)));
  for(const a of rooms)for(const off of [0,1,-1,2,-2,3,-3,4,-4,5,-5,6,-6]){const x=a.doorX+.5+off;if(x>1&&x<r.size-1&&clear(x))return {x,y:6.5,room:a.kind}}
  for(let x=5.5;x<r.size-1;x++)if(clear(x))return {x,y:6.5,room:'corridor'};
  return null;
@@ -422,3 +422,55 @@ function viewPuzzles83(list,q){
  return list.map(({i,console,log,value,clue,seen,done,lock,fail,answer})=>({i,console,log,value:Array.isArray(value)?value.slice():value,clue:seen?clue:null,seen,done,lock,fail,hint:seen&&hasJob81(q,ENGINEER81)?(i===0?'A 목표: '+((answer&1)?'ON':'OFF'):i===1?'첫 신호: '+PUZZLE_KEYS83[answer[0]]:'A 목표: '+answer[0]):null}));
 }
 if(typeof module==='object'&&module.exports)Object.assign(module.exports,{PUZZLE_NAMES83,PUZZLE_KEYS83,RELAY_MASK83,createPuzzles83,puzzlePass83,nearPuzzle83,puzzleAt83,equalPuzzle83,finishPuzzle83,actPuzzle83,viewPuzzles83});
+
+// V84 independent victory routes, identical local and authoritative simulation.
+const ROUTE_NAMES84={evac:'비상 구조',seal:'감염체 봉쇄',sacrifice:'격리 엔딩',evolution:'공생 엔딩',origin:'기원 엔딩'};
+const ROUTE_STEPS84={
+ evac:[[0,'통신 중계 복원',14,['comms','control']],[2,'비상 동력 연결',16,['power','workshop']],[3,'구조선 유도 신호',18,['comms','logistics']]],
+ seal:[[1,'격리용 검체 분석',12,['lab','specimen']],[2,'봉쇄 회로 충전',16,['power','cooling']],[2,'격리장 가동',5,['containment'],6]],
+ sacrifice:[[3,'외부 기록 송신',13,['comms']],[2,'독립 격리 전력',14,['power']],[2,'격리 프로토콜 확정',5,['containment'],6]],
+ evolution:[[1,'공생 파형 분석',12,['lab','specimen']],[1,'생체 신호 동조',15,['server']],[2,'숙주 공생 연결',5,['containment'],4]],
+ origin:[[0,'자기 교정 혈청 검증',11,['medbay','control']],[1,'이중 숙주 교정',14,['lab','surgery']]]
+};
+function createRoutes84(w,story=false,puzzles=null,seed=Math.floor(Math.random()*4294967296)){
+ const random=rng78(seed),used=(puzzles||[]).flatMap(e=>[e.console,e.log]),routes=[];
+ for(const id of story?['sacrifice','evolution','origin']:['evac','seal']){
+  const nodes=[];
+  for(const [f,name,seconds,rooms,range] of ROUTE_STEPS84[id]){
+   const site=station78(w,f,'scan',random,rooms,used);if(!site)return null;
+   const node={...site,f,name,seconds,range:range||0};nodes.push(node);used.push(node);
+  }
+  routes.push({id,nodes,step:0,work:0,workers:0,done:false,announced:false,block:''});
+ }
+ return routes;
+}
+function routeDone84(routes,id){return !!routes?.find(e=>e.id===id)?.done}
+function routeNode84(e){return e&&!e.done?e.nodes[e.step]:null}
+function routeBlock84(e,w,access,story,h){
+ const n=routeNode84(e);if(!n)return '';
+ if(e.id==='evac'&&e.step>=1&&!puzzlePass83(access,0))return '전력 위상 회로 인증 필요';
+ if(e.id==='seal'&&e.step>=1&&!puzzlePass83(access,1))return '격리 통신 인증 필요';
+ if(e.id==='origin'&&!['O1','O2','O3','O4'].every(id=>story?.records?.includes(id)))return '원본 기록 4개 필요';
+ if(n.range&&(!h||h.f!==n.f||h.lift||w.dist(h.x,h.y,n.x,n.y,w.rings[n.f].size)>n.range||!w.clearLine(n.f,h.x,h.y,n.x,n.y)))return '감염체를 '+n.range+'m 이내로 유인';
+ return '';
+}
+function tickRoutes84(routes,w,team,h,access,story,dt,held,notify=()=>{}){
+ if(!routes)return;
+ dt=Math.max(0,Math.min(.15,dt));
+ for(const e of routes){
+  const n=routeNode84(e);if(!n)continue;
+  e.block=routeBlock84(e,w,access,story,h);
+  const list=e.block?[]:team.filter(q=>q.role!=='hunter'&&readyOps78(q)&&held(q,e)&&nearPuzzle83(w,q,n));
+  e.workers=list.length;
+  if(list.length){
+   if(!e.announced){e.announced=true;notify('start',e,n,list)}
+   const rate=Math.min(2.5,1+(list.length-1)*.55+list.reduce((s,q)=>s+repairRate81(q)-1,0));
+   e.work+=dt*rate/n.seconds;
+  }else e.work=Math.max(0,e.work-dt*.12);
+  if(e.work>=1){e.step++;e.work=0;e.workers=0;e.announced=false;e.done=e.step===e.nodes.length;notify(e.done?'done':'step',e,n,list);}
+ }
+}
+function viewRoutes84(routes,hunter=false){
+ return routes?routes.map(e=>({id:e.id,step:e.step,total:e.nodes.length,done:e.done,progress:Math.min(100,Math.floor(e.work*100)),workers:e.workers,node:hunter?null:routeNode84(e),block:hunter?'':e.block})):null;
+}
+if(typeof module==='object'&&module.exports)Object.assign(module.exports,{ROUTE_NAMES84,ROUTE_STEPS84,createRoutes84,routeDone84,routeNode84,routeBlock84,tickRoutes84,viewRoutes84});

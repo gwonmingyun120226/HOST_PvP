@@ -1679,9 +1679,13 @@ function initBraid50(){
  gpu.tissue50=makeMesh(verts,faces,mat);
 }
 function puzzleGeometry83(){
- for(const [name,color] of [['puzzleplate83',[.065,.10,.12,1]],['puzzlelog83',[.64,.31,.96,1]],['puzzleconsole83',[.11,.85,1,1]]])gpu[name]=boxMesh(addMat(name,color,-1,name!=='puzzleplate83'));
+ for(const [name,color] of [['puzzleplate83',[.065,.10,.12,1]],['puzzlelog83',[.64,.31,.96,1]],['puzzleconsole83',[.11,.85,1,1]],['routebeacon84',[1,.49,.12,1]]])gpu[name]=boxMesh(addMat(name,color,-1,name!=='puzzleplate83'));
 }
 function puzzleObjects83(objects,ring){
+ for(const q of routeMarkers84())if(q.f===p.f&&dist(p.x,p.y,q.x,q.y,ring.size)<12){
+  const x=q.x,z=q.y-6.5,k='routebeacon84';objects.push({k:'puzzleplate83',x,z,y:.018,rot:0,sc:[.78,.028,.78]});
+  for(const s of [-1,1])objects.push({k,x:x+s*.3,z,y:.036,rot:.785,sc:[.06,.018,.23]},{k,x,z:z+s*.3,y:.036,rot:.785,sc:[.23,.018,.06]});
+ }
  if(mode==='hunter'||!enabledOps78()||p.life<=0)return;
  const state=net?.entered?netState?.puzzles83:puzzles83;
  for(const e of state||[])if(!e.done){const q=e.seen?e.console:e.log;if(q.f!==p.f||dist(p.x,p.y,q.x,q.y,ring.size)>12)continue;
