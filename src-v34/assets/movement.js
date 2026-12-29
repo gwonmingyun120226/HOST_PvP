@@ -350,12 +350,12 @@ function takeAccess79(state,spot){
  state.keys[i]=true;spot.item=null;spot.searched=true;return i;
 }
 function openAccess79(state,ring,room){
- const i=(room?.access79||0)-1;if(!state||i<0||!state.keys[i])return false;
+ const i=(room?.access79||0)-1;if(!state||i<0||!state.keys[i]||!puzzlePass83(state,i))return false;
  state.opened[i]=true;room.sealed79=false;room.open=true;ring.grid[room.doorY][room.doorX]=0;return true;
 }
 function accessGoal79(w,state,team,bot){
  if(!state)return null;
- for(const [i,g] of state.gates.entries())if(state.keys[i]&&!state.opened[i]&&!team.some(q=>q!==bot&&ready60(q)&&!q.help59&&q.goal?.type==='security79'&&q.goal.i===i)){
+ for(const [i,g] of state.gates.entries())if(state.keys[i]&&puzzlePass83(state,i)&&!state.opened[i]&&!team.some(q=>q!==bot&&ready60(q)&&!q.help59&&q.goal?.type==='security79'&&q.goal.i===i)){
   const a=w.rings[g.f].rooms[g.i];return {type:'security79',i,f:g.f,x:a.doorX+.5,y:6.5,room:a}
  }
  return null;
@@ -363,3 +363,62 @@ function accessGoal79(w,state,team,bot){
 // Verified slit centers are 0.73975, 0.77525, 0.81025, 0.84525 world units.
 function cabPeek79(c,a,pitch){if(c?.phase!=='inside'||!c.spot||!Number.isFinite(c.face))return null;const face=c.face,delta=((a-face+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI;return {x:c.spot.x,y:c.spot.y+Math.sin(face)*.075,height:.77525,yaw:face+Math.max(-.48,Math.min(.48,delta)),pitch:Math.max(-.075,Math.min(.075,pitch||0))}}
 if(typeof module==='object'&&module.exports)Object.assign(module.exports,{ACCESS_KEYS79,ACCESS_NAMES79,MATS79,materials79,accessKey79,setupAccess79,syncAccess79,takeAccess79,openAccess79,accessGoal79,cabPeek79});
+
+// V83 facility interlocks; hidden solutions stay in the room simulation.
+const PUZZLE_NAMES83=['전력 위상 회로','격리 통신 인증','백신 압력 교정'],PUZZLE_KEYS83=['A','B','C','D'],RELAY_MASK83=[3,6,12,8];
+function createPuzzles83(w,access,seed=Math.floor(Math.random()*4294967296)){
+ if(!access)return null;
+ const random=rng78(seed),used=[],site=(f,kind)=>{
+  for(let i=0;i<30;i++){const p=station78(w,f,kind,random);if(p&&used.every(q=>q.f!==f||w.dist(q.x,q.y,p.x,p.y,w.rings[f].size)>3)){const q={...p,f};used.push(q);return q}}
+  return null;
+ },n=max=>Math.floor(random()*max),out=[];
+ for(let i=0;i<3;i++){
+  const console=site([2,1,1][i],['power','scan','cool'][i]),log=site([0,3,2][i],['scan','power','scan'][i]);
+  if(!console||!log)return null;
+  let answer,value,clue;
+  if(i===0){
+   answer=n(16);value=answer^(1+n(15));const b=PUZZLE_KEYS83.map((_,j)=>(answer>>j)&1);
+   clue='A '+(b[0]?'통전':'차단')+' / '+[1,2,3].map(j=>PUZZLE_KEYS83[j]+'는 '+PUZZLE_KEYS83[j-1]+'와 '+(b[j]===b[j-1]?'같음':'반대')).join(' / ');
+  }else if(i===1){
+   const a=shuffle78([0,1,2,3],random);answer=a.concat([a[(a[0]+1)%4],a[(a[3]+2)%4]]);value=[];
+   const k=j=>PUZZLE_KEYS83[a[j]];
+   clue='첫 네 신호는 중복 없음. '+k(0)+'는 '+k(2)+'보다 앞 / '+k(1)+' 바로 뒤는 '+k(2)+' / '+k(3)+'는 '+k(1)+'보다 뒤. 5번째 = (첫 문자의 번호+1)%4 위치 신호, 6번째 = (넷째 문자의 번호+2)%4 위치 신호. A=0,B=1,C=2,D=3, 위치는 0부터.';
+  }else{
+   answer=Array.from({length:4},()=>n(5));value=answer.map(v=>(v+1+n(4))%5);
+   // Three sums and a diagonal anchor give exactly one integer solution.
+   clue='A+B='+ (answer[0]+answer[1])+' / B+C='+(answer[1]+answer[2])+' / C+D='+(answer[2]+answer[3])+' / A−B='+(answer[0]-answer[1])+' (각 0~4)';
+  }
+  out.push({i,console,log,answer,value,clue,seen:false,done:false,lock:0,fail:0});
+ }
+ access.passes83=[false,false,false];return out;
+}
+function puzzlePass83(access,i){return !access?.passes83||!!access.passes83[i]}
+function nearPuzzle83(w,q,site){return !!(q&&site&&q.f===site.f&&w.dist(q.x,q.y,site.x,site.y,w.rings[q.f].size)<1.75&&w.clearLine(q.f,q.x,q.y,site.x,site.y))}
+function puzzleAt83(w,list,q){if(!list)return null;for(const e of list)if(!e.done){if(!e.seen&&nearPuzzle83(w,q,e.log))return {e,log:true};if(nearPuzzle83(w,q,e.console))return {e,log:false}}return null}
+function equalPuzzle83(e){return e.i===0?e.value===e.answer:e.value.length===e.answer.length&&e.value.every((n,i)=>n===e.answer[i])}
+function finishPuzzle83(e,access){e.done=true;e.lock=0;access.passes83[e.i]=true}
+function actPuzzle83(list,access,w,q,t,cmd,index){
+ if(!readyOps78(q)||!Number.isInteger(index)||!list?.[index]||q.role==='hunter')return '';
+ const e=list[index];if(e.done)return '';
+ if(cmd==='read'){
+  if(!nearPuzzle83(w,q,e.log))return '';
+  if(e.seen)return 'known';e.seen=true;return 'read';
+ }
+ if(!nearPuzzle83(w,q,e.console))return '';
+ if(!e.seen)return 'need';if(t<e.lock)return 'locked';
+ if(cmd==='reset'){if(e.i===1)e.value=[];return 'change'}
+ if(cmd==='submit'){
+  if(e.i===1&&e.value.length!==6)return 'incomplete';
+  if(equalPuzzle83(e)){finishPuzzle83(e,access);return 'done'}
+  e.fail++;e.lock=t+(hasJob81(q,ENGINEER81)?7:12);if(e.i===1)e.value=[];return 'fail';
+ }
+ const j=['0','1','2','3'].indexOf(cmd);
+ if(j<0)return '';
+ if(e.i===0)e.value^=RELAY_MASK83[j];else if(e.i===1){if(e.value.length<6)e.value.push(j)}else e.value[j]=(e.value[j]+1)%5;
+ return 'change';
+}
+function viewPuzzles83(list,q){
+ if(!list||q?.role==='hunter')return null;
+ return list.map(({i,console,log,value,clue,seen,done,lock,fail,answer})=>({i,console,log,value:Array.isArray(value)?value.slice():value,clue:seen?clue:null,seen,done,lock,fail,hint:seen&&hasJob81(q,ENGINEER81)?(i===0?'A 목표: '+((answer&1)?'ON':'OFF'):i===1?'첫 신호: '+PUZZLE_KEYS83[answer[0]]:'A 목표: '+answer[0]):null}));
+}
+if(typeof module==='object'&&module.exports)Object.assign(module.exports,{PUZZLE_NAMES83,PUZZLE_KEYS83,RELAY_MASK83,createPuzzles83,puzzlePass83,nearPuzzle83,puzzleAt83,equalPuzzle83,finishPuzzle83,actPuzzle83,viewPuzzles83});
