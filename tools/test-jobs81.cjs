@@ -39,7 +39,7 @@ const e={id:1,f:0,kind:'cool',x:24.5,y:6.5,warning:0,start:1,end:60};
 function ops(job){const s={plan:[e],i:0,current:null,progress:0,workers:0,repaired:0,missed:0};const q={job81:job,f:0,x:e.x,y:e.y,life:2};for(let i=0;i<70;i++)tickOps78(s,world,[q],2+i*.05,.05,()=>true);return s}
 assert.equal(ops(ENGINEER81).repaired,1);assert.equal(ops(0).repaired,0);
 console.log('engineer actual co-op progress / solo requirement / operations OK');
-assert.equal(staminaOps78(null,0,0,true,1,{job81:SCOUT81}),-15);assert.equal(staminaOps78(null,0,0,true,1,{}),-20);
+assert.equal(staminaOps78(null,0,0,true,1,{job81:SCOUT81}),-12);assert.equal(staminaOps78(null,0,0,true,1,{}),-16);
 const enemy={f:0},q={job81:SCOUT81};H.sound51(enemy,0,5,6,'run',undefined,footGain81(q));assert(Math.abs(enemy.noises51[0].radius-9.8)<1e-6);
 console.log('scout endurance / quieter AI sound OK');
 const client=fs.readFileSync(require.resolve('../src-v34/assets/client-2.js'),'utf8');

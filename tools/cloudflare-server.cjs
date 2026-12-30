@@ -136,7 +136,7 @@ async function smoke(){
  const users=[];let code;
  try{
   for(let i=0;i<5;i++){
-   const j=await (await call(i?'/api/join':'/api/create',{code,role:'auto',name:'CHECK'+i,plazaRevision:91})).json();
+   const j=await (await call(i?'/api/join':'/api/create',{code,role:'auto',name:'CHECK'+i,plazaRevision:92})).json();
    code=j.state.code;users.push({code,id:j.id});
   }
   const health=await (await call('/health')).json();

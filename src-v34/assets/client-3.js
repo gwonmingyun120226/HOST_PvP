@@ -830,10 +830,10 @@ function initPlaza91(){
   ['red',[.64,.12,.055,1],.12,.35,[.86,.13,.045]],['glass',[.19,.43,.42,.32],.04,.16,[.018,.055,.045]],
   ['sample',[.15,.26,.17,1],.05,.7,[.015,.048,.024]]
  ]){let m=addMat('arch35_plaza_'+k,c);Object.assign(asset.mats[m],{metal,rough,emit:emit||[0,0,0]});mats[k]=m}
- const H=PLAZA_HEIGHT91;
+ const H=PLAZA_HEIGHT91,W=PLAZA_WIDTH91,C=W/2;
  for(let f=0;f<4;f++){
   const groups={};
-  function face(k,ps,ns,uv){const g=groups[k]||(groups[k]={v:[],i:[]}),a=g.v.length/8;for(let j=0;j<ps.length;j++){const q=ps[j],n=Array.isArray(ns[0])?ns[j]:ns;g.v.push(q[0]-15,q[1],q[2]-6.5,...n,...(uv?.[j]||[j%2,Math.floor(j/2)%2]))}for(let j=1;j<ps.length-1;j++)g.i.push(a,a+j,a+j+1)}
+  function face(k,ps,ns,uv){const g=groups[k]||(groups[k]={v:[],i:[]}),a=g.v.length/8;for(let j=0;j<ps.length;j++){const q=ps[j],n=Array.isArray(ns[0])?ns[j]:ns;g.v.push(q[0]-C,q[1],q[2]-6.5,...n,...(uv?.[j]||[j%2,Math.floor(j/2)%2]))}for(let j=1;j<ps.length-1;j++)g.i.push(a,a+j,a+j+1)}
   function box(k,x,y,z,w,h,d){
    for(const [n,u,v] of [[[1,0,0],[0,1,0],[0,0,1]],[[-1,0,0],[0,1,0],[0,0,-1]],[[0,1,0],[0,0,1],[1,0,0]],[[0,-1,0],[0,0,1],[-1,0,0]],[[0,0,1],[1,0,0],[0,1,0]],[[0,0,-1],[1,0,0],[0,-1,0]]]){
     // Consistent outward winding and normals (the last two faces use the same basis as the engine).
@@ -851,21 +851,19 @@ function initPlaza91(){
   };
   // Floor decking is generated from exactly the same grid as collision.
   const slab=(x,y)=>{const c=plazaCell91(f,x,y);return c==='floor'||c==='equipment'||f===0&&c==='stair'};
-  for(let y=1;y<12;y++)for(let x=0;x<30;){if(!slab(x,y)){x++;continue}let a=x;while(x<30&&slab(x,y)&&x-a<3)x++;let len=x-a;box('floor',a+len/2,-.125,y+.5,len-.018,.25,.982);box('dark',a+len/2,-.265,y+.5,len,.035,1)}
+  for(let y=1;y<12;y++)for(let x=0;x<W;){if(!slab(x,y)){x++;continue}let a=x;while(x<W&&slab(x,y)&&x-a<3)x++;let len=x-a;box('floor',a+len/2,-.125,y+.5,len-.018,.25,.982);box('dark',a+len/2,-.265,y+.5,len,.035,1)}
   // A railing on every main void edge and stairwell flank, matching the map's impassable cells.
-  for(let y=1;y<12;y++)for(let x=1;x<29;x++)if(plazaCell91(f,x,y)==='floor'){
-   const edge=c=>c==='void'||c==='stair';
-   for(const [dx,dy] of [[-1,0],[1,0],[0,-1],[0,1]]){
-    const c=plazaCell91(f,x+dx,y+dy);if(!edge(c))continue;
-    // The stair mouths are open only at the walking landings.
-    if(c==='stair'&&dy!==0)continue;
-    rail(x+.5+dx*.50,y+.5+dy*.50,dy!==0,1.0);
-   }
+  const railEdge=(x,y,dx,dy)=>{const c=plazaCell91(f,x+dx,y+dy),a=plazaCell91(f,x,y);return (a==='floor'||a==='equipment')&&(c==='void'||c==='stair'&&dy===0)};
+  for(const dy of [-1,1])for(let y=1;y<12;y++)for(let x=1;x<W-1;){
+   if(!railEdge(x,y,0,dy)){x++;continue}const a=x;while(x<W-1&&railEdge(x,y,0,dy))x++;rail((a+x)/2,y+.5+dy*.5,true,x-a)
+  }
+  for(const dx of [-1,1])for(let x=1;x<W-1;x++)for(let y=1;y<12;){
+   if(!railEdge(x,y,dx,0)){y++;continue}const a=y;while(y<12&&railEdge(x,y,dx,0))y++;rail(x+.5+dx*.5,(a+y)/2,false,y-a)
   }
   // Recessed laboratory window panels, continuous floor-to-floor steel structure and exposed conduits.
   for(const side of [1,12]){
    const inward=side===1?1:-1,z=side-inward*.11;
-   for(let x=1.5;x<30;x+=3){
+   for(let x=1.5;x<W;x+=3){
     box('wall',x,H/2,z,2.99,H,.22);
     box('dark',x,1.69,z+inward*.145,2.63,1.65,.075);
     box('wall',x,.51,z+inward*.145,2.58,.73,.06);
@@ -879,12 +877,12 @@ function initPlaza91(){
    }
   }
   // Four deck entrances each stay open over the entire three-metre corridor.
-  for(const x of [.04,29.96])for(const y of [3,10]){
+  for(const x of [.04,W-.04])for(const y of [3,10]){
    const lo=y===3?1:8,hi=y===3?5:12;
    box('wall',x,H/2,(lo+hi)/2,.18,H,hi-lo);
    box('steel',x,H-.16,(lo+hi)/2,.28,.28,hi-lo);
   }
-  for(const x of [.14,29.86]){for(const y of [5,8])box('steel',x,1.13,y,.34,2.26,.20);box('steel',x,(2.05+H)/2,6.5,.22,H-2.05,3);box('red',x,2.15,6.5,.17,.085,.55)}
+  for(const x of [.14,W-.14]){for(const y of [5,8])box('steel',x,1.13,y,.34,2.26,.20);box('steel',x,(2.05+H)/2,6.5,.22,H-2.05,3);box('red',x,2.15,6.5,.17,.085,.55)}
   // Stair flights are stacked through the entire shaft, with railings along both sides.
   if(f<3)for(const s of PLAZA_STAIRS91){
    const N=18,start=s.dir===1?3.58:9.42,end=s.dir===1?9.42:3.58,len=Math.abs(end-start);
@@ -894,21 +892,41 @@ function initPlaza91(){
   }
   // Floor beams, warning strips and structural support under the balconies/bridges.
   for(const y of [3.82,9.18]){
-   for(let x=1.5;x<30;x+=3){box('steel',x,-.31,y,2.94,.28,.19);box('lamp',x,-.46,y,1.25,.055,.12)}
+   for(let x=1.5;x<W;x+=3){box('steel',x,-.31,y,2.94,.28,.19);box('lamp',x,-.46,y,1.25,.055,.12)}
   }
   if(f>0){const b=PLAZA_BRIDGES91[f];for(const x of [b+.10,b+1.90])box('steel',x,-.25,6.5,.15,.22,5);for(let y=4.5;y<9;y+=1)box('steel',b+1,-.29,y,1.85,.12,.09)}
   if(f===0){
    // Main central specimen vessel, a physical obstacle, not a picture.
-   cylinder('steel',15.5,6.5,0,.32,1.29,1.20,32);cylinder('dark',15.5,6.5,.32,.64,1.21,1.05,32);
-   cylinder('glass',15.5,6.5,.60,2.63,.96,.96,32);
-   cylinder('steel',15.5,6.5,2.57,2.91,1.06,1.23,32);cylinder('dark',15.5,6.5,2.91,3.0,1.23,1.04,32);
-   cylinder('sample',15.5,6.5,.65,1.18,.42,.34,16);cylinder('sample',15.5,6.5,1.18,1.88,.34,.46,16);cylinder('sample',15.5,6.5,1.88,2.2,.46,.18,16);
-   for(let i=0;i<8;i++){let a=i*TAU/8,x=15.5+Math.cos(a)*1.035,y=6.5+Math.sin(a)*1.035;box('steel',x,1.58,y,.09,1.99,.09);box(i%2?'lamp':'red',x,2.68,y,.16,.10,.16)}
-   for(const x of [8.5,21.5])for(const y of [5.5,7.5]){box('steel',x,.44,y,.88,.86,.82);box('dark',x,.89,y,.91,.09,.86);box('lamp',x,.96,y,.55,.025,.36)}
+   cylinder('steel',C+1.5,6.5,0,.32,1.29,1.20,32);cylinder('dark',C+1.5,6.5,.32,.64,1.21,1.05,32);
+   cylinder('glass',C+1.5,6.5,.60,2.63,.96,.96,32);
+   cylinder('steel',C+1.5,6.5,2.57,2.91,1.06,1.23,32);cylinder('dark',C+1.5,6.5,2.91,3.0,1.23,1.04,32);
+   cylinder('sample',C+1.5,6.5,.65,1.18,.42,.34,16);cylinder('sample',C+1.5,6.5,1.18,1.88,.34,.46,16);cylinder('sample',C+1.5,6.5,1.88,2.2,.46,.18,16);
+   for(let i=0;i<8;i++){let a=i*TAU/8,x=C+1.5+Math.cos(a)*1.035,y=6.5+Math.sin(a)*1.035;box('steel',x,1.58,y,.09,1.99,.09);box(i%2?'lamp':'red',x,2.68,y,.16,.10,.16)}
+  }
+  // Clutter is baked into the same material groups, not hundreds of separate draw calls.
+  for(const [a,b,w,d,kind] of PLAZA_COVER92[f]){
+   if(kind==='vessel')continue;
+   const x=a+w/2,z=b+d/2,ww=w-.10,dd=d-.10;
+   if(kind==='crate'){
+    const h=(a+b+f)%2?1.18:.82;box('dark',x,h/2,z,ww,h,dd);box('steel',x,h-.035,z,ww+.025,.075,dd+.02);
+    for(let j=0;j<w;j++){let q=a+j+.5;box('wall',q,h*.50,z, .82,h*.78,dd+.025);for(const side of [-1,1])box('trim',q+side*.35,h*.52,z,.065,h*.84,dd+.035)}
+    for(const side of [-1,1])box('steel',x,h*.21,z+side*(dd/2+.012),ww,.075,.04);
+   }else if(kind==='rack'){
+    box('dark',x,.96,z,ww,1.92,dd*.86);box('steel',x,1.93,z,ww+.025,.085,dd);
+    for(let j=0;j<w;j++){const q=a+j+.5;for(let n=0;n<5;n++){const y=.32+n*.28;box('wall',q,y,z,.80,.21,dd*.9);box('steel',q,y-.12,z,.86,.04,dd);box(n===2?'red':'lamp',q+.29,y,z+dd*.46,.075,.035,.032)}}
+    for(const j of [-1,1])box('steel',x+j*(ww/2-.03),.96,z,.065,1.92,dd);
+   }else{
+    const h=kind==='console'?1.12:.88;
+    box('steel',x,.40,z,ww,.78,dd*.86);box('dark',x,h,z,ww+.025,.10,dd);
+    for(let j=0;j<w;j++){const q=a+j+.5;
+     if(kind==='console'){box('steel',q,h+.24,z,.65,.43,.24);box('lamp',q,h+.25,z+dd*.19,.51,.29,.045);box('red',q+.29,h+.07,z+dd*.33,.065,.04,.08)}
+     else{box('dark',q,h+.09,z,.45,.09,.42);for(let k=0;k<3;k++){box(k===1?'sample':'steel',q-.18+k*.18,h+.21,z-.16,.09,.22,.09);box('trim',q-.18+k*.18,h+.335,z-.16,.10,.04,.10)}}
+    }
+   }
   }
   if(f===3){ // overhead roof kept above level 4 and absent on all lower decks
-   for(let x=1.5;x<30;x+=3){box('dark',x,H+.06,6.5,2.96,.17,11);box('steel',x,H-.18,6.5,.18,.25,11);for(const y of [3,6.5,10])box('lamp',x,H-.19,y,1.84,.10,.22)}
-   for(const y of [2.1,10.9])box('steel',15,H-.31,y,29.9,.23,.18);
+   for(let x=1.5;x<W;x+=3){box('dark',x,H+.06,6.5,2.96,.17,11);box('steel',x,H-.18,6.5,.18,.25,11);for(const y of [3,6.5,10])box('lamp',x,H-.19,y,1.84,.10,.22)}
+   for(const y of [2.1,10.9])box('steel',C,H-.31,y,W-.1,.23,.18);
   }
   gpu['arch35Plaza91_'+f]=Object.entries(groups).flatMap(([k,g])=>makeMesh(g.v,g.i,mats[k]));
  }
@@ -917,9 +935,15 @@ function addPlazaScene91(r,add){
  if(!r.plaza91)return;
  for(let level=0;level<4;level++){
   const y=(level-r.plaza91.f)*PLAZA_HEIGHT91,extra={plaza91:true,cosmeticV34:true};
-  add('arch35Plaza91_'+level,r.plaza91.x0+15,0,0,1,1,1,y,extra);
+  add('arch35Plaza91_'+level,r.plaza91.x0+PLAZA_WIDTH91/2,0,0,1,1,1,y,{...extra,plazaPick92:level===r.plaza91.f});
+  // Searchable supply cabinets: only the player's floor carries dynamic drawer animations.
+  if(level===r.plaza91.f){for(const s of r.spots)if(s.plaza92){
+   if(s.kind==='drawer')drawStorageV32(null,s,s.rot,(...args)=>{args[8]={...args[8],plaza91:true};add(...args)});
+   else if(s.kind==='scanner92'){const z=s.y-6.5+.26,ref={plaza91:true,pickSpot:s};add('doorpanelface29',s.x,z,0,.51,.28,.07,1.37,ref);add('doorpanellamp29',s.x,z+.045,0,.30,.11,.025,1.37,ref);}
+  }}
+  else for(const [x,z] of PLAZA_CACHES92[level])add('shaftbox',r.plaza91.x0+x+.5,z+.5-6.5,0,.93,.58,.60,y+.29,extra);
   const sign=makeSign('L'+(level+1),'RESEARCH ATRIUM',r.n);
-  for(const z of [-5.24,5.24])add(sign,r.plaza91.x0+15,z,z<0?0:Math.PI,2.9,.34,1,y+2.47,extra);
+  for(const z of [-5.24,5.24])add(sign,r.plaza91.x0+PLAZA_WIDTH91/2,z,z<0?0:Math.PI,2.9,.34,1,y+2.47,extra);
  }
 }
 
@@ -959,7 +983,7 @@ function buildScene(){scene=rings.map((r,f)=>{let out=[];const add=(k,x,z,rot=0,
  if(!r.complex)for(let y=0;y<13;y++)for(let x=0;x<r.size;){if(r.grid[y][x]===1||plazaInside91(r,x)){x++;continue;}let start=x;while(x<r.size&&r.grid[y][x]!==1&&!plazaInside91(r,x)&&x-start<2)x++;add('buildingfloor',(start+x)/2,y-6,0,x-start+.025,.12,1.025,-.075);}
  for(let x of r.lifts){add('liftpod',x,0,0,.62,.60,.62,0,{liftPod:true,liftX:x});}
  // Functional overhead cable trays and coolant lines; cosmetic only, never change collision.
- for(let x=1.5;x<r.size-1;x+=3){if(r.grid[6]?.[Math.floor(x)]===1||r.lifts.some(l=>Math.abs(delta(l,x,r.size))<2.4))continue;const H=r.complex&&r.warehouse&&x>=r.warehouse[0]&&x<r.warehouse[1]?3.35:1.94;for(const side of [-1,1]){add('shaftbox',x,side*1.10,0,2.96,.065,.105,H-.12,{cosmeticV34:true});add('shaftbox',x,side*1.26,0,2.96,.045,.052,H-.19,{cosmeticV34:true});if(Math.floor(x/3)%3===0){add('shaftbox',x,side*1.17,0,.09,.17,.25,H-.13,{cosmeticV34:true});}}if(Math.floor(x/3)%4===0){add('shaftbox',x,0,0,.18,.12,1.95,H-.12,{cosmeticV34:true});}}architectureSceneV35(r,add);abandonedSceneV365(r,add,f);addPlazaScene91(r,add);out.forEach((o,i)=>o.recordIndexV34=i);indexRackDetailsV34(out,f);return out;});indexSceneV34();}
+ for(let x=1.5;x<r.size-1;x+=3){if(plazaInside91(r,x)||r.grid[6]?.[Math.floor(x)]===1||r.lifts.some(l=>Math.abs(delta(l,x,r.size))<2.4))continue;const H=r.complex&&r.warehouse&&x>=r.warehouse[0]&&x<r.warehouse[1]?3.35:1.94;for(const side of [-1,1]){add('shaftbox',x,side*1.10,0,2.96,.065,.105,H-.12,{cosmeticV34:true});add('shaftbox',x,side*1.26,0,2.96,.045,.052,H-.19,{cosmeticV34:true});if(Math.floor(x/3)%3===0){add('shaftbox',x,side*1.17,0,.09,.17,.25,H-.13,{cosmeticV34:true});}}if(Math.floor(x/3)%4===0){add('shaftbox',x,0,0,.18,.12,1.95,H-.12,{cosmeticV34:true});}}architectureSceneV35(r,add);abandonedSceneV365(r,add,f);addPlazaScene91(r,add);out.forEach((o,i)=>o.recordIndexV34=i);indexRackDetailsV34(out,f);return out;});indexSceneV34();}
 const norm=v=>{let l=Math.hypot(...v)||1;return v.map(a=>a/l);},cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],dot=(a,b)=>a.reduce((t,x,i)=>t+x*b[i],0);function multiply(a,b){let o=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++)for(let k=0;k<4;k++)o[c*4+r]+=a[k*4+r]*b[c*4+k];return o;}
 function view(eye,front,up=[0,1,0]){let z=front.map(v=>-v),x=norm(cross(up,z)),y=cross(z,x);return new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-dot(x,eye),-dot(y,eye),-dot(z,eye),1]);}
 function perspective(aspect){let t=1/Math.tan(Math.PI/3.2/2),n=.035,f=450;return new Float32Array([t/aspect,0,0,0,0,t,0,0,0,0,(f+n)/(n-f),-1,0,0,2*f*n/(n-f),0]);}
@@ -2130,7 +2154,7 @@ function helmet58(v,dt,now){
   visor58.setAttribute('aria-hidden','true');cv.after(visor58);
  }
  visor58.hidden=false;
- const effort=Math.min(1,Math.max(0,(v.move-.94)*3.1,1-(p.stam??100)/100));
+ const effort=Math.min(1,Math.max(0,(v.move-.94)*3.1,1-(p.stam??STAMINA_MAX92)/STAMINA_MAX92));
  v.heat=(v.heat||0)+(effort-(v.heat||0))*(1-Math.exp(-dt*(effort>v.heat?1.25:.41)));
  const heat=v.heat,injured=p.life===1;
  if(now>=(v.breath||0)){
@@ -2686,6 +2710,7 @@ function focusPass(objects,ring,eye,f,up,projection,w,h,disabled){i1('instanceMo
  if(!focusValidV34(focusPositionV34))focused=null;
  const lookup=[null],refs=new Map(),groups=new Map(),ids=new Map(),near=[];
  for(const o of objects){
+  if(o.plazaPick92&&plazaInside91(ring,p.x)){near.push(o);continue;}
   if(o.cosmeticV34||o.doorRoom?.broken)continue;
   const dx=delta(o.x,p.x,ring.size),dy=o.z-(p.y-6.5);if(Math.abs(dx)>12||Math.abs(dy)>9)continue;
   const B=asset.models[o.k],rx=B?Math.max(Math.abs(B.min[0]),Math.abs(B.max[0]))*o.sc[0]:Math.abs(o.sc[0]),rz=B?Math.max(Math.abs(B.min[2]),Math.abs(B.max[2]))*o.sc[2]:Math.abs(o.sc[2]);
@@ -3003,7 +3028,7 @@ if(!a||a.f!==o.f||Math.abs(delta(o.x,a.x,rings[o.f].size))>5||Math.abs(o.y-a.y)>
   a.duck+=(goal-a.duck)*(1-Math.exp(-dt*(goal>a.duck?19:8)));
  }else a.duck+=(safeDuck53(duckTarget,a.duck)-a.duck)*(1-Math.exp(-dt*13));a.jumpZ+=( (o.jumpZ||0)-(a.jumpZ||0))*k;a.attack+=((o.wind>0?Math.min(1,Math.max(0,o.wind*4)):0)-a.attack)*(1-Math.exp(-dt*15));return a;}
 
-function itemObjects(s,now=performance.now()/1000){let id=s.item,rot=s.rot||0,op=s.kind==='drawer'?ease(s.anims?.[s.itemSlot||0]||0)*drawerTravelV34(s.itemSlot||0):0,profile=s.kind==='drawer'?storageProfileV32(s):null,slot=s.itemSlot||0,offset=profile?profile.xs[slot]:0,depthOffset=profile?.type==='kitchen'?.015:0,slide=profile?.type==='kitchen'?0:op,y=profile?.type==='kitchen'?1.022:profile?(profile.ys[slot]-profile.height*.40)*.72+.025:.08,x=s.x+Math.sin(rot)*(slide+depthOffset)+Math.cos(rot)*offset,z=s.y-6.5+Math.cos(rot)*(slide+depthOffset)-Math.sin(rot)*offset,a=[];const q=(k,dx,dy,dz,w,h,d)=>a.push({k,x:x+dx*Math.cos(rot)+dz*Math.sin(rot),z:z-dx*Math.sin(rot)+dz*Math.cos(rot),y:y+dy,rot,sc:[w,h,d],pickSpot:s,pickItem:true});const types={maint79:['pickupKeyV34',.19,.025,.14],research79:['pickupDeviceV34',.13,.04,.16],catalyst79:['pickupInjectorV34',.085,.07,.18],key:['pickupKeyV34',.18,.022,.13],hammer:['pickupHammerV34',.15,.085,.23],crowbar:['pickupBarV34',.13,.045,.26],pistol:['pickupDeviceV34',.12,.075,.21],crossbow:['pickupCrossbowV34',.23,.075,.24],tranq:['pickupInjectorV34',.07,.065,.19],stab:['pickupInjectorV34',.075,.065,.17]};const [kind,w,h,d]=types[id]||['pickupCapsuleV34',.075,.075,.17];let progress=1;if(s.kind==='drawer')progress=Math.max(0,((s.anims?.[slot]||0)-.25)/.75);else if(s.kind==='floor'){if(s.revealItemV34!==s.item){s.revealItemV34=s.item;s.revealAtV34=now;}progress=Math.min(1,(now-s.revealAtV34)/.38);}const pose=revealPoseV34(progress);q(kind,0,h*.5+pose.rise,0,w*pose.scale,h*pose.scale,d*pose.scale);a[0].rot+=pose.turn;return a;}
+function itemObjects(s,now=performance.now()/1000){let id=s.item,rot=s.rot||0,op=s.kind==='drawer'?ease(s.anims?.[s.itemSlot||0]||0)*drawerTravelV34(s.itemSlot||0):0,profile=s.kind==='drawer'?storageProfileV32(s):null,slot=s.itemSlot||0,offset=profile?profile.xs[slot]:0,depthOffset=profile?.type==='kitchen'?.015:0,slide=profile?.type==='kitchen'?0:op,y=profile?.type==='kitchen'?1.022:profile?(profile.ys[slot]-profile.height*.40)*.72+.025:.08,x=s.x+Math.sin(rot)*(slide+depthOffset)+Math.cos(rot)*offset,z=s.y-6.5+Math.cos(rot)*(slide+depthOffset)-Math.sin(rot)*offset,a=[];const q=(k,dx,dy,dz,w,h,d)=>a.push({k,x:x+dx*Math.cos(rot)+dz*Math.sin(rot),z:z-dx*Math.sin(rot)+dz*Math.cos(rot),y:y+dy,rot,sc:[w,h,d],pickSpot:s,pickItem:true});const types={energy92:['pickupDeviceV34',.10,.065,.17],maint79:['pickupKeyV34',.19,.025,.14],research79:['pickupDeviceV34',.13,.04,.16],catalyst79:['pickupInjectorV34',.085,.07,.18],key:['pickupKeyV34',.18,.022,.13],hammer:['pickupHammerV34',.15,.085,.23],crowbar:['pickupBarV34',.13,.045,.26],pistol:['pickupDeviceV34',.12,.075,.21],crossbow:['pickupCrossbowV34',.23,.075,.24],tranq:['pickupInjectorV34',.07,.065,.19],stab:['pickupInjectorV34',.075,.065,.17]};const [kind,w,h,d]=types[id]||['pickupCapsuleV34',.075,.075,.17];let progress=1;if(s.kind==='drawer')progress=Math.max(0,((s.anims?.[slot]||0)-.25)/.75);else if(s.kind==='floor'){if(s.revealItemV34!==s.item){s.revealItemV34=s.item;s.revealAtV34=now;}progress=Math.min(1,(now-s.revealAtV34)/.38);}const pose=revealPoseV34(progress);q(kind,0,h*.5+pose.rise,0,w*pose.scale,h*pose.scale,d*pose.scale);a[0].rot+=pose.turn;return a;}
 function monsterLiftOpen(l){return l.arrived?ease((l.t-(net?.entered?4.45:5))/1.05):1-ease(l.t/1.05);}
 // Presentation-only interpolation: never change authoritative collision/interaction coordinates.
 let viewPoseV34=null;
@@ -3088,7 +3113,7 @@ function titleCameras89(decks){
  return titleRooms89.map(([floor,kind,label],i)=>{
   const r=decks[floor],room=r.rooms.find(q=>q.kind===kind);let x,y,tx,ty,height=1.31;
   if(kind==='corridor'){x=(r.rooms[0]?.doorX||10)-3.2;y=6.31;tx=x+13;ty=6.64;}
-  else if(kind==='plaza'){x=r.plaza91.x0+8.5;y=3.45;tx=r.plaza91.x0+18;ty=8.8;height=1.48;}
+  else if(kind==='plaza'){x=r.plaza91.x0+8.5;y=3.45;tx=r.plaza91.x0+(r.plaza91.x1-r.plaza91.x0)*.65;ty=8.8;height=1.48;}
   else if(kind==='warehouse'){x=(r.warehouse?.[0]||40)+3.5;y=6.5;tx=x+15;ty=7.15;height=1.52;}
   else if(room){
    const cx=(room.x0+room.x1)/2,cy=(room.y0+room.y1+1)/2,dir=Math.sign(cy-(room.doorY+.5))||1;

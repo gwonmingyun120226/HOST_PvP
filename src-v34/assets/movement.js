@@ -13,6 +13,8 @@ function footGain81(q){return hasJob81(q,SCOUT81)?.7:1}
 function stunTime81(q){return hasJob81(q,DEFENDER81)?7.5:5}
 if(typeof module==='object'&&module.exports)module.exports={MEDIC81,ENGINEER81,SCOUT81,DEFENDER81,hasJob81,assignJobs81,medicalRate81,repairRate81,footGain81,stunTime81};
 // Shared player locomotion: deterministic gravity, grounded jump, crouch-release hop.
+const STAMINA_MAX92=160;
+function sprint92(p,want){if(p.stam<=0)p.exhaust92=true;if(p.exhaust92&&p.stam>=16)p.exhaust92=false;return !!want&&p.stam>0&&!p.exhaust92;}
 const HOP_GRAVITY_V34=9.81, HOP_RELEASE_V34=.20, HOP_BUFFER_V34=.14, HOP_COST_V34=12;
 function resetHopV34(p){const a=p.plazaMotion91;if(a){if(p.f===a.from&&Math.abs(p.x-a.lastX)<.01&&Math.abs(p.y-a.lastY)<.01){p.x=a.x0;p.y=a.y0}p.plazaMotion91=null}p.vault58=0;p.jumpZ=0;p.slideHop=0;p.hopV34={vz:0,charge:false,crouch:false,release:0,request:0,boost:0,dx:0,dy:0};}
 function hopStateV34(p){if(!p.hopV34)resetHopV34(p);return p.hopV34;}
@@ -220,7 +222,7 @@ function public59(q){
  return {stain82:q.stain82||0,front61:q.front61||0,grip61:q.grip61||0,resist61:q.resist61||0,help61:q.help61||0,hold61:q.hold61||0,impact61:q.impact61||0,side61:q.side61||0,strike61:q.strike61||0,roar61:q.roar61||0,inj59:q.inj59||0,down59:q.down59||0,drag59:q.drag59||0,action59:q.action59||'',progress59:q.progress59||0,haul59:!!q.haul59,carried59:!!q.carried59,used59:!!q.used59};
 }
 
-if(typeof module==='object'&&module.exports)Object.assign(module.exports,{liftLanding591,wound59,speed59,medical59,public59,resetHopV34,hopStateV34,hopEventV34,stepHopV34,stopHopBoostV34,HOP_COST_V34});
+if(typeof module==='object'&&module.exports)Object.assign(module.exports,{liftLanding591,wound59,speed59,medical59,public59,resetHopV34,hopStateV34,hopEventV34,stepHopV34,stopHopBoostV34,HOP_COST_V34,STAMINA_MAX92,sprint92});
 
 // V60 cooperative stations. Only the first A storage shutter is reinforced.
 function heavy60(r,a){return r.n==='A'&&a===r.rooms.find(t=>t.kind==='storage')&&!a.broken&&!a.released60}
@@ -272,6 +274,9 @@ function loot78(w,random){
   const ids=shuffle78(group.map(s=>s.item),random);
   group.forEach((s,i)=>{s.item=ids[i];if(s.kind==='drawer'&&s.maxDrawers>1&&s.maxDrawers<=3)s.itemSlot=Math.floor(random()*s.maxDrawers)});
  }
+ const exposed=shuffle78(w.rings.slice(1).map(r=>shuffle78(r.spots.filter(s=>s.plaza92&&s.kind==='drawer'&&!s.item),random)[0]).filter(Boolean),random);
+ const moved=shuffle78(tasks.filter(s=>s.r?.kind!=='hall'),random);
+ exposed.forEach((s,i)=>{const old=moved[i];if(old){s.item=old.item;old.item=null;s.itemSlot=Math.floor(random()*3)}});
 }
 function station78(w,f,kind,random,override=null,avoid=[]){
  const r=w.rings[f],preferred=override||(kind==='power'?['power','server','comms','control']:kind==='cool'?['cooling','cold','workshop','lab']:['control','comms','server','office']);
@@ -316,12 +321,12 @@ function tickOps78(s,w,team,t,dt,held,notify=()=>{}){
  for(const q of team)if(q.f===e.f&&held(q)&&readyOps78(q)&&nearOps78(e,w,q)){n++;bonus+=repairRate81(q)-1}
  s.workers=n;s.progress=Math.max(0,s.progress+Math.min(.15,Math.max(0,dt))*(n?Math.min(2.4,1+(n-1)*.85+bonus)/5:-.28));
  if(s.progress>=1){s.repaired++;s.i++;s.current=null;s.progress=s.workers=0;s.rewardUntil=t+20;
-  for(const q of team)if(q.life>0&&!q.escaped&&Number.isFinite(q.stam))q.stam=Math.min(100,q.stam+20);
+  for(const q of team)if(q.life>0&&!q.escaped&&Number.isFinite(q.stam))q.stam=Math.min(STAMINA_MAX92,q.stam+20);
   notify('repaired',e,team);
  }
 }
 function viewOps78(s){return s?{e:s.current,progress:Math.min(100,Math.round(s.progress*100)),workers:s.workers,repaired:s.repaired,missed:s.missed,rewardUntil:s.rewardUntil,next:s.plan[s.i]?.warning??0}:null}
-function staminaOps78(e,t,f,run,dt,q){return (run?-(activeOps78(e,t,f,'cool')?25:20)*(hasJob81(q,SCOUT81)?.75:1):(activeOps78(e,t,f,'cool')?7:13))*dt}
+function staminaOps78(e,t,f,run,dt,q){return (run?-(activeOps78(e,t,f,'cool')?21:16)*(hasJob81(q,SCOUT81)?.75:1):(activeOps78(e,t,f,'cool')?10:18))*dt}
 function speedOps78(e,t,f){return activeOps78(e,t,f,'cool')?.84:1}
 if(typeof module==='object'&&module.exports)Object.assign(module.exports,{rng78,loot78,createOps78,station78,activeOps78,scanOps78,nearOps78,readyOps78,tickOps78,viewOps78,staminaOps78,speedOps78});
 
