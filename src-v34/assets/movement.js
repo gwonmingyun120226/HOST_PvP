@@ -14,7 +14,7 @@ function stunTime81(q){return hasJob81(q,DEFENDER81)?7.5:5}
 if(typeof module==='object'&&module.exports)module.exports={MEDIC81,ENGINEER81,SCOUT81,DEFENDER81,hasJob81,assignJobs81,medicalRate81,repairRate81,footGain81,stunTime81};
 // Shared player locomotion: deterministic gravity, grounded jump, crouch-release hop.
 const HOP_GRAVITY_V34=9.81, HOP_RELEASE_V34=.20, HOP_BUFFER_V34=.14, HOP_COST_V34=12;
-function resetHopV34(p){p.vault58=0;p.jumpZ=0;p.slideHop=0;p.hopV34={vz:0,charge:false,crouch:false,release:0,request:0,boost:0,dx:0,dy:0};}
+function resetHopV34(p){const a=p.plazaMotion91;if(a){if(p.f===a.from&&Math.abs(p.x-a.lastX)<.01&&Math.abs(p.y-a.lastY)<.01){p.x=a.x0;p.y=a.y0}p.plazaMotion91=null}p.vault58=0;p.jumpZ=0;p.slideHop=0;p.hopV34={vz:0,charge:false,crouch:false,release:0,request:0,boost:0,dx:0,dy:0};}
 function hopStateV34(p){if(!p.hopV34)resetHopV34(p);return p.hopV34;}
 function hopEventV34(p,kind){
  const h=hopStateV34(p);
