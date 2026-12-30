@@ -29,6 +29,7 @@ function hearing51(r,h,q,w,gain=1){
  return Math.max(0,strength-d);
 }
 function validPrey80(q,f){return q&&q.f===f&&q.life>0&&!q.hidden&&!q.cab&&!q.lift&&!q.escaped&&!q.out&&!q.down59&&!q.wake&&!q.respawn}
+const huntStair94=typeof module==='object'&&module.exports?require('./research-plaza.js').plazaStairGoal94:plazaStairGoal94;
 function hunt51(h,stage,w,targets,dt,dark){
  const st=Math.max(0,Math.min(4,stage|0)),f=h.f,r=w.rings[f],n=r.size,[sight,retention,ear,patrol,search,roam,interval]=PROFILE80[st];
  const b=h.brain51??={floor:f,time:0,next:0,stage:st,routes:new Map(),observed:new Map(),visits:Array(w.rings.length).fill(-100),idle:0};
@@ -96,6 +97,15 @@ function hunt51(h,stage,w,targets,dt,dark){
   if(st===3){const learnedGoal=learned(q);if(learnedGoal&&distance(learnedGoal)>1.4)return plan('anticipate',learnedGoal,1.05);const p=lead(q,Math.min(2.7,Math.hypot(vx,vy)*.58));return plan(p?'predict':'pursue',p||q,1.02)}
   const p=intercept(q)||lead(q,Math.min(3.3,Math.hypot(vx,vy)*.75));return plan(p?'cutoff':'pursue',p||q,1.07);
  }
+ // The open atrium exposes nearby movement on neighboring galleries.
+ if(r.plaza91&&h.x>=r.plaza91.x0&&h.x<r.plaza91.x1){
+  let other=null,best=Infinity;
+  for(const q of targets){const z=w.rings[q.f]?.plaza91;if(q.f===f||!z||!validPrey80(q,q.f)||q.x<z.x0||q.x>=z.x1)continue;
+   const x=r.plaza91.x0+q.x-z.x0,d=Math.hypot(x-h.x,q.y-h.y,(q.f-f)*3.25);
+   if(d<=sight*(dark?.65:1.25)&&d<best){best=d;other={q,x}}
+  }
+  if(other){const g=huntStair94(r,h,other.q.f,other.x);if(g){b.travel={...g,until:t+35};b.idle=t;return plan('transfer',g,1.04,.10,'',g.to)}}
+ }
  // Noise and vision leave coordinates, not a reference to a hidden player.
  if(heard&&(!(b.memory?.kind==='sight'&&t-(b.last?.time??-100)<.8)||between(b.memory,heard)<2.5||heard.type==='lift')){
   b.memory={x:heard.x,y:heard.y,kind:heard.type,until:t+[5,7,8,10,11][st],search:0};b.idle=t;b.arrived=0;b.tactic=b.travel=b.way=null;
@@ -126,7 +136,7 @@ function hunt51(h,stage,w,targets,dt,dark){
  if(t-b.idle>roam&&w.rings.length>1&&r.lifts?.length){
   const choices=[f-1,f+1].filter(i=>w.rings[i]);choices.sort((a,c)=>(b.visits[a]??-100)-(b.visits[c]??-100));
   const lift=r.lifts.slice().sort((a,c)=>distance({x:a,y:6.5})-distance({x:c,y:6.5}))[0];
-  if(choices.length&&Number.isFinite(lift)){b.travel={x:lift,y:6.5,to:choices[0],until:t+38};b.idle=t;return plan('transfer',b.travel,patrol,.12,'',choices[0])}
+  if(choices.length&&Number.isFinite(lift)){const g=huntStair94(r,h,choices[0]);b.travel=g&&distance(g)<distance({x:lift,y:6.5})+5?{...g,until:t+38}:{x:lift,y:6.5,to:choices[0],until:t+38};b.idle=t;return plan('transfer',b.travel,patrol,.12,'',choices[0])}
  }
  if(!b.way||distance(b.way)<.65||t>(b.patrolUntil||0)||b.bad?.until>t&&between(b.bad,b.way)<1.1){
   b.way=null;b.patrolUntil=t+7;const sign=Math.random()<.5?-1:1;

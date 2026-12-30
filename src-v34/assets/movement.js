@@ -218,11 +218,23 @@ function viewBlood82(s,w,p,t){
  const r=w.rings[p.f];return s.marks.filter(a=>a[1]===p.f&&t-a[6]<=BLOOD_TTL82&&w.dist(p.x,p.y,a[2],a[3],r.size)<19).slice(-28);
 }
 if(typeof module==='object'&&module.exports)Object.assign(module.exports,{BLOOD_TTL82,BLOOD_CAP82,injuryVision82,bodyStatus82,bloodState82,bloodMark82,bloodHit82,tickBlood82,viewBlood82});
+const RESPAWN94=5;
+function death94(q){
+ if(q.deaths94>=2||q.respawn>0)return false;
+ q.deaths94=Math.min(2,(q.deaths94||0)+1);q.life=0;q.respawn=q.deaths94===1?RESPAWN94:0;
+ if(q.captor61)q.captor61.hold61=0;q.captor61=null;q.grip61=q.drag59=q.down59=q.impact61=q.stun=q.wake=0;
+ q.hidden=false;q.cab=q.lift=q.seat=null;q.haul59=q.carried59=false;q.action59='';q.keys={};q.moving=0;q.mark60=null;q.audio60=[];resetHopV34(q);return true
+}
+function respawn94(q,dt,spawn){
+ if(!(q.respawn>0))return false;
+ q.respawn=Math.max(0,q.respawn-dt);if(q.respawn<1e-6){q.respawn=0;q.life=2;q.inj59=q.stain82=0;q.trace82=null;q.used59=false;q.immune=3;q.stam=STAMINA_MAX92;q.out=false;spawn(q)}
+ return true
+}
 function public59(q){
- return {stain82:q.stain82||0,front61:q.front61||0,grip61:q.grip61||0,resist61:q.resist61||0,help61:q.help61||0,hold61:q.hold61||0,impact61:q.impact61||0,side61:q.side61||0,strike61:q.strike61||0,roar61:q.roar61||0,inj59:q.inj59||0,down59:q.down59||0,drag59:q.drag59||0,action59:q.action59||'',progress59:q.progress59||0,haul59:!!q.haul59,carried59:!!q.carried59,used59:!!q.used59};
+ return {deaths94:q.deaths94||0,respawn:q.respawn||0,stain82:q.stain82||0,front61:q.front61||0,grip61:q.grip61||0,resist61:q.resist61||0,help61:q.help61||0,hold61:q.hold61||0,impact61:q.impact61||0,side61:q.side61||0,strike61:q.strike61||0,roar61:q.roar61||0,inj59:q.inj59||0,down59:q.down59||0,drag59:q.drag59||0,action59:q.action59||'',progress59:q.progress59||0,haul59:!!q.haul59,carried59:!!q.carried59,used59:!!q.used59};
 }
 
-if(typeof module==='object'&&module.exports)Object.assign(module.exports,{liftLanding591,wound59,speed59,medical59,public59,resetHopV34,hopStateV34,hopEventV34,stepHopV34,stopHopBoostV34,HOP_COST_V34,STAMINA_MAX92,sprint92});
+if(typeof module==='object'&&module.exports)Object.assign(module.exports,{RESPAWN94,death94,respawn94,liftLanding591,wound59,speed59,medical59,public59,resetHopV34,hopStateV34,hopEventV34,stepHopV34,stopHopBoostV34,HOP_COST_V34,STAMINA_MAX92,sprint92});
 
 // V60 cooperative stations. Only the first A storage shutter is reinforced.
 function heavy60(r,a){return r.n==='A'&&a===r.rooms.find(t=>t.kind==='storage')&&!a.broken&&!a.released60}

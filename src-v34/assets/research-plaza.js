@@ -97,6 +97,19 @@ function plazaStairEntry91(r,p,dy){
   return {to,x:s.x,dir,dy:north?1:-1};
  }return null
 }
+// Stair entries are real navigation nodes, not teleports.
+function plazaStairGoal94(r,p,to,targetX){
+ if(!r?.plaza91||to===p.f||to<0||to>3)return null;
+ const dir=Math.sign(to-p.f),x0=r.plaza91.x0;
+ return PLAZA_STAIRS91.map(s=>{const dy=dir*s.dir;return {x:x0+s.x,y:dy>0?3.50:9.50,dy,stair94:true,to:p.f+dir}})
+ .sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y)+(Number.isFinite(targetX)?(.22*(Math.abs(a.x-targetX)-Math.abs(b.x-targetX))):0))[0]
+}
+function plazaStartStair94(r,p,dy,speed){
+ if(p.plazaMotion91||p.stun>0||p.life<=0||p.down59||p.hold61||p.grip61||p.action59||p.carried59||p.haul59||Math.abs(p.jumpZ||0)>.06)return false;
+ const s=plazaStairEntry91(r,p,dy);if(!s)return false;
+ const x0=p.x,x1=r.plaza91.x0+s.x,y0=p.y,y1=s.dy>0?9.42:3.58;
+ p.plazaMotion91={kind:'stair',from:p.f,to:s.to,x0,y0,x1,y1,t:0,duration:Math.hypot(y1-y0,PLAZA_HEIGHT91)/Math.max(1.35,Math.min(2.65,speed)),lastX:x0,lastY:y0};plazaClearHop93(p);return true
+}
 // A fall begins at the rail, not at a preselected landing point. A short vault clears
 // the metalwork and gravity/swept contacts determine which deck actually stops the body.
 function plazaDropGoal92(rings,p,dx,dy){return plazaEdge93(rings[p.f],p,dx,dy,.60)}
@@ -211,11 +224,7 @@ function plazaMotionStep91(rings,p,dt,input,speed,hunter,stage){
   // Let normal locomotion come right up to the rail. SPACE wins, including a brief
   // grace window during the first upward vault, so no input is swallowed by a fall.
   if(hunter&&(f||s))started=plazaStartDrop92(rings,p,dx,dy,speed,Math.min(.38,PLAZA_R93+.028+speed*dt));
-  if(!p.plazaMotion91){const stairs=plazaStairEntry91(r,p,dy);
-   if(stairs){const x0=p.x,x1=r.plaza91.x0+stairs.x,y0=p.y,y1=stairs.dy>0?9.42:3.58;
-    p.plazaMotion91={kind:'stair',from:p.f,to:stairs.to,x0,y0,x1,y1,t:0,duration:Math.hypot(y1-y0,PLAZA_HEIGHT91)/Math.max(1.35,Math.min(2.65,speed)),lastX:x0,lastY:y0};started=true;plazaClearHop93(p);
-   }
-  }a=p.plazaMotion91;
+  if(!p.plazaMotion91)started=plazaStartStair94(r,p,dy,speed);a=p.plazaMotion91;
  }
  if(!a)return null;
  if(a.from!==p.f){p.plazaMotion91=null;p.jumpZ=0;return null}
@@ -236,4 +245,4 @@ function plazaAiLeap91(r,h,t,stage){
  const dy=Math.sign(t.y-h.y);if(!plazaStartLeap91(r,h,stage,0,dy))return false;
  h.a=h.heading=dy*Math.PI/2;return true
 }
-if(typeof module==='object'&&module.exports)module.exports={PLAZA_WIDTH91,PLAZA_HEIGHT91,PLAZA_G93,PLAZA_R93,PLAZA_RAIL93,plazaEdge93,plazaWalk93,plazaFoot93,plazaAirStep93,PLAZA_COVER92,PLAZA_CACHES92,PLAZA_ITEMS92,plazaScan92,plazaSupplies92,plazaUseSupply92,plazaDropGoal92,plazaStartDrop92,plazaAiDrop92,PLAZA_CUTS91,PLAZA_BRIDGES91,PLAZA_STAIRS91,plazaCell91,plazaInside91,plazaShift91,plazaAdd91,plazaSight91,plazaMapped91,plazaLeapSide91,plazaStartLeap91,plazaStairEntry91,plazaCancel91,plazaMotionStep91,plazaAiLeap91};
+if(typeof module==='object'&&module.exports)module.exports={PLAZA_WIDTH91,PLAZA_HEIGHT91,PLAZA_G93,PLAZA_R93,PLAZA_RAIL93,plazaEdge93,plazaWalk93,plazaFoot93,plazaAirStep93,PLAZA_COVER92,PLAZA_CACHES92,PLAZA_ITEMS92,plazaScan92,plazaSupplies92,plazaUseSupply92,plazaDropGoal92,plazaStartDrop92,plazaAiDrop92,PLAZA_CUTS91,PLAZA_BRIDGES91,PLAZA_STAIRS91,plazaCell91,plazaInside91,plazaShift91,plazaAdd91,plazaSight91,plazaMapped91,plazaLeapSide91,plazaStartLeap91,plazaStairEntry91,plazaCancel91,plazaMotionStep91,plazaAiLeap91,plazaStairGoal94,plazaStartStair94};
