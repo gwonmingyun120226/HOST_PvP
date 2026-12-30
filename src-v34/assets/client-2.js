@@ -443,7 +443,7 @@ function spectatorStep94(dt){
  q.x=r.complex?Math.max(.3,Math.min(r.size-.3,q.x+v*(Math.cos(q.a)*f*Math.cos(q.pitch)-Math.sin(q.a)*s)/n)):wrap(q.x+v*(Math.cos(q.a)*f*Math.cos(q.pitch)-Math.sin(q.a)*s)/n,r.size);
  q.y=Math.max(.25,Math.min(12.75,q.y+v*(Math.sin(q.a)*f*Math.cos(q.pitch)+Math.cos(q.a)*s)/n));
  q.h+=v*(Number(!!keys.Space)-Number(!!keys.KeyC)+f*Math.sin(q.pitch)/n);
- const dir=q.h>PLAZA_HEIGHT91?1:q.h<0?-1:0;if(dir&&rings[q.f+dir]){const next=rings[q.f+dir];q.x=plazaInside91(r,q.x)?plazaMapped91(rings,q,q.f+dir):q.x/r.size*next.size;q.f+=dir;q.h-=dir*PLAZA_HEIGHT91;probeReady=false}
+ const dir=q.h>PLAZA_HEIGHT91-.04?1:q.h<.15?-1:0;if(dir&&rings[q.f+dir]){const next=rings[q.f+dir];q.x=plazaInside91(r,q.x)?plazaMapped91(rings,q,q.f+dir):q.x/r.size*next.size;q.f+=dir;q.h-=dir*PLAZA_HEIGHT91;probeReady=false}
  q.h=Math.max(.15,Math.min(PLAZA_HEIGHT91-.04,q.h));
 }
 function spectatorKey94(e){
@@ -852,7 +852,7 @@ if(running&&mode==='hunter'&&!net&&!liftRide&&!p.hold61&&['F6','BracketLeft','Br
  stage=hunterPreview61?(stage+(e.code==='BracketRight'?1:4))%5:Math.min(4,Math.floor(elapsed/120));
  p.view61=null;hunterBoost=0;say((hunterPreview61?'시점 테스트 · ':'자동 진화 · ')+(stage+1)+'단계');return;
 }
-if(pursuit59&&!net&&['F6','BracketLeft','BracketRight'].includes(e.code)){
+if(pursuit59&&!net&&(!spectator94()||e.code==='F6')&&['F6','BracketLeft','BracketRight'].includes(e.code)){
  e.preventDefault();if(!e.repeat)startChase59((stage+(e.code==='F6'?0:e.code==='BracketRight'?1:4))%5);return;}
 if(spectatorKey94(e))return;if(storyKeyV35(e)){e.preventDefault();return;}if(medWake){e.preventDefault();return;}keys[e.code]=true;if((p?.hold61>0||p?.stun>0||p?.down59||p?.haul59||p?.action59||p?.carried59)&&!['Escape','KeyL','KeyR','KeyH','KeyM'].includes(e.code))return;if(e.repeat||!running||scare)return;if(puzzleKey83(e))return;switch(e.code){case 'Digit4':if(active60()&&ready60(p))pingTeam60(e.shiftKey);break;case 'KeyN':if(active60()&&ready60(p))talk60(e.shiftKey);break;case 'KeyE':e.preventDefault();pressEV34();break;case 'KeyV':pressEV34('v');break;case 'KeyQ':lift(1);break;case 'KeyZ':lift(-1);break;case 'KeyF':vaccine();break;case 'Space':sendHopInputV34('jump');break;case 'KeyC':sendHopInputV34('crouch_on');break;case 'KeyT':if(mode==='hunter')hunterAbility();else stopCreature();break;case 'KeyB':if((mode==='lab'||mode==='free')&&!scare){beginMedicalWake(1,WAKE_TIME,true);}break;case 'KeyP':if(mode==='lab'&&!scare){startScare(false,true);}break;case 'KeyK':if(mode==='lab'){labWalk=!labWalk;say(labWalk?'실제 복도 보행 테스트':'정지 외형 테스트');}break;case 'KeyH':audioEnabled=!audioEnabled;if(audioEnabled)audioStart();say(audioEnabled?'사운드 ON':'사운드 OFF');break;case 'KeyG':drop();break;case 'Digit1':selected=0;break;case 'Digit2':selected=1;break;case 'Digit3':selected=2;break;case 'KeyL':flash=!flash;toneSfx('switch');break;case 'KeyR':if(!rendererReady49)return;quality=(quality+1)%3;lodHistoryV28.clear();perfV28.level=0;perfV28.slow=perfV28.fast=0;perfV28.changed=performance.now();say(['그래픽: 균형','그래픽: 고화질','그래픽: 성능'][quality]);break;case 'KeyM':$('hud').style.visibility=$('hud').style.visibility==='hidden'?'visible':'hidden';break;case 'BracketLeft':if(mode==='lab'){stage=(stage+4)%5;say('감염자 '+(stage+1)+'단계');}break;case 'BracketRight':if(mode==='lab'){stage=(stage+1)%5;say('감염자 '+(stage+1)+'단계');}break;case 'Escape':pause();break;}});document.addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='KeyC')sendHopInputV34('crouch_off');});
 // Networked five-human mode. Local story/inspection remain available.
