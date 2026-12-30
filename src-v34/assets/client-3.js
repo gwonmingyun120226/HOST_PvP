@@ -2997,7 +2997,8 @@ function titleCameras89(decks){
   return {floor,kind,label,x,y,a:Math.atan2(ty-y,tx-x),height,tilt:kind==='warehouse'?.065:-.055};
  });
 }
-let titleWorld89=null,titleIndex89=-1,titleNext89=0,titlePaused89=matchMedia('(prefers-reduced-motion: reduce)').matches,titleLayer89=0,titleLastSize89='',titleSeenSize89='',titleResizeAt89=0,titleFailed89=false;
+const TITLE_INTERVAL90=4000,TITLE_SLIDE90=650;
+let titleSlideUntil90=0,titleWorld89=null,titleIndex89=-1,titleNext89=0,titlePaused89=matchMedia('(prefers-reduced-motion: reduce)').matches,titleLayer89=0,titleLastSize89='',titleSeenSize89='',titleResizeAt89=0,titleFailed89=false;
 function titleBuild89(){
  const before={rings,scene,sceneBinsV34,sceneEpochV34};
  try{build();buildScene();return {rings,scene,bins:sceneBinsV34,epoch:sceneEpochV34,cameras:titleCameras89(rings)};}
@@ -3051,12 +3052,15 @@ function titleRender89(q,destination,now){
 }
 function titleStop89(){
  if(!document.body.classList.contains('title89'))return;
- document.body.classList.remove('title89');titleWorld89=null;titleIndex89=-1;titleNext89=0;titleLastSize89=titleSeenSize89='';titleResizeAt89=0;
- for(const id of ['menuShotA89','menuShotB89']){const c=$(id);c.classList.remove('shown89');c.width=c.height=1;}
+ document.body.classList.remove('title89');titleWorld89=null;titleIndex89=-1;titleNext89=0;titleLastSize89=titleSeenSize89='';titleResizeAt89=0;titleSlideUntil90=0;
+ for(const id of ['menuShotA89','menuShotB89']){const c=$(id);c.classList.remove('shown89','leaving90','sliding90');c.width=c.height=1;}
+ $('menuNext89').disabled=true;
 }
 function titleFrame89(now){
  if(started){titleStop89();return;}
  if(!rendererReady49||!asset||document.hidden||titleFailed89)return;
+ if(now<titleSlideUntil90)return;
+ if(titleSlideUntil90){titleSlideUntil90=0;$('menuNext89').disabled=false;}
  document.body.classList.add('title89');
  const size=innerWidth+'x'+innerHeight,resized=titleLastSize89!==size;
  if(size!==titleSeenSize89){titleSeenSize89=size;titleResizeAt89=now;}
@@ -3066,12 +3070,20 @@ function titleFrame89(now){
   if(!titleWorld89)titleWorld89=titleBuild89();
   const next=titleIndex89<0?0:resized?titleIndex89:(titleIndex89+1)%titleWorld89.cameras.length,q=titleWorld89.cameras[next];
   const incoming=titleLayer89===0?$('menuShotB89'):$('menuShotA89'),outgoing=titleLayer89===0?$('menuShotA89'):$('menuShotB89');
-  titleRender89(q,incoming,now);outgoing.classList.remove('shown89');incoming.classList.add('shown89');titleLayer89=1-titleLayer89;titleIndex89=next;titleLastSize89=size;titleNext89=performance.now()+8000;
+  titleRender89(q,incoming,now);
+  const slide=titleIndex89>=0&&!resized&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+  incoming.classList.remove('shown89','leaving90','sliding90');outgoing.classList.remove('sliding90','leaving90');
+  if(slide){
+   // Reset the recycled layer off-screen before starting both synchronized transforms.
+   void incoming.offsetWidth;incoming.classList.add('sliding90','shown89');outgoing.classList.add('sliding90','leaving90');
+   titleSlideUntil90=performance.now()+TITLE_SLIDE90;
+  }else incoming.classList.add('shown89');
+  outgoing.classList.remove('shown89');titleLayer89=1-titleLayer89;titleIndex89=next;titleLastSize89=size;titleNext89=performance.now()+TITLE_INTERVAL90;
   $('menuSceneLabel89').textContent=q.label;$('menuSceneCount89').textContent=String(next+1).padStart(2,'0')+' / '+titleWorld89.cameras.length;
-  $('menuPause89').disabled=$('menuNext89').disabled=false;document.documentElement.dataset.menuShot89=String(next+1);
+  $('menuPause89').disabled=false;$('menuNext89').disabled=slide;document.documentElement.dataset.menuShot89=String(next+1);
  }catch(e){titleFailed89=true;document.documentElement.dataset.menuError89=String(e.message||e);$('menuSceneLabel89').textContent='시설 배경을 불러오지 못했습니다';console.warn('Title gallery fallback',e);}
 }
 function titlePauseUI89(){const b=$('menuPause89');b.textContent=titlePaused89?'▶':'Ⅱ';b.setAttribute('aria-label',titlePaused89?'배경 자동 전환 재생':'배경 자동 전환 일시 정지');b.title=b.getAttribute('aria-label');}
 $('menuPause89').disabled=$('menuNext89').disabled=true;titlePauseUI89();
-$('menuPause89').onclick=()=>{titlePaused89=!titlePaused89;titleNext89=performance.now()+8000;titlePauseUI89();};
-$('menuNext89').onclick=()=>{const paused=titlePaused89;titlePaused89=false;titleNext89=0;titleFrame89(performance.now());titlePaused89=paused;titlePauseUI89();};
+$('menuPause89').onclick=()=>{titlePaused89=!titlePaused89;titleNext89=performance.now()+TITLE_INTERVAL90;titlePauseUI89();};
+$('menuNext89').onclick=()=>{if(performance.now()<titleSlideUntil90)return;const paused=titlePaused89;titlePaused89=false;titleNext89=0;titleFrame89(performance.now());titlePaused89=paused;titlePauseUI89();};

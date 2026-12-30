@@ -12,7 +12,7 @@ for(let st=3;st<=5;st++){
  for(let i=0;i<12;i++){const j=i*8;v[j]=i<6?-.24:.02;v[j+1]=i<3?.08:i<6?.7:.08;v[j+2]=.46;v[j+6]=i<3?5:10;weights[i*6]=i<3?1:0;}
  assert.deepEqual(Array.from(ctx.footIndices87(v,idx,st,st>=4?weights:null,false)),[0,1,2]);
 }
-const start=src.indexOf('const titleRooms89='),end=src.indexOf('let titleWorld89=',start);vm.runInContext(src.slice(start,end),ctx);
+const start=src.indexOf('const titleRooms89='),end=src.indexOf('const TITLE_INTERVAL90=',start);vm.runInContext(src.slice(start,end),ctx);
 for(let i=0;i<10;i++){
  const w=world(),shots=ctx.titleCameras89(w.rings);
  assert.equal(shots.length,10);assert.equal(new Set(shots.map(q=>q.kind)).size,10);
@@ -21,6 +21,6 @@ for(let i=0;i<10;i++){
 const ids=['story','arena','hunter','free','resume','online89','netcreate','netjoin','netleave','storyCreate','storyJoin','storySettings','pursuit59','researchtest','warehousetest','lab','windowtest','lifttest','notice','menuShotA89','menuShotB89','menuPause89','menuNext89'];
 for(const id of ids)assert(html.includes('id="'+id+'"'),id);
 assert(client.includes('titleFrame89(now)'));assert(client.includes("$('online89').open=true"));
-assert(src.includes('if(started){titleStop89();return;}'));assert(src.includes('performance.now()+8000'));assert(src.includes("destination.getContext('2d',{alpha:false}).drawImage(cv,0,0)"));
+assert(src.includes('if(started){titleStop89();return;}'));assert(src.includes('TITLE_INTERVAL90=4000,TITLE_SLIDE90=650'));assert(src.includes("incoming.classList.add('sliding90','shown89')"));assert(src.includes("outgoing.classList.add('sliding90','leaving90')"));assert(html.includes('transition:transform .65s'));assert(html.includes('transform:translateX(-100%)'));assert(src.includes('if(now<titleSlideUntil90)return;'));assert(src.includes("destination.getContext('2d',{alpha:false}).drawImage(cv,0,0)"));
 assert(src.includes('rings=before.rings;scene=before.scene;sceneBinsV34=before.sceneBinsV34;sceneEpochV34=before.sceneEpochV34;p=before.p;m=before.m;quality=before.quality;'));
 console.log('Normal first-person restored, source foot extraction preserved; 100 real-map camera positions clear; menu controls and state restoration verified.');
