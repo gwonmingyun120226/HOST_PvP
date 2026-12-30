@@ -553,35 +553,6 @@ function cullHost67(objects,eye,front,up,R,projection){
  }
  perfV28.frustum67=(perfV28.frustum67||0)+frustum;perfV28.occluded67=(perfV28.occluded67||0)+occluded;return result;
 }
-function cullHorse88(objects,eye,R,views){
- const ring=rings[p.f],buckets=views.map(()=>[]),planes=views.map(v=>{const right=norm(cross(v.f,v.up)),up=norm(cross(right,v.f)),sx=1/Math.abs(v.pr[0]),sy=1/Math.abs(v.pr[5]);return {f:v.f,right,up,sx,sy,kx:Math.hypot(1,sx),ky:Math.hypot(1,sy)};});
- let walls=[],frustum=0,occluded=0;
- if(R>10000&&ring.complex){
-  for(const w of walls67(ring)){const d=Math.abs(eye[w.axis]-w.coord),q=eye[w.other],l=Math.max(0,w.range[0]-q,q-w.range[1]);if(d>.08&&d<15&&l<12)walls.push([w,d*d+l*l]);}
-  walls.sort((a,b)=>a[1]-b[1]);walls=walls.slice(0,24).map(x=>x[0]);
- }
- for(const o of objects){
-  let b=bounds67(o,R),actor=false;
-  if(!b&&!scare&&o.motion?.[0]>0&&/^(infected[1-5]|beast375_[3-5])(L[1-3])?$/.test(o.k)){
-   const r=(o.motion[0]>=3?5:3.3)*Math.max(...o.sc.map(Math.abs))+.8;
-   if(Number.isFinite(r)){b={c:world(o.x,o.z,o.y,R),r};actor=true;}
-  }
-  if(!b&&!scare&&o.motion?.[0]===-55){
-   const r=2.5*Math.max(...o.sc.map(Math.abs))+.8;
-   if(Number.isFinite(r)){b={c:world(o.x,o.z,o.y+.7,R),r};actor=true;}
-  }
-  if(!b){for(const q of buckets)q.push(o);continue;}
-  const dx=b.c[0]-eye[0],dy=b.c[1]-eye[1],dz=b.c[2]-eye[2],r=b.r;let mask=0;
-  for(let i=0;i<planes.length;i++){
-   const v=planes[i],z=dx*v.f[0]+dy*v.f[1]+dz*v.f[2],d=Math.max(0,z);
-   if(z+r<-.04||Math.abs(dx*v.right[0]+dy*v.right[1]+dz*v.right[2])>d*v.sx+r*v.kx||Math.abs(dx*v.up[0]+dy*v.up[1]+dz*v.up[2])>d*v.sy+r*v.ky)frustum++;else mask|=1<<i;
-  }
-  if(!mask)continue;
-  if(!actor&&walls.length&&walls.some(w=>blocked67(b,eye,w))){occluded++;continue;}
-  for(let i=0;i<buckets.length;i++)if(mask&(1<<i))buckets[i].push(o);
- }
- perfV28.frustum67=(perfV28.frustum67||0)+frustum;perfV28.occluded67=(perfV28.occluded67||0)+occluded;return buckets;
-}
 const wetCache67=new WeakMap(),zero2V67=new Float32Array(2);
 function wetBounds67(ring){
  let q=wetCache67.get(ring);if(q)return q;
@@ -1222,7 +1193,7 @@ function smoothPatch77(src){
  r('float film=fract(sin(dot(gl_FragCoord.xy+','if(lensStrengthV358>0.){float film=fract(sin(dot(gl_FragCoord.xy+');
  r('))*lensStrengthV358;float gray=dot(c,vec3(.2126,.7152,.0722));','))*lensStrengthV358;}float gray=dot(c,vec3(.2126,.7152,.0722));');
  r('const clock=performance.now();if(clock-(updateProbe.lastV34||0)<','const clock=performance.now();if(probeReady&&probeFloorV356===p.f&&perfV28.level>=2&&perfV28.tailMs>32)return;if(clock-(updateProbe.lastV34||0)<');
- r("'HOST V76 · F8 PROFILER'","'HOST V88 · F8 PROFILER'");
- r("'FPS (frame interval): '+(1000/Math.max(1,perfV28.ms)).toFixed(1)","'FPS (frame interval): '+(1000/Math.max(1,perfV28.ms)).toFixed(1)+' · target 60','Frame peak (decaying): '+perfV28.tailMs.toFixed(1)+' ms','Atlas: '+postW+' × '+postH+(perfV28.horse88?' · central '+perfV28.horse88.centerW+' px · sector submissions '+perfV28.horseSubmits88:''),'Scale policy: '+(perfV28.cpuLimited88?'CPU limited / clarity retained':'GPU adaptive')");
+ r("'HOST V76 · F8 PROFILER'","'HOST V89 · F8 PROFILER'");
+ r("'FPS (frame interval): '+(1000/Math.max(1,perfV28.ms)).toFixed(1)","'FPS (frame interval): '+(1000/Math.max(1,perfV28.ms)).toFixed(1)+' · target 60','Frame peak (decaying): '+perfV28.tailMs.toFixed(1)+' ms','Render target: '+postW+' × '+postH,'Scale policy: '+(perfV28.cpuLimited88?'CPU limited / clarity retained':'GPU adaptive')");
  return src;
 }
