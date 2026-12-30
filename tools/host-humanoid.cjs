@@ -128,6 +128,7 @@ async function loadHost42(stage,url,angle,hipZ,pbrUrl,microUrl,contact65Encoded)
   gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,q,gl.STATIC_DRAW);gl.enableVertexAttribArray(9);gl.vertexAttribPointer(9,3,gl.UNSIGNED_SHORT,true,0,0);perfV28.vertexBytes+=q.byteLength;
  }
  gl.bindVertexArray(null);
+ if(typeof initHostHands86==='function')try{initHostHands86(v,idx,mesh[0],stage,!!refUV)}catch(e){gl.bindVertexArray(null);console.warn('HOST hands unavailable',e)}
  perfV28.vertexBytes+=v.byteLength+rgb.byteLength+(uv?.byteLength||0);perfV28.indexBytes+=idx.byteLength;
  for(let i=0;i<4;i++)gpu[name+(i?'L'+i:'')]=mesh;
  (asset.hostHeight42||={})[stage]=stage===1?(refUV?1.91:1.86):1.9;

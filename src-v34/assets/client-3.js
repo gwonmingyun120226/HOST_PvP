@@ -3,7 +3,7 @@ if(!gl){$('story').disabled=$('free').disabled=$('lab').disabled=true;$('notice'
 const VS=`#version 300 es
 precision highp float;
 layout(location=0) in vec3 pos;layout(location=1) in vec3 norm;layout(location=2) in vec2 uv;layout(location=3) in vec4 instanceOriginYawV359;layout(location=4) in vec3 instanceScaleV359;layout(location=5) in vec4 tripoRigV413;layout(location=6) in vec2 tripoTailV413;uniform int instanceModeV359;
-uniform highp float self61;uniform mat3 handBasis85;uniform vec3 handEye85;out float seam50;uniform vec4 tissue50;uniform highp float fade47;uniform vec4 joints55[19];uniform vec4 limits54,dynamics54;uniform vec4 life47,react47,feet47;uniform vec2 hind47;uniform mat4 VP;uniform vec3 origin,scale;uniform float ry,rad,rxV34;uniform vec3 pivotV34;uniform int meshMode;uniform vec4 creatureMotion,bodyPose;uniform vec3 jawUpper,jawLower,mouthTarget;uniform mat4 rigBonesV26[24];uniform int rigActiveV26;uniform int beastModeV375;uniform vec2 gazeV382;uniform float predatorPoseV37;uniform int bioVertexV37;
+uniform highp float self61;uniform mat3 handBasis85,handPose86;uniform vec3 handEye85,handPivot86;out float seam50;uniform vec4 tissue50;uniform highp float fade47;uniform vec4 joints55[19];uniform vec4 limits54,dynamics54;uniform vec4 life47,react47,feet47;uniform vec2 hind47;uniform mat4 VP;uniform vec3 origin,scale;uniform float ry,rad,rxV34;uniform vec3 pivotV34;uniform int meshMode;uniform vec4 creatureMotion,bodyPose;uniform vec3 jawUpper,jawLower,mouthTarget;uniform mat4 rigBonesV26[24];uniform int rigActiveV26;uniform int beastModeV375;uniform vec2 gazeV382;uniform float predatorPoseV37;uniform int bioVertexV37;
 out vec3 wp,wn;out vec2 tc;out vec3 local;out vec3 bioPos;
 vec3 bendX(vec3 v,vec3 pivot,float a){vec3 d=v-pivot;float c=cos(a),s=sin(a);return pivot+vec3(d.x,c*d.y-s*d.z,s*d.y+c*d.z);}
 mat4 mixRigV26(mat4 a,mat4 b,float t){return a*(1.-t)+b*t;}
@@ -42,7 +42,14 @@ float root46(float phase,float motion,float run){
  float bound=-.038+.055*sin(phase-1.)+.021*sin(2.*phase+.3);
  return mix(walk,bound,run)+(idle-bodyPose.z);
 }
-void main(){seam50=0.;float yawV359=instanceModeV359==1?instanceOriginYawV359.w:ry;vec3 originV359=instanceModeV359==1?instanceOriginYawV359.xyz:origin;vec3 scaleV359=instanceModeV359==1?instanceScaleV359:scale;float c=cos(yawV359),s=sin(yawV359);vec3 animated=pos;vec3 animN=norm;bioPos=pos;if(beastModeV375==4){
+void main(){seam50=0.;float yawV359=instanceModeV359==1?instanceOriginYawV359.w:ry;vec3 originV359=instanceModeV359==1?instanceOriginYawV359.xyz:origin;vec3 scaleV359=instanceModeV359==1?instanceScaleV359:scale;float c=cos(yawV359),s=sin(yawV359);vec3 animated=pos;vec3 animN=norm;bioPos=pos;tc=uv;
+ if(self61>.5){
+  vec3 q=handPose86*(pos-handPivot86)*scaleV359+originV359;
+  wp=handEye85+handBasis85*q;wn=normalize(handBasis85*handPose86*norm);
+  local=rad<10000.?vec3(rad*atan(wp.x,rad-wp.y),rad-length(vec2(wp.x,rad-wp.y)),wp.z):wp;
+  gl_Position=VP*vec4(wp,1.);return;
+ }
+ if(beastModeV375==4){
  // V41.3: actual Stage 4 rest-pose vertices and separately weighted leg chains.
  vec3 r=pos/1.65+vec3(0.,.09,0.);float motion=clamp(creatureMotion.z,0.,1.),phase=creatureMotion.y,run=clamp(bodyPose.w,0.,1.)*motion;
  float bob=root46(phase,motion,run);
@@ -533,7 +540,7 @@ if(beastModeV375==3 && joints55[1].w>0. && tripoTailV413.x>0. && creatureMotion.
  q.xz+=axis56*(safeZ56-worldZ56)*smoothstep(.02,.45,tripoTailV413.x);
  animN.xz=mix(animN.xz,mat2(side55,vec2(-side55.y,side55.x))*norm.xz,weight55);
 }
-vec3 n=normalize(animN/scaleV359);if(abs(rxV34)>.00001){vec3 h=pivotV34*scale;float co=cos(rxV34),si=sin(rxV34);q-=h;q.yz=mat2(co,si,-si,co)*q.yz;q+=h;n.yz=mat2(co,si,-si,co)*n.yz;}vec3 v=vec3(c*q.x+s*q.z,q.y,-s*q.x+c*q.z)+originV359;n=vec3(c*n.x+s*n.z,n.y,-s*n.x+c*n.z);local=v;if(meshMode==0&&rad<10000.){float a=v.x/rad;vec3 t=vec3(cos(a),sin(a),0.),u=vec3(-sin(a),cos(a),0.);wp=vec3(rad*sin(a),rad*(1.-cos(a)),v.z)+u*v.y;wn=normalize(t*n.x+u*n.y+vec3(0.,0.,n.z));}else{wp=v;wn=n;}if(self61>.5){wp=handEye85+handBasis85*v;wn=normalize(handBasis85*n);local=rad<10000.?vec3(rad*atan(wp.x,rad-wp.y),rad-length(vec2(wp.x,rad-wp.y)),wp.z):wp;}tc=uv;gl_Position=VP*vec4(wp,1.);}`;
+vec3 n=normalize(animN/scaleV359);if(abs(rxV34)>.00001){vec3 h=pivotV34*scale;float co=cos(rxV34),si=sin(rxV34);q-=h;q.yz=mat2(co,si,-si,co)*q.yz;q+=h;n.yz=mat2(co,si,-si,co)*n.yz;}vec3 v=vec3(c*q.x+s*q.z,q.y,-s*q.x+c*q.z)+originV359;n=vec3(c*n.x+s*n.z,n.y,-s*n.x+c*n.z);local=v;if(meshMode==0&&rad<10000.){float a=v.x/rad;vec3 t=vec3(cos(a),sin(a),0.),u=vec3(-sin(a),cos(a),0.);wp=vec3(rad*sin(a),rad*(1.-cos(a)),v.z)+u*v.y;wn=normalize(t*n.x+u*n.y+vec3(0.,0.,n.z));}else{wp=v;wn=n;}gl_Position=VP*vec4(wp,1.);}`;
 const FS=`#version 300 es
 uniform highp float fade47;
 precision highp float;
@@ -742,7 +749,7 @@ if(abs(fade47)>.5&&creatureMotion.x>0.)col+=vec3(.38,.036,.013)*(1.-smoothstep(.
  if(capturePass==1)col*=.82;col=pow(tone(col),vec3(1./2.2));float fog=blackout>.5?0.:1.-exp(-d*(bay?.020:.012));col=mix(col,(bay?vec3(.030,.027,.023):vec3(.018,.027,.042))*mix(1.,.36,horrorLightV363),fog);float reflectionMask=capturePass==0&&(surfaceKind==3||surfaceKind==1||finishKindV354>0||puddleSurfaceV365==1)&&(materialMetalV412>.35||wetFilm>.05)&&b.a>=.8&&blackout<.5?clamp(1.-max(materialMetalV412*(1.-rr)*.85,wetFilm*.78),.08,.98):b.a;outColor=vec4(col,creatureMotion.x>0.?1.:reflectionMask);}`;
 function shader(type,src){let s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){const message=gl.getShaderInfoLog(s)||'unknown GLSL error';const notice=document.getElementById('notice');if(notice)notice.textContent='그래픽 셰이더 초기화 오류: '+message.slice(0,350);console.error(message);gl.deleteShader(s);throw Error(message);}return s;}
 const prog=gl.createProgram();gl.attachShader(prog,shader(gl.VERTEX_SHADER,VS));gl.attachShader(prog,shader(gl.FRAGMENT_SHADER,FS));gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog));gl.useProgram(prog);
-const U={};for(let s of 'self61 beam58 bulb58 joints55[0] limits54 dynamics54 tissue50 life47 react47 feet47 hind47 fade47 VP origin scale ry rad rxV34 pivotV34 meshMode jawUpper jawLower mouthTarget rigBonesV26[0] rigActiveV26 beastModeV375 gazeV382 predatorPoseV37 bioVertexV37 baseTex normTex emTex tripoMRV412 tripoMaterialV412 base emit cam forward accent power rough metal stageDark hasBase hasNorm hasEmit flashOn isGlow infected reflTex probe probeT probeU probeHalf reflectOn capturePass unlit creatureMotion bodyPose bioKind exterior blackout pickPass pickColor alarmLight alarmPos surfaceKind baySpan rayCountV35 rayMinV35[0] rayMaxV35[0] finishKindV354 finishQualityV354 wetZoneCountV354 wetZonesV354[0] giQualityV356 instanceModeV359 surfaceMicroV362 surfaceMicroReadyV362 shellKitMapV387 shellKitReadyV387 horrorLightV363 floorDeckV363 threatLightV385 creatureLightV381 ceilingFixtureV363 puddleSurfaceV365 survivorWound82 handBasis85 handEye85'.split(' '))U[s]=gl.getUniformLocation(prog,s);const i1=(k,v)=>gl.uniform1i(U[k],v),f1=(k,v)=>gl.uniform1f(U[k],v),v3=(k,v)=>gl.uniform3fv(U[k],v);f1('predatorPoseV37',0);i1('bioVertexV37',0);i1('baseTex',0);i1('normTex',1);i1('emTex',2);i1('tripoMRV412',13);i1('tripoMaterialV412',0);i1('reflTex',3);i1('surfaceMicroV362',11);i1('surfaceMicroReadyV362',0);i1('shellKitMapV387',12);i1('shellKitReadyV387',0);f1('horrorLightV363',0);i1('creatureLightV381',0);f1('floorDeckV363',0);i1('ceilingFixtureV363',0);i1('puddleSurfaceV365',0);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+const U={};for(let s of 'self61 beam58 bulb58 joints55[0] limits54 dynamics54 tissue50 life47 react47 feet47 hind47 fade47 VP origin scale ry rad rxV34 pivotV34 meshMode jawUpper jawLower mouthTarget rigBonesV26[0] rigActiveV26 beastModeV375 gazeV382 predatorPoseV37 bioVertexV37 baseTex normTex emTex tripoMRV412 tripoMaterialV412 base emit cam forward accent power rough metal stageDark hasBase hasNorm hasEmit flashOn isGlow infected reflTex probe probeT probeU probeHalf reflectOn capturePass unlit creatureMotion bodyPose bioKind exterior blackout pickPass pickColor alarmLight alarmPos surfaceKind baySpan rayCountV35 rayMinV35[0] rayMaxV35[0] finishKindV354 finishQualityV354 wetZoneCountV354 wetZonesV354[0] giQualityV356 instanceModeV359 surfaceMicroV362 surfaceMicroReadyV362 shellKitMapV387 shellKitReadyV387 horrorLightV363 floorDeckV363 threatLightV385 creatureLightV381 ceilingFixtureV363 puddleSurfaceV365 survivorWound82 handBasis85 handEye85 handPose86 handPivot86'.split(' '))U[s]=gl.getUniformLocation(prog,s);const i1=(k,v)=>gl.uniform1i(U[k],v),f1=(k,v)=>gl.uniform1f(U[k],v),v3=(k,v)=>gl.uniform3fv(U[k],v);f1('predatorPoseV37',0);i1('bioVertexV37',0);i1('baseTex',0);i1('normTex',1);i1('emTex',2);i1('tripoMRV412',13);i1('tripoMaterialV412',0);i1('reflTex',3);i1('surfaceMicroV362',11);i1('surfaceMicroReadyV362',0);i1('shellKitMapV387',12);i1('shellKitReadyV387',0);f1('horrorLightV363',0);i1('creatureLightV381',0);f1('floorDeckV363',0);i1('ceilingFixtureV363',0);i1('puddleSurfaceV365',0);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
 function lodV28(d,previous,quality,force){
  if(force)return 0;
  const limits=quality===2?[2.9,6.4,13.5]:[3.2,8,17],pad=[.45,.85,1.35];
@@ -1696,7 +1703,7 @@ function puzzleObjects83(objects,ring){
 }
 function initExtras(){initBraid50();refineEquipmentV35();initArchitectureV35();initLayersV357();if(!bloodMeshes82)initBlood82();initAbandonedPuddleV365();initSurfaceDetailV362();finishCreatureMaterialsV372();initBeastsV410();rackMesh();initInteriorV30();initPropVisualV34();puzzleGeometry83();
  for(let [name,c,metal,lit] of [['doorpanelcase29',[.095,.12,.14,1],.60,false],['doorpanelface29',[.22,.25,.26,1],.32,false],['doorpanellamp29',[.77,.095,.055,1],0,true],['doorpanelstripe29',[.63,.59,.42,1],.1,false]]){let id=addMat(name,c,-1,lit);asset.mats[id].metal=metal;asset.mats[id].rough=.47;gpu[name]=boxMesh(id);}
- makeSecondaryMouthV21();for(let [k,c,metal] of [['drawersteel',[.10,.13,.16,1],.55],['drawerfront',[.19,.24,.28,1],.48],['drawertray',[.085,.105,.12,1],.45],['drawerhandle',[.48,.50,.51,1],.8],['itemmetal',[.53,.56,.59,1],.65],['itemblue',[.08,.42,.66,1],.25],['itemamber',[.63,.33,.08,1],.2],['itemred',[.57,.09,.12,1],.25],['jawdark',[.09,.055,.05,1],.08],['jawbone',[.52,.40,.27,1],.04]]){let i=addMat(k,c);asset.mats[i].metal=metal;gpu[k]=k.startsWith('jaw')?taperedJaw(i):boxMesh(i);}let steel=addMat('shaft_steel',[.055,.075,.09,1]);asset.mats[steel].metal=.65;asset.mats[steel].rough=.38;gpu.shaftbox=boxMesh(steel);let mi=addMat('mouth_cavity',[.025,.016,.019,1]);let mr=addMat('mouth_rim',[.26,.19,.15,1]);gpu.mouthcavity=openMouthMesh(mi);gpu.mouthrim=mouthRimMesh(mr);for(let [key,c,metal] of [['buildingwall',[.16,.20,.24,1],.55],['buildingfloor',[.095,.12,.15,1],.70],['buildingceil',[.10,.13,.16,1],.5],['terminalcase',[.12,.18,.21,1],.5],['terminalface',[.08,.55,.48,1],.1],['liftred',[1,.025,.015,1],.1]]){let j=addMat(key,c);asset.mats[j].metal=metal;asset.mats[j].rough=.4;gpu[key]=boxMesh(j);}let light=addMat('shaft_light',[.61,.79,.92,1],-1,true);gpu.shaftlight=boxMesh(light);let yellow=addMat('shaft_yellow',[.75,.36,.025,1],-1,true);gpu.shaftyellow=boxMesh(yellow);let m=addMat('guide_yellow',[.97,.56,.018,1],-1,true);let vv=[],ii=[];for(let j=0;j<=12;j++){let x=j/12;vv.push(x,0,-.5,0,1,0,x,0,x,0,.5,0,1,0,x,1);if(j<12){let k=j*2;ii.push(k,k+3,k+2,k,k+1,k+3);}}gpu.floorstripe=makeMesh(vv,ii,m);initHunterHands85();}
+ makeSecondaryMouthV21();for(let [k,c,metal] of [['drawersteel',[.10,.13,.16,1],.55],['drawerfront',[.19,.24,.28,1],.48],['drawertray',[.085,.105,.12,1],.45],['drawerhandle',[.48,.50,.51,1],.8],['itemmetal',[.53,.56,.59,1],.65],['itemblue',[.08,.42,.66,1],.25],['itemamber',[.63,.33,.08,1],.2],['itemred',[.57,.09,.12,1],.25],['jawdark',[.09,.055,.05,1],.08],['jawbone',[.52,.40,.27,1],.04]]){let i=addMat(k,c);asset.mats[i].metal=metal;gpu[k]=k.startsWith('jaw')?taperedJaw(i):boxMesh(i);}let steel=addMat('shaft_steel',[.055,.075,.09,1]);asset.mats[steel].metal=.65;asset.mats[steel].rough=.38;gpu.shaftbox=boxMesh(steel);let mi=addMat('mouth_cavity',[.025,.016,.019,1]);let mr=addMat('mouth_rim',[.26,.19,.15,1]);gpu.mouthcavity=openMouthMesh(mi);gpu.mouthrim=mouthRimMesh(mr);for(let [key,c,metal] of [['buildingwall',[.16,.20,.24,1],.55],['buildingfloor',[.095,.12,.15,1],.70],['buildingceil',[.10,.13,.16,1],.5],['terminalcase',[.12,.18,.21,1],.5],['terminalface',[.08,.55,.48,1],.1],['liftred',[1,.025,.015,1],.1]]){let j=addMat(key,c);asset.mats[j].metal=metal;asset.mats[j].rough=.4;gpu[key]=boxMesh(j);}let light=addMat('shaft_light',[.61,.79,.92,1],-1,true);gpu.shaftlight=boxMesh(light);let yellow=addMat('shaft_yellow',[.75,.36,.025,1],-1,true);gpu.shaftyellow=boxMesh(yellow);let m=addMat('guide_yellow',[.97,.56,.018,1],-1,true);let vv=[],ii=[];for(let j=0;j<=12;j++){let x=j/12;vv.push(x,0,-.5,0,1,0,x,0,x,0,.5,0,1,0,x,1);if(j<12){let k=j*2;ii.push(k,k+3,k+2,k,k+1,k+3);}}gpu.floorstripe=makeMesh(vv,ii,m);}
 function makeSign(code,label,ring){let key='sign_'+code;if(signCache[key])return key;let c=document.createElement('canvas');c.width=1024;c.height=160;let ctx=c.getContext('2d');ctx.fillStyle={A:'#1d354b',B:'#6b4f17',C:'#5c1d1d',D:'#245540'}[ring];ctx.fillRect(0,0,1024,160);ctx.strokeStyle='#edf7ff';ctx.lineWidth=8;ctx.strokeRect(11,11,1002,138);ctx.fillStyle='#f0f6ff';ctx.font='600 64px Arial';ctx.textBaseline='middle';ctx.textAlign='center';ctx.fillText(code+'  '+label,512,82,960);let t=gl.createTexture();gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.generateMipmap(gl.TEXTURE_2D);let tex=textures.push(t)-1,m=addMat(key,[1,1,1,1],tex,true);gpu[key]=makeMesh([-.5,-.5,0,0,0,1,0,1, .5,-.5,0,0,0,1,1,1, .5,.5,0,0,0,1,1,0, -.5,.5,0,0,0,1,0,0],[0,1,2,0,2,3],m);signCache[key]=true;return key;}
 let probeFloorV356=-1;let quality=1,pitch=0,crouchY=.82,probeKey='',probeFace=0,probeReady=false,probePos=[0,0,0],probeX=[1,0,0],probeY=[0,1,0],probeBox=[9,1.1,1.5],probeTarget=null,probeFront=0,probeCubes=[];
 const faceDirs=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]],faceUps=[[0,-1,0],[0,-1,0],[0,0,1],[0,0,-1],[0,-1,0],[0,-1,0]];
@@ -2168,58 +2175,72 @@ function hunterView61(q,r,dt,now){
  v.roll=v.bank+.008*lateral*walk;v.run=run;v.strike=strike;v.roar=roar;
  return v;
 }
-// Camera-space infected hands, built once. Local +Z faces the viewer.
-function initHunterHands85(){
- const skin=addMat('bio_skin',[.48,.35,.30,1]),claw=addMat('bio_claw38',[.10,.075,.065,1]),fiber=addMat('bio_fiber',[.35,.09,.08,1]),nail=addMat('handNail85',[.29,.23,.19,1]);
- asset.mats[skin].rough=.73;asset.mats[claw].rough=.48;asset.mats[fiber].rough=.68;asset.mats[nail].rough=.55;
- for(const st of [1,2])for(const side of [-1,1]){
-  const parts=new Map(),N=12,mut=st===2;
-  function tube(mat,rows){
-   let g=parts.get(mat);if(!g)parts.set(mat,g={v:[],i:[]});
-   const start=g.v.length/8;
-   for(let j=0;j<rows.length;j++){
-    const [x,y,z,rx,rz]=rows[j],prev=rows[Math.max(0,j-1)],next=rows[Math.min(rows.length-1,j+1)];
-    const d=norm(next.slice(0,3).map((x,i)=>x-prev[i])),a=norm(cross([0,0,1],d)),b=cross(d,a);
-    for(let k=0;k<=N;k++){
-     const t=k/N*TAU,c=Math.cos(t),s=Math.sin(t),n=norm(a.map((v,i)=>v*c/Math.max(.001,rx)+b[i]*s/Math.max(.001,rz)));
-     const q=[x,y,z].map((v,i)=>v+a[i]*rx*c+b[i]*rz*s);
-     g.v.push(q[0]*side,q[1],q[2],n[0]*side,n[1],n[2],k/N,j/(rows.length-1));
-     if(j<rows.length-1&&k<N){const i=start+j*(N+1)+k,J=i+N+1;if(side>0)g.i.push(i,i+1,J,i+1,J+1,J);else g.i.push(i,J,i+1,i+1,J,J+1);}
-    }
-   }
-  }
-  // Continuous wrist, palm and forearm; broad knuckles, narrow wrist.
-  tube(skin,[[.16,-.30,.20,.066,.052],[.104,-.22,.116,.057,.047],[.054,-.135,.063,.041,.034],[.020,-.072,.027,.033,.026],[.007,-.036,.009,.046,.027],[0,.007,0,.050,.028],[0,.036,-.004,.047,.024],[0,.056,-.006,.036,.016],[0,.066,-.008,.002,.002]]);
-  for(const [i,x,y,len,r,spread] of [[0,-.033,.039,.105,.013,-.025],[1,-.010,.048,.124,.014,-.006],[2,.016,.044,.109,.013,.012],[3,.038,.031,.089,.011,.027]]){
-   const L=len*(mut?1.17:1),z=-.007,flex=mut?.046:.022,tip=[x+spread,y+L,z-flex];
-   tube(skin,[[x,y-.009,z,r*.82,r*.89],[x,y,z,r,r],[x+spread*.35,y+L*.33,z-.005,r*.95,r*.90],[x+spread*.57,y+L*.48,z-flex*.23,r*.80,r*.78],[x+spread*.77,y+L*.72,z-flex*.64,r*.83,r*.82],[x+spread*.94,y+L*.91,z-flex*.90,r*.65,r*.69],[...tip,.002,.002]]);
-   const n=mut?claw:nail;
-   tube(n,[[x+spread*.75,y+L*.76,z-flex*.65+r*.50,r*.54,.0035],[x+spread*.94,y+L*.94,z-flex*.90+r*.50,r*.55,.004],[tip[0]+spread*.10,tip[1]+(mut?.021:.003),tip[2]+(mut?-.013:.003),.001,.001]]);
-   if(mut)tube(fiber,[[x*.75,-.054,.026,.0015,.001],[x*.85,-.015,.029,.003,.0018],[x,.020,.022,.0025,.0016],[x,y-.004,z+r*.76,.001,.001]]);
-  }
-  // Splayed, opposed thumb gives the grasp silhouette instead of a mitten shape.
-  tube(skin,[[-.033,-.031,.005,.020,.019],[-.053,-.010,.002,.019,.016],[-.077,.004,-.005,.015,.014],[-.099,.009,-.017,.013,.012],[-.111,.016,-.028,.002,.002]]);
-  tube(mut?claw:nail,[[-.084,.008,.004,.008,.003],[-.103,.015,-.011,.007,.003],[-.111-(mut?.014:0),.019,-.025,.001,.001]]);
-  gpu['hunterHand85_'+st+'_'+side]=Array.from(parts,([mat,g])=>makeMesh(g.v,g.i,mat)).flat();
+// Separate index-only views of the actual sculpted HOST models. Original VAO attributes,
+ // colours, anatomical overlays, UVs, and material stay on the shared GPU buffers.
+function hostHandGeometry86(v,idx,st,side,ref){
+ const originalSide=-side,key=st===1?(ref?0:2):4;
+ const [pivot,wrist,cut,turn]=[
+  [[-.486,.902,-.10],[-.467,1.015,-.06],1.18,Math.PI/2],
+  [[.433,.802,.235],[.408,.945,.17],1.12,0],
+  [[-.306,.914,-.10],[-.299,1.015,-.05],1.18,Math.PI/2],
+  [[.367,.794,.24],[.382,.945,.16],1.12,0],
+  [[-.388,.765,.635],[-.435,.995,.565],1.17,-.22],
+  [[.38,.66,.67],[.431,.939,.637],1.13,.22]
+ ][key+(originalSide>0?1:0)];
+ const Y=norm(pivot.map((q,i)=>q-wrist[i])),Z=norm(Y.map((q,i)=>(i===2?1:0)-q*Y[2])),X=cross(Y,Z);
+ const c=Math.cos(turn),s=Math.sin(turn),A=X.map((x,i)=>c*x-s*Z[i]),B=X.map((x,i)=>s*x+c*Z[i]);
+ const allowed=new Uint8Array(v.length/8);
+ for(let i=0;i<allowed.length;i++)allowed[i]=v[i*8+6]*originalSide>.45&&v[i*8+1]<cut?1:0;
+ const faces=[];for(let i=0;i<idx.length;i+=3){const a=idx[i],b=idx[i+1],c=idx[i+2];if(allowed[a]&&allowed[b]&&allowed[c])faces.push(a,b,c);}
+ return {pivot,axes:[A,Y,B],indices:Uint32Array.from(faces)};
+}
+function initHostHands86(v,idx,part,st,ref){
+ // Clone the original attribute bindings without copying any model vertex/texture data.
+ gl.bindVertexArray(part.vao);
+ const attributes=[];
+ for(const i of [0,1,2,7,8,9])if(gl.getVertexAttrib(i,gl.VERTEX_ATTRIB_ARRAY_ENABLED))attributes.push([i,gl.getVertexAttrib(i,gl.VERTEX_ATTRIB_ARRAY_BUFFER_BINDING),gl.getVertexAttrib(i,gl.VERTEX_ATTRIB_ARRAY_SIZE),gl.getVertexAttrib(i,gl.VERTEX_ATTRIB_ARRAY_TYPE),gl.getVertexAttrib(i,gl.VERTEX_ATTRIB_ARRAY_NORMALIZED),gl.getVertexAttrib(i,gl.VERTEX_ATTRIB_ARRAY_STRIDE),gl.getVertexAttribOffset(i,gl.VERTEX_ATTRIB_ARRAY_POINTER)]);
+ for(const side of [-1,1]){
+  const {pivot,axes,indices}=hostHandGeometry86(v,idx,st,side,ref);
+  if(indices.length<300)continue;
+  const vao=gl.createVertexArray();gl.bindVertexArray(vao);
+  for(const [i,buffer,size,type,normalized,stride,offset] of attributes){gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,size,type,normalized,stride,offset);}
+  const ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);
+  gpu['hunterHand85_'+st+'_'+side]=[{vao,mat:part.mat,count:indices.length,indexType:gl.UNSIGNED_INT,pivot,axes}];
+  perfV28.indexBytes+=indices.byteLength;
  }
+ gl.bindVertexArray(null);
+}
+function hunterHandPose86(axes,side,wave,attack){
+ // A rigid camera-space arm pose; original finger and claw geometry is untouched.
+ const roll=side*(.20-.045*attack+.025*wave),pitch=-.19-.21*attack+.035*wave,yaw=side*(.06+.14*attack);
+ const cr=Math.cos(roll),sr=Math.sin(roll),cp=Math.cos(pitch),sp=Math.sin(pitch),cy=Math.cos(yaw),sy=Math.sin(yaw);
+ const rows=[[],[],[]];
+ for(let k=0;k<3;k++){
+  const x=axes[0][k],y=axes[1][k],z=axes[2][k],X=cr*x-sr*y,Y=sr*x+cr*y,H=cp*Y-sp*z,D=sp*Y+cp*z;
+  rows[0].push(cy*X+sy*D);rows[1].push(H);rows[2].push(-sy*X+cy*D);
+ }
+ return [rows[0][0],rows[1][0],rows[2][0],rows[0][1],rows[1][1],rows[2][1],rows[0][2],rows[1][2],rows[2][2]];
 }
 function hunterHands85(v,eye,f,up,projection,now){
  if(v.st>2)return;
  const right=norm(cross(f,up)),vertical=norm(cross(right,f));
  gl.uniformMatrix3fv(U.handBasis85,false,[...right,...vertical,...f.map(x=>-x)]);
  v3('handEye85',eye);
- const aspect=projection[5]/projection[0],size=Math.min(1,Math.max(.38,aspect/.95));
+ const aspect=projection[5]/projection[0],size=Math.min(1,Math.max(.31,aspect/.95))*(v.st===2?.82:1);
  const grip=p.hold61>0?1:0,attack=Math.max(v.strike,grip*.55);
- const objects=[];
- for(const side of [-1,1]){
-  const wave=Math.sin(v.phase+(side>0?Math.PI:0))*v.motion;
-  const depth=.52-.09*attack+.027*wave;
-  const x=side*(.76-.22*attack)*depth/projection[0];
-  const y=(-.57+(side<0?.10:0))*depth/projection[5]+size*(.014*wave+.006*Math.sin(now*2.5+side)+.044*attack+.018*v.roar);
-  objects.push({k:'hunterHand85_'+v.st+'_'+side,x,y,z:-depth,rot:side*(.08+.12*attack),sc:[size,size,size],flat:1,rxV34:-.08-.22*attack,pivotV34:[0,0,0]});
- }
  gl.depthRange(0,.025);gl.uniform1f(U.self61,1);
- try{for(const o of objects)for(const part of gpu[o.k]||[])drawPart(o,part)}finally{gl.uniform1f(U.self61,0);gl.depthRange(0,1)}
+ try{
+  for(const side of [-1,1]){
+   const k='hunterHand85_'+v.st+'_'+side,part=gpu[k]?.[0];if(!part)continue;
+   const wave=Math.sin(v.phase+(side>0?Math.PI:0))*v.motion;
+   const depth=.53-.07*attack+.025*wave;
+   const x=side*(.76-.18*attack)*depth/projection[0];
+   const y=(-.57+(side<0?.10:0))*depth/projection[5]+size*(.014*wave+.006*Math.sin(now*2.5+side)+.034*attack+.018*v.roar);
+   v3('handPivot86',part.pivot);
+   gl.uniformMatrix3fv(U.handPose86,false,hunterHandPose86(part.axes,side,wave,attack));
+   drawPart({k,x,y,z:-depth,rot:0,sc:[size,size,size],flat:1,motion:[v.st,0,0,0]},part);
+  }
+ }finally{gl.uniform1f(U.self61,0);gl.depthRange(0,1)}
 }
 // Position based ragdoll, in the rolled-out deck tangent plane, in metres.
 function fallen61(b,o,ring,dt){
