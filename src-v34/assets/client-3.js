@@ -1630,7 +1630,7 @@ function initBeastsV410(){
   if(triangles>20000||groups.size!==13||lo[1]<0||!Number.isFinite(top))throw Error('Original creature budget or anatomy '+stage+':'+lod+' '+triangles);
   const name='beast375_'+stage+(lod?'L'+lod:''),legacy='infected'+stage+(lod?'L'+lod:'');
   gpu[name]=Array.from(M.entries()).flatMap(([m,b])=>makeMesh(b.v,b.i,m));gpu[legacy]=gpu[name];
-  if(lod===1){const parts=[];let i=0;for(const b of M.values()){const part=gpu[name][i++],sub=beastFootPart87(b.v,b.i,part,stage,null,true);if(sub)parts.push(sub);}gpu['footView87_'+stage]=parts;}
+  if(lod===1&&gpu[name][0]?.vao&&typeof beastFootPart87==='function'){const parts=[];let i=0;for(const b of M.values()){const part=gpu[name][i++],sub=beastFootPart87(b.v,b.i,part,stage,null,true);if(sub)parts.push(sub);}gpu['footView87_'+stage]=parts;}
   (asset.infectedLOD['beast375_'+stage]||=[])[lod]=triangles;(asset.infectedLOD['infected'+stage]||=[])[lod]=triangles;
   (asset.beastHeightV384||={})[stage]=Math.max(asset.beastHeightV384[stage]||0,top);
   (asset.beastOriginalV410||={})[stage+':'+lod]={triangles,features,lo,hi,top,groups:[...groups].sort((a,b)=>a-b),design:p,skeleton:q};
