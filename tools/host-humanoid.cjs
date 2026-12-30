@@ -750,7 +750,7 @@ function qualityPatch70(src){
  r('skinColor=vec4(hostColor.rgb,step(hostColor.a,.5));','skinColor=vec4(hostColor.rgb,step(hostColor.a,.5)*float(beastModeV375==0));');
  r('function selectInfectedLOD(o){','function selectInfectedLOD(o,self70=false){');
  r("if(!forced){const stageN=Number(base.slice(-1));if(perfV28.level>=2||stageN>=3&&perfV28.level>=1||mode==='hunter'&&stageN>=3)level=Math.max(level,1);if(perfV28.level>=3&&stageN>=3)level=Math.max(level,2);}","const stageN=Number(base.slice(-1));if(stageN>=3){level=creatureLOD70(d,lodHistoryV28.get(key+':'+self70),quality,perfV28.level,stageN,mode==='lab'||!!scare,self70);key+=':'+self70;}else if(!forced&&perfV28.level>=2)level=Math.max(level,1);");
- r('selectInfectedLOD(o);\n if(animal){','selectInfectedLOD(o,true);\n if(animal){');
+ if(src.includes('selectInfectedLOD(o);\n if(animal){'))r('selectInfectedLOD(o);\n if(animal){','selectInfectedLOD(o,true);\n if(animal){');
  // Keep the budget-specific reduction for distant creatures but never flatten the close imported material.
  r("i1('hostDetail67',o.motion?.[0]>0?(perfV28.level>=3?2:/L[2-3]$/.test(o.k)?2:perfV28.level>=2||/L1$/.test(o.k)?1:0):0);","i1('hostDetail67',o.motion?.[0]>=3?(/L[2-3]$/.test(o.k)?2:/L1$/.test(o.k)?1:0):o.motion?.[0]>0?(perfV28.level>=3?2:/L[2-3]$/.test(o.k)?2:perfV28.level>=2||/L1$/.test(o.k)?1:0):0);");
  r('if((capturePass==1||renderBudget67>=3)&&k!=0)continue;','if((capturePass==1||renderBudget67>=3&&!(tripoMaterialV412==1&&hostDetail67==0))&&k!=0)continue;');
