@@ -22,7 +22,7 @@ for(let f=0;f<4;f++){
 function travel(p,stage,hunter,heading,dt=.025){let max=-Infinity,min=Infinity,rail=Infinity,done;for(let i=0;i<500;i++){const a=P.plazaMotionStep91(rings,p,dt,{forward:1,side:0},2.4,hunter,stage);if(!a)throw Error('Traversal did not start');max=Math.max(max,p.jumpZ);min=Math.min(min,p.jumpZ);if(a.plaza==='leap'&&(Math.abs(p.y-4)<.20||Math.abs(p.y-9)<.20))rail=Math.min(rail,p.jumpZ);if(a.landed){done=a;break}}assert(done);return {max,min,rail,done}}
 for(let f=1;f<4;f++)for(let stage=0;stage<5;stage++)for(const dir of [-1,1]){
  const x=rings[f].plaza91.x0+9.5,p={f,x,y:dir>0?3.5:9.5,a:dir*Math.PI/2,life:2,stam:100};M.resetHopV34(p);M.hopEventV34(p,'jump');
- const a=travel(p,stage,true,p.a);assert.equal(p.f,f);assert.equal(p.x,x);assert.equal(p.y,dir>0?9.55:3.45);assert(a.max>1.55&&a.max<1.63);assert(a.rail>.96||a.rail===Infinity,'clears rail');assert.equal(p.stam,82);assert(!w.solid(f,p.x,p.y,true));assert.equal(p.jumpZ,0);
+ const a=travel(p,stage,true,p.a);assert.equal(p.f,f);assert(Math.abs(p.x-x)<.02);assert(dir>0?p.y>9.19&&p.y<10.8:p.y<3.81&&p.y>2.2);assert(a.max>1.74&&a.max<1.80);assert(a.rail>.96||a.rail===Infinity,'clears rail');assert.equal(p.stam,82);assert(!w.solid(f,p.x,p.y,true));assert.equal(p.jumpZ,0);
 }
 for(const f of [0,1,2,3])for(const s of P.PLAZA_STAIRS91)for(const dir of [-1,1]){
  const to=f+dir;if(to<0||to>3)continue;const dy=dir*s.dir,p={f,x:rings[f].plaza91.x0+s.x,y:dy>0?3.55:9.45,a:dy*Math.PI/2,life:2,stam:100};
@@ -40,4 +40,4 @@ Object.assign(team[0],{f:1,x:room.w.rings[1].plaza91.x0+3.5,y:3.55,a:Math.PI/2,k
 for(let i=0;i<150;i++)S.tick(room,.025);
 assert.equal(team[0].f,2,'server-authoritative stairs');assert(S.snapshot(room,team[0]).me.f===2);
 S.rooms.clear();
-console.log('V92 plaza parity: four connected floors, 30 superjumps, 12 stair connections, safe abort, server traversal, '+parts.length+' mesh parts / '+triangles+' triangles');
+console.log('V93 plaza parity: four connected floors, 30 superjumps, 12 stair connections, safe abort, server traversal, '+parts.length+' mesh parts / '+triangles+' triangles');

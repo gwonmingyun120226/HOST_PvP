@@ -2317,9 +2317,10 @@ function drawHunterFeet87(o,sector=0){
 }
 function hunterView61(q,r,dt,now){
  const st=stage+1,animal=st>=3;
- let v=p.view61;
+ let v=p.view61;const wasAir=v?.air93,air=plazaInside91(r,p.x)&&(p.plazaAir93||p.plazaMotion91&&p.plazaMotion91.kind!=='stair');
  if(!v||v.st!==st||v.f!==p.f)v=p.view61={st,f:p.f,x:q.x,y:q.y,a:p.a,phase:0,motion:0,speed:0,bank:0,bob:0,nod:0};
- const travel=Math.hypot(delta(q.x,v.x,r.size),q.y-v.y),speed=travel>.95?0:Math.min(7,travel/Math.max(.001,dt));
+ const travel=Math.hypot(delta(q.x,v.x,r.size),q.y-v.y),speed=air||Math.abs(p.jumpZ||0)>.10||travel>.95?0:Math.min(7,travel/Math.max(.001,dt));
+ v.air93=!!air;v.land93=wasAir&&!air?.24:Math.max(0,(v.land93||0)-dt);
  const smooth=(x,y,k)=>x+(y-x)*(1-Math.exp(-dt*k));
  v.speed=smooth(v.speed,speed,14);
  v.motion=smooth(v.motion,Math.min(1,v.speed/1.7),16);
@@ -2327,7 +2328,7 @@ function hunterView61(q,r,dt,now){
  v.a=p.a;v.x=q.x;v.y=q.y;
  const run=clampV383((v.speed-1.35)/1.65,0,1),sc=animal?beastScaleV384(st)[2]:1;
  const length=animal?2*(st===3?.18:.155)*(1+.67*run)*sc/(.68-.295*run):.82+stage*.07;
- if(!(p.jumpZ>.1))v.phase+=Math.min(26,TAU*v.speed/Math.max(.54,length))*dt;
+ if(!air&&Math.abs(p.jumpZ||0)<.1)v.phase+=Math.min(26,TAU*v.speed/Math.max(.54,length))*dt;
  const a=v.phase,walk=v.motion,side=.5-.355*run;
  let taps=0,lateral=0;
  const lag=st===5?[0,.5-.22*run,.54*run]:[0,.38+.15*run];
@@ -2338,7 +2339,7 @@ function hunterView61(q,r,dt,now){
  const wave=animal?walk*((1-run)*.012*Math.sin(2*a)+run*(.031*Math.sin(a-1)+.009*Math.sin(2*a+.3))-.007*taps):.012*walk*Math.sin(2*a);
  const roar=Math.sin(Math.PI*(p.roar61||0)/1.25);
  const strike=Math.sin(Math.PI*(p.strike61||0)/.52);
- v.bob=smooth(v.bob,wave+.004*Math.sin(now*2.7)-.026*strike,21);
+ v.bob=smooth(v.bob,(air?0:wave+.004*Math.sin(now*2.7))-.026*strike-.095*Math.sin(Math.PI*(v.land93||0)/.24),21);
  v.nod=smooth(v.nod,(animal?-.32*wave+.007*run*Math.cos(a):0)+.042*roar-.034*strike,14);
  v.roll=v.bank+.008*lateral*walk;v.run=run;v.strike=strike;v.roar=roar;
  return v;
@@ -2825,7 +2826,7 @@ function feet47(o,ring,dt,now){
  }
  if(now>=v.next){
   v.next=now+.04;v.targets.fill(0);
-  if(ring.cratesV34?.length&&o.y<.32){
+  if(!v.air93&&ring.cratesV34?.length&&o.y<.32){
    const cs=Math.cos(o.rot),sn=Math.sin(o.rot),s=o.sc;
    for(let k=0;k<n;k++){
     const [lateral,forward]=pads50[st][k];
@@ -3007,7 +3008,7 @@ function smoothPose(o,dt,remote=false){let a=o.pose;
  const requested53=o.heading??o.a;
  const heading53=Number.isFinite(requested53)?requested53:(Number.isFinite(a?.heading)?a.heading:0);
  if(a&&!Number.isFinite(a.heading))a.heading=heading53;
-if(!a||a.f!==o.f||Math.abs(delta(o.x,a.x,rings[o.f].size))>5||Math.abs(o.y-a.y)>5)a=o.pose={f:o.f,x:o.x,y:o.y,heading:heading53,gait:o.gait||0,move:0,duck:doorDuck(o,rings[o.f]),attack:0,jumpZ:o.jumpZ||0};let r=rings[o.f],k=1-Math.exp(-dt*19),kk=1-Math.exp(-dt*12);if(o===m){const target=stage>=2&&!o.stun&&(mode==='lab'?labWalk:(o.moving>.16||a.move>.16))?1:0;a.predatorV37=(a.predatorV37||0)+(target-(a.predatorV37||0))*(1-Math.exp(-dt*(target>0?3.2:4.5)));}a.x=remote?wrap(a.x+delta(o.x,a.x,r.size)*k,r.size):o.x;a.y=remote?a.y+(o.y-a.y)*k:o.y;if(o===m){
+if(!a||a.f!==o.f||Math.abs(delta(o.x,a.x,rings[o.f].size))>5||Math.abs(o.y-a.y)>5)a=o.pose={f:o.f,x:o.x,y:o.y,heading:heading53,gait:o.gait||0,move:0,duck:doorDuck(o,rings[o.f]),attack:0,jumpZ:o.jumpZ||0};let r=rings[o.f],k=1-Math.exp(-dt*19),kk=1-Math.exp(-dt*12);if(o===m){const target=stage>=2&&!o.stun&&!o.plazaAir93&&!(o.plazaMotion91&&o.plazaMotion91.kind!=='stair')&&(mode==='lab'?labWalk:(o.moving>.16||a.move>.16))?1:0;a.predatorV37=(a.predatorV37||0)+(target-(a.predatorV37||0))*(1-Math.exp(-dt*(target>0?3.2:4.5)));}a.x=remote?wrap(a.x+delta(o.x,a.x,r.size)*k,r.size):o.x;a.y=remote?a.y+(o.y-a.y)*k:o.y;if(o===m){
  const error=delta(heading53,a.heading,TAU);
  const lead=delta(heading53,a.head55??a.heading,TAU);
  a.head55=delta((a.head55??a.heading)+lead*(1-Math.exp(-dt*24)),0,TAU);
@@ -3019,7 +3020,7 @@ if(!a||a.f!==o.f||Math.abs(delta(o.x,a.x,rings[o.f].size))>5||Math.abs(o.y-a.y)>
   a.rawGait48=target;
   a.unwrapped48=(a.unwrapped48??a.gait)+Math.atan2(Math.sin(step),Math.cos(step));
   a.gait+=(a.unwrapped48-a.gait)*k;
- }else a.gait+=( (o.gait||0)-a.gait)*k;a.move+=((o.stun>0?0:o.moving||0)-a.move)*kk;a.duck=safeDuck53(a.duck,0);const duckTarget=mode==='lab'&&labDuck?1:doorDuck({...o,x:a.x,y:a.y},r);
+ }else a.gait+=( (o.gait||0)-a.gait)*k;a.air93=!!(o.plazaAir93||o.plazaMotion91&&o.plazaMotion91.kind!=='stair');a.move+=((o.stun>0||a.air93?0:o.moving||0)-a.move)*kk;a.duck=safeDuck53(a.duck,0);const duckTarget=a.air93?.18:mode==='lab'&&labDuck?1:doorDuck({...o,x:a.x,y:a.y},r);
  if(o===m&&stage>=2){
   // Begin lowering before the shoulders cross the lintel. Recover more slowly.
   const lead=mode==='lab'?0:Math.min(1.05,.75*a.move);
@@ -3048,7 +3049,13 @@ const head61=mode==='hunter'&&!liftRide&&!scare?hunterView61(viewP,ring,dt,now):
 let eyeTarget=medWake?wakePose(medWake.t).height:mode==='hunter'?([1.38,1.44,1.23,1.27,1.32][stage]-(.43+stage*.025)*Math.max(keys.KeyC?.85:0,doorDuck({...p,lift:liftRide},ring))):scare?(.82-(scare.fatal?.44:0)*ease((scare.t-1.49)/.28)):cabState?.phase==='inside'?.77525:cabState?.phase==='enter'?.68:keys.KeyC?.55:crewEye55;if(p.seat&&!scare&&!medWake)eyeTarget=p.seat.h+seatEye55;if(local56&&p.down59)eyeTarget=p.carried59?.64:.226;
  if(local56&&p.action59)eyeTarget=.63;
  if(local56)eyeTarget-=.044*local56.land+.16*local56.g[2]+.032*Math.sin(local56.sit*Math.PI);
-eyeTarget+=scare||medWake||cabState||liftRide?0:p.jumpZ||0;if(peek79)crouchY=peek79.height;else crouchY+=(eyeTarget-crouchY)*(1-Math.exp(-dt*19));let shake=liftRide&&liftRide.t>LIFT_CLOSE&&!liftRide.arrived?Math.sin(liftRide.t*18)*.011*Math.sin(Math.PI*liftProgress()):0;const camPitch61=peek79?.pitch??(pitch+(head61?.nod||0)-.065*(p.front61||1)*Math.sin(Math.PI*(p.impact61||0)/.48));
+const jumpEye93=scare||medWake||cabState||liftRide?0:p.jumpZ||0;
+if(head61&&inPlaza91&&!scare&&!medWake&&!liftRide&&(head61.air93||head61.land93>0||p.camAir93)){
+ const target=p.f*PLAZA_HEIGHT91+jumpEye93,cam=p.camAir93||(p.camAir93={alt:target,head:eyeTarget});
+ cam.alt=net?.entered?cam.alt+(target-cam.alt)*(1-Math.exp(-dt*35)):target;
+ cam.head+=(eyeTarget-cam.head)*(1-Math.exp(-dt*19));crouchY=cam.head+cam.alt-p.f*PLAZA_HEIGHT91;
+ if(!head61.air93&&head61.land93<=0&&Math.abs(cam.alt-target)<.012)p.camAir93=null;
+}else{p.camAir93=null;eyeTarget+=jumpEye93;if(peek79)crouchY=peek79.height;else crouchY+=(eyeTarget-crouchY)*(1-Math.exp(-dt*19));}let shake=liftRide&&liftRide.t>LIFT_CLOSE&&!liftRide.arrived?Math.sin(liftRide.t*18)*.011*Math.sin(Math.PI*liftProgress()):0;const camPitch61=peek79?.pitch??(pitch+(head61?.nod||0)-.065*(p.front61||1)*Math.sin(Math.PI*(p.impact61||0)/.48));
 let eye=world(viewP.x,viewP.y-6.5,crouchY+shake+(local56?.bob||0)+(head61?.bob||0),R),f=norm([t[0]*Math.cos(lookA79)*Math.cos(camPitch61)+up[0]*Math.sin(camPitch61),t[1]*Math.cos(lookA79)*Math.cos(camPitch61)+up[1]*Math.sin(camPitch61),Math.sin(lookA79)*Math.cos(camPitch61)]);const bank61=(head61?.roll||0)-.072*(p.side61||0)*Math.sin(Math.PI*(p.impact61||0)/.48);
 if(bank61){const axis61=norm(cross(f,up));up=norm(up.map((x,i)=>x+bank61*axis61[i]))}
 f1('rad',R);gl.activeTexture(gl.TEXTURE11);gl.bindTexture(gl.TEXTURE_2D,surfaceDetailTexV362||textures[0]||null);i1('surfaceMicroReadyV362',surfaceDetailTexV362?1:0);gl.activeTexture(gl.TEXTURE0);i1('giQualityV356',quality===2||perfV28.level>=2?0:1);i1('finishQualityV354',quality===2||perfV28.level>=2?0:1);const wetRoomsV354=ring.rooms.filter(q=>/cool|freez|cryo|cold|refrig/i.test(String(q.kind||'')+' '+String(q.name||'')+' '+String(q.label||''))).slice(0,8);const wetBoundsV354=new Float32Array(32);wetRoomsV354.forEach((q,i)=>wetBoundsV354.set([q.x0,q.x1,q.y0-6.5,q.y1-5.5],i*4));i1('wetZoneCountV354',wetRoomsV354.length);gl.uniform4fv(U['wetZonesV354[0]'],wetBoundsV354);gl.uniform2f(U.baySpan,ring.warehouse?.[0]??0,ring.warehouse?.[1]??-1);gl.uniform2f(U.plazaSpan91,ring.plaza91?.x0??0,ring.plaza91?.x1??-1);v3('accent',[[.85,.56,.025],[.95,.65,.22],[1,.14,.16],[.12,.95,.55]][p.f]);f1('stageDark',(mode==='story'||isArena())?Math.min(.30,roarTimer*.055+mutateTimer*.055):0);f1('alarmLight',0);f1('blackout',Math.max(0.,1.-lightFlicker)*.35);const introLight=mode==='story'&&campaignV35?.episode===0&&(medWake||storyPendingV35||storyCutV35?.bright);const horrorLightV363=introLight||mode==='lab'?0:1;const threatRange=m.f===p.f?dist(p.x,p.y,m.x,m.y,ring.size):999;const threatOn=stage>=2&&horrorLightV363&&mode!=='hunter'&&m.stun!==Infinity&&!m.lift&&!blackoutActive()&&(mode!=='story'||storyHasThreatV35(campaignV35));const threatLightV385=[viewP.x+delta(m.x,viewP.x,ring.size),m.y-6.5,threatOn?Math.max(0,1-threatRange/12):0,now];gl.uniform4fv(U.threatLightV385,threatLightV385);f1('horrorLightV363',horrorLightV363);i1('creatureLightV381',mode==='lab'?labLightV381:(introLight?0:2));f1('floorDeckV363',p.f);const filter='brightness('+((introLight?1.15:blackoutActive()?1:.82)*(postOK?1:1-fade61*.38))+') saturate('+(postOK?.94:.94-fade61*.48)+')'+(!postOK&&fade61>.28?' blur('+(fade61*1.5).toFixed(1)+'px)':'');if(cv.style.filter!==filter)cv.style.filter=filter;i1('rayCountV35',0);if(!inPlaza91&&!liftRide&&!scare&&!medWake&&!blackoutActive()&&!storyCutV35&&(perfV28.level<3||!probeReady||probeFloorV356!==p.f))updateProbe(ring,R);gl.bindFramebuffer(gl.FRAMEBUFFER,postOK?postFB:null);gl.viewport(0,0,w,h);gl.depthMask(true);gl.colorMask(true,true,true,true);gl.clearColor(.004,.006,.012,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);let projection=perspective(w/h);if(storyCutV35){const zoom=1+.065*Math.sin(Math.PI*Math.min(1,storyCutV35.t/storyCutV35.total));projection[0]*=zoom;projection[5]*=zoom;}if(!scare&&!medWake&&!liftRide){const zoom=1-.085*Math.min(1,p.slideHop||0);projection[0]*=zoom;projection[5]*=zoom;}if(scare){let zoom=1+.085*ease(scare.t/.50);projection[0]*=zoom;projection[5]*=zoom;}let inShaft=liftRide&&liftRide.t>=LIFT_CLOSE&&!liftRide.arrived;if(!ring.complex&&!inShaft&&!inPlaza91)drawSky(eye,f,up,projection);setCamera(eye,f,up,projection);f1('blackout',introLight?0:blackoutActive()?(mode==='hunter'?.82:1):(1-lightFlicker)*.35);i1('capturePass',0);i1('reflectOn',!inPlaza91&&probeReady&&probeFloorV356===p.f?1:0);i1('flashOn',flash?1:0);
