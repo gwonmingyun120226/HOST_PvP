@@ -67,7 +67,7 @@ function stepHopV34(p,dt,input,baseSpeed,hunter=false,stage=0){
 function stopHopBoostV34(p){if(p.hopV34)p.hopV34.boost=0;p.slideHop=0;}
 // Shared V59 survivor simulation. Only send input intent over the network.
 function wound59(q,enemy,stage,w){
- if(q.down59||q.life<=0)return;
+ if(q.down59||q.life<=0||safeRoom97(w.roomAt?.(q),stage))return false;
  const rear=Math.cos(Math.atan2(enemy.y-q.y,w.delta(enemy.x,q.x,w.rings[q.f].size))-(q.a??q.heading??0))<0;
  q.front61=rear?-1:1;q.impact61=.48;q.side61=Math.sin(Math.atan2(enemy.y-q.y,w.delta(enemy.x,q.x,w.rings[q.f].size))-(q.a??q.heading??0));
  enemy.strike61=.52;
@@ -79,6 +79,7 @@ function wound59(q,enemy,stage,w){
   q.down59=20;q.drag59=.85;q.pull59=Math.atan2(enemy.y-q.y,w.delta(enemy.x,q.x,w.rings[q.f].size));
   resetHopV34(q);
  }
+ return true;
 }
 function speed59(q){
  if(q.hold61>0||q.grip61>0||q.drag59>0||q.carried59||q.action59)return 0;
@@ -491,3 +492,35 @@ function viewRoutes84(routes,hunter=false){
  return routes?routes.map(e=>({id:e.id,step:e.step,total:e.nodes.length,done:e.done,progress:Math.min(100,Math.floor(e.work*100)),workers:e.workers,node:hunter?null:routeNode84(e),block:hunter?'':e.block})):null;
 }
 if(typeof module==='object'&&module.exports)Object.assign(module.exports,{ROUTE_NAMES84,ROUTE_STEPS84,createRoutes84,routeDone84,routeNode84,routeBlock84,tickRoutes84,viewRoutes84});
+
+
+// V97: permanent medical/control protection and deterministic door breach.
+const DOOR_BREAK97=2;
+function safeRoom97(a,stage){return !!a&&(a.kind==='medbay'||a.kind==='control'||stage<4&&(a.safe||a.kind==='hall'))}
+function safeAt97(r,x,y,stage){x=((x%r.size)+r.size)%r.size;return r.rooms.some(a=>safeRoom97(a,stage)&&x>=a.x0&&x<a.x1&&y>=a.y0&&y<a.y1+1)}
+function breakableDoor97(a,stage){return !!a&&stage>=1&&!a.open&&!a.broken&&!a.sealed79&&a.kind!=='hall'&&!safeRoom97(a,stage)}
+function breachCancel97(h){const a=h?.breach97?.door;if(a&&!a.broken)a.breach97=0;if(h)h.breach97=null}
+function tickDoorBreach97(w,h,stage,dt,notify=()=>{},enabled=true){
+ if(!h||!enabled||h.life===0||h.stun>0||h.hold61>0||h.lift||h.plazaMotion91||h.seat||h.hidden){breachCancel97(h);return null}
+ const r=w.rings[h.f];if(!r){breachCancel97(h);return null}
+ const near=a=>Math.hypot(w.delta(h.x,a.doorX+.5,r.size),h.y-a.doorY-.5);
+ let b=h.breach97;
+ if(b&&(b.f!==h.f||!r.rooms.includes(b.door)||!breakableDoor97(b.door,stage)||near(b.door)>1.08)){breachCancel97(h);b=null}
+ if(!b){
+  let a=null,d=1.03;
+  for(const q of r.rooms)if(breakableDoor97(q,stage)){const n=near(q);if(n<d){a=q;d=n}}
+  if(!a)return null;
+  a.breach97=0;a.breachDir97=h.y<a.doorY+.5?1:-1;b=h.breach97={door:a,f:h.f};notify('start',a,h.f)
+ }
+ const a=b.door,old=a.breach97||0,t=Math.min(DOOR_BREAK97,old+Math.max(0,dt));
+ a.breach97=t;
+ if(old===0||Math.floor(old/.6+1e-6)!==Math.floor(t/.6+1e-6)){h.strike61=Math.max(h.strike61||0,.4);if(old>0&&t<DOOR_BREAK97)notify('hit',a,h.f)}
+ if(t>=DOOR_BREAK97-1e-8){a.breach97=DOOR_BREAK97;a.open=a.broken=true;r.grid[a.doorY][a.doorX]=0;h.breach97=null;h.nav80=null;notify('done',a,h.f);return null}
+ return a
+}
+function doorPose97(a,rot){
+ const t=a.broken?DOOR_BREAK97:Math.max(0,Math.min(DOOR_BREAK97,a.breachView97??a.breach97??0)),u=Math.max(0,Math.min(1,(t-1.32)/.68)),fall=u*u*(3-2*u),dir=a.breachDir97===-1?-1:1;
+ const shake=Math.sin(t*43)*.022*(1-fall)*Math.min(1,t*6);
+ return {x:shake*Math.cos(rot),z:dir*(Math.abs(shake)*.36+.13*fall),y:.055*fall,pitch:dir*(Math.cos(rot)<0?-1:1)*(fall*1.52+Math.sin(t*37)*.018*(1-fall))}
+}
+if(typeof module==='object'&&module.exports)Object.assign(module.exports,{DOOR_BREAK97,safeRoom97,safeAt97,breakableDoor97,breachCancel97,tickDoorBreach97,doorPose97});

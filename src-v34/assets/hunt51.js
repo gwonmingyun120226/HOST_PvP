@@ -147,8 +147,8 @@ function hunt51(h,stage,w,targets,dt,dark){
  return plan('patrol',b.way,patrol,.44);
 }
 // Continuous clearance uses exactly the actor's collision footprint. Cached route work is only needed near obstructions.
-function pass80(w,f,x,y){return !w.solid(f,x-.19,y-.19,true)&&!w.solid(f,x+.19,y-.19,true)&&!w.solid(f,x-.19,y+.19,true)&&!w.solid(f,x+.19,y+.19,true)}
-function segment80(w,f,a,b,maxStep=.28){const r=w.rings[f],dx=dx80(w,r,b.x,a.x),dy=b.y-a.y,d=Math.hypot(dx,dy),k=Math.max(1,Math.ceil(d/maxStep));for(let i=1;i<=k;i++){const x=a.x+dx*i/k,y=a.y+dy*i/k;if(!pass80(w,f,r.complex?x:w.wrap(x,r.size),y))return false}return true}
+function pass80(w,f,x,y,planning=false){return !w.solid(f,x-.19,y-.19,true,0,planning)&&!w.solid(f,x+.19,y-.19,true,0,planning)&&!w.solid(f,x-.19,y+.19,true,0,planning)&&!w.solid(f,x+.19,y+.19,true,0,planning)}
+function segment80(w,f,a,b,maxStep=.28,planning=false){const r=w.rings[f],dx=dx80(w,r,b.x,a.x),dy=b.y-a.y,d=Math.hypot(dx,dy),k=Math.max(1,Math.ceil(d/maxStep));for(let i=1;i<=k;i++){const x=a.x+dx*i/k,y=a.y+dy*i/k;if(!pass80(w,f,r.complex?x:w.wrap(x,r.size),y,planning))return false}return true}
 function huntRoute80(h,w,goal){
  const f=h.f,r=w.rings[f],n=r.size,H=r.grid.length,lim=n*H,from=Math.floor(h.y)*n+Math.floor(w.wrap(h.x,n)),to=Math.floor(goal.y)*n+Math.floor(w.wrap(goal.x,n));
  if(from<0||from>=lim||to<0||to>=lim)return [];
@@ -162,13 +162,13 @@ function huntRoute80(h,w,goal){
   for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
    const xx=r.complex?x+dx:w.wrap(x+dx,n),yy=y+dy;if(xx<0||xx>=n||yy<0||yy>=H)continue;
    const next=yy*n+xx;if(prev[next]>=0)continue;const v=at(next);
-   if(!walk[next])walk[next]=pass80(w,f,v.x,v.y)?1:-1;
-   if(walk[next]<0||!(k===from?segment80(w,f,p,v,.5):pass80(w,f,r.complex?(p.x+v.x)/2:w.wrap(p.x+dx80(w,r,v.x,p.x)*.5,n),(p.y+v.y)/2)))continue;
+   if(!walk[next])walk[next]=pass80(w,f,v.x,v.y,true)?1:-1;
+   if(walk[next]<0||!(k===from?segment80(w,f,p,v,.5,true):pass80(w,f,r.complex?(p.x+v.x)/2:w.wrap(p.x+dx80(w,r,v.x,p.x)*.5,n),(p.y+v.y)/2,true)))continue;
    prev[next]=k;q.push(next)
   }
  }
  const path=[];for(let k=best;k!==from;k=prev[k])path.push(at(k));path.reverse();
- const last=path.at(-1)||h;if(distance80(w,r,last,goal)<9&&distance80(w,r,last,goal)>.10&&segment80(w,f,last,goal))path.push({x:goal.x,y:goal.y});
+ const last=path.at(-1)||h;if(distance80(w,r,last,goal)<9&&distance80(w,r,last,goal)>.10&&segment80(w,f,last,goal,.28,true))path.push({x:goal.x,y:goal.y});
  return path;
 }
 function huntWaypoint80(h,w,goal,dt){
@@ -183,17 +183,17 @@ function huntWaypoint80(h,w,goal,dt){
  if(!nav.goal||d(nav.goal,goal)>1.15||t>=nav.next){
   nav.goal={x:goal.x,y:goal.y};const dx=dx80(w,r,goal.x,h.x),dy=goal.y-h.y,len=Math.hypot(dx,dy),a=Math.min(1,8/len);
   const p={x:r.complex?h.x+dx*a:w.wrap(h.x+dx*a,r.size),y:h.y+dy*a};
-  if(segment80(w,h.f,h,p)){nav.path=[p];nav.next=t+.18}
+  if(segment80(w,h.f,h,p,.28,true)){nav.path=[p];nav.next=t+.18}
   else{nav.path=huntRoute80(h,w,goal);nav.next=t+.72}
  }
  while(nav.path.length&&d(h,nav.path[0])<.14)nav.path.shift();
- if(!nav.path.length&&d(h,goal)>.14&&d(h,goal)<8&&segment80(w,h.f,h,goal))nav.path=[{x:goal.x,y:goal.y}];
+ if(!nav.path.length&&d(h,goal)>.14&&d(h,goal)<8&&segment80(w,h.f,h,goal,.28,true))nav.path=[{x:goal.x,y:goal.y}];
  if(!nav.path.length){
   if(h.brain51&&d(h,goal)>.5){const b=h.brain51;b.bad={x:goal.x,y:goal.y,until:b.time+2.1};b.way=b.tactic=null;if(b.memory)b.memory.search=(b.memory.search||0)+1}
   return null
  }
  // Shortcut only within the existing collision-safe route; no teleports or grid-center stops.
- if(nav.path.length>1&&t>=(nav.smoothAt||0)){nav.smoothAt=t+.18;for(let i=Math.min(4,nav.path.length-1);i>0;i--)if(segment80(w,h.f,h,nav.path[i])){nav.path.splice(0,i);break}}
+ if(nav.path.length>1&&t>=(nav.smoothAt||0)){nav.smoothAt=t+.18;for(let i=Math.min(4,nav.path.length-1);i>0;i--)if(segment80(w,h.f,h,nav.path[i],.28,true)){nav.path.splice(0,i);break}}
  nav.active=true;return nav.path[0];
 }
 if(typeof module==='object'&&module.exports)module.exports={sound51,hearing51,hunt51,validPrey80,huntRoute80,huntWaypoint80,HUNT_SPEED80,HUNT_RANGE80,HUNT_WIND80,distance80,segment80};

@@ -1,3 +1,4 @@
+const {safeAt97,breakableDoor97}=require('./assets/movement.js');
 const {plazaAdd91,plazaSight91,plazaSupplies92}=require('./assets/research-plaza.js');
 const {crateWallV34,layoutRackCratesV34}=require('./assets/warehouse-physics.js');
 const {layoutInteriorV34}=require('./assets/interior-layout.js');
@@ -142,7 +143,13 @@ function liftOpeningV33(l,f,ai=false){
  return 0;
 }
 function liftEdgeV33(r,x,y,dx,dy){for(let t of [.25,.5,.75,1])for(let ox of [-.19,.19])for(let oy of [-.19,.19])if(liftWallV33(r,x+t*dx+ox,y+t*dy+oy))return false;return true;}
-function solid(f,x,y,monster=false,height=0){let r=rings[f];if(y<0||y>=13||liftWallV33(r,x,y)||crateWallV34(r,x,y,height))return true;let gx=Math.floor(wrap(x,r.size)),gy=Math.floor(y),t=r.grid[gy][gx];if(!r.complex&&(t===1||t===4)){let a=r.rooms.find(a=>a.doorY===gy&&gx>=a.x0&&gx<a.x1);if(a){let inside=a.y0===1?y<4.80:y>8.20;if(inside&&wrap(x,r.size)>a.x0+.15&&wrap(x,r.size)<a.x1-.15)t=0;}}if(furnitureWallV34(r,x,y,t))return true;if(t===2)t=0;if(t!==0&&!(monster&&t===4&&stage>=1))return true;if(monster&&stage<4&&r.rooms.some(a=>(a.safe||a.kind==='hall')&&x>=a.x0&&x<a.x1&&y>=a.y0&&y<a.y1+1))return true;return false;}
+function solid(f,x,y,monster=false,height=0,planning=false){
+ const r=rings[f];if(y<0||y>=13||liftWallV33(r,x,y)||crateWallV34(r,x,y,height))return true;
+ let gx=Math.floor(wrap(x,r.size)),gy=Math.floor(y),t=r.grid[gy][gx];
+ if(monster&&t===4){const a=r.rooms.find(a=>a.doorX===gx&&a.doorY===gy);if(!planning||!breakableDoor97(a,stage))return true;t=0}
+ if(!r.complex&&(t===1||t===4)){let a=r.rooms.find(a=>a.doorY===gy&&gx>=a.x0&&gx<a.x1);if(a){let inside=a.y0===1?y<4.80:y>8.20;if(inside&&wrap(x,r.size)>a.x0+.15&&wrap(x,r.size)<a.x1-.15)t=0;}}
+ if(furnitureWallV34(r,x,y,t))return true;if(t===2)t=0;return t!==0||monster&&safeAt97(r,x,y,stage)
+}
 function move(o,dx,dy,monster=false){if(Math.max(Math.abs(dx),Math.abs(dy))>.035){let steps=Math.ceil(Math.max(Math.abs(dx),Math.abs(dy))/.035);for(let j=0;j<steps;j++)move(o,dx/steps,dy/steps,monster);return;}let n=rings[o.f].size,rad=.19;const h=o.jumpZ||0,ok=(x,y)=>!solid(o.f,x-rad,y-rad,monster,h)&&!solid(o.f,x+rad,y-rad,monster,h)&&!solid(o.f,x-rad,y+rad,monster,h)&&!solid(o.f,x+rad,y+rad,monster,h);let x=wrap(o.x+dx,n);if(ok(x,o.y))o.x=x;if(ok(o.x,o.y+dy))o.y+=dy;}
 function roomAt(o){return rings[o.f].rooms.find(r=>o.x>=r.x0&&o.x<r.x1&&o.y>=r.y0&&o.y<r.y1+1);}
 function nearestLift(o){const r=rings[o.f];return r.lifts.map(x=>({x,d:dist(o.x,o.y,x,6.5,r.size)})).sort((a,b)=>a.d-b.d)[0];}
