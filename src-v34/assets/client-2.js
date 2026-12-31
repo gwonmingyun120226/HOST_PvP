@@ -132,14 +132,14 @@ function routeMarkers84(){
 function routeHUD84(){
  if(performance.now()<routeHUDAt84)return;routeHUDAt84=performance.now()+180;
  const state=running&&p.life>0&&!pursuit59&&!storyCutV35&&!storyModalV35&&$('overlay').style.display!=='flex'?routeView84():null;
- if(!state?.length){if(routeHud84)routeHud84.style.display='none';return}
+ if(!state?.length){hudRouteNext96='';if(routeHud84)routeHud84.style.display='none';return}
  if(!routeHud84){routeHud84=document.createElement('div');$('routeDock95').append(routeHud84)}
- let rows='';
+ let rows='';hudRouteNext96='';
  for(const e of state){
   const n=e.node,label=ROUTE_NAMES84[e.id],progress=e.step+'/'+e.total;
   if(e.done){rows+=hudRow95(label,'완료',e.id==='evac'?'D링 도킹 탈출':e.id==='origin'?'치료 후 도킹에서 기원 선택':'',false,true);continue}
   if(mode==='hunter'){rows+=hudRow95(label,progress,e.workers?'작업 진행 · '+e.progress+'%':'');continue}
-  if(n){const near=nearPuzzle83(world59(),p,n);rows+=hudRow95(label,progress,n.name+' · '+puzzleLocation83(n));
+  if(n){if(!hudRouteNext96&&!e.block)hudRouteNext96=n.name+' · '+puzzleLocation83(n);const near=nearPuzzle83(world59(),p,n);rows+=hudRow95(label,progress,n.name+' · '+puzzleLocation83(n));
    if(e.block)rows+=hudSub95('잠김 · '+e.block);else if(near||e.workers)rows+=hudAction95(hudKey95(near?'K':'팀',near?'길게 누르기':'작업 중')+hudPills95([e.progress+'%',e.workers+'명']));
   }
  }
@@ -179,7 +179,7 @@ function puzzleKey83(e){
 function puzzleLocation83(q){const r=rings[q.f],d=p.f===q.f?dist(p.x,p.y,q.x,q.y,r.size):null,a=d===null?0:delta(Math.atan2(q.y-p.y,delta(q.x,p.x,r.size)),p.a,TAU);
  return r.n+'링 '+(labels[q.room]||'복도')+(d===null?'':' '+Math.round(d)+'m '+(Math.abs(a)<.35?'정면':Math.abs(a)>2.5?'후방':a>0?'우측':'좌측'));}
 function puzzleOverview83(){const state=puzzleView83();if(!state?.length)return '';
- const done=state.filter(e=>e.done).length,next=state.find(e=>!e.done),rows=state.map(e=>e.done?hudRow95(PUZZLE_NAMES83[e.i],'완료','',true,true):hudRow95(PUZZLE_NAMES83[e.i],e.seen?'인증 단말':'단서 기록',puzzleLocation83(e.seen?e.console:e.log),e!==next)).join('');
+ const done=state.filter(e=>e.done).length,next=state.find(e=>!e.done);if(next&&!hudOpsNext96)hudOpsNext96=PUZZLE_NAMES83[next.i]+' · '+puzzleLocation83(next.seen?next.console:next.log);const rows=state.map(e=>e.done?hudRow95(PUZZLE_NAMES83[e.i],'완료','',true,true):hudRow95(PUZZLE_NAMES83[e.i],e.seen?'인증 단말':'단서 기록',puzzleLocation83(e.seen?e.console:e.log),e!==next)).join('');
  return hudSection95('시설 인증',rows,done+'/'+state.length,'hudPuzzle95');
 }
 function puzzlePanel83(){
@@ -204,7 +204,7 @@ function accessHud79(){if(!access79)return '';const st=access79;
  let rows=hudGrid95(hudMeter95('열쇠',st.keys.filter(Boolean).length,2),hudMeter95('보안문',st.opened.filter(Boolean).length,2));
  const i=st.opened.findIndex(x=>!x);
  if(i<0){if(!arenaDelivered.has('catalyst79'))rows+=hudRow95('연구동 활성 촉매 회수','');}
- else{const q=st.keys[i]?st.gates[i]:i===0?st.clue:st.gates[0],a=rings[q.f].rooms[q.i],location=rings[q.f].n+'링 '+(labels[a.kind]||a.kind)+(st.keys[i]&&p.f===q.f?' · '+Math.round(dist(p.x,p.y,a.doorX+.5,6.5,rings[q.f].size))+'m':'');rows+=hudRow95(ACCESS_NAMES79[i],st.keys[i]?(puzzlePass83(st,i)?'개방':'인증 필요'):'탐색',location);}
+ else{const q=st.keys[i]?st.gates[i]:i===0?st.clue:st.gates[0],a=rings[q.f].rooms[q.i],location=rings[q.f].n+'링 '+(labels[a.kind]||a.kind)+(st.keys[i]&&p.f===q.f?' · '+Math.round(dist(p.x,p.y,a.doorX+.5,6.5,rings[q.f].size))+'m':'');if(!st.keys[i])hudOpsNext96=ACCESS_NAMES79[i]+' · '+location;rows+=hudRow95(ACCESS_NAMES79[i],st.keys[i]?(puzzlePass83(st,i)?'개방':'인증 필요'):'탐색',location);}
  return hudSection95('보안 구역',rows);
 }
 const OP_LABEL78={power:'분전망 정전',cool:'냉각계통 이상',scan:'보안 센서 과부하'};
@@ -234,11 +234,11 @@ function localOps78(dt){
  if(chosen!==opsHelper78||before!==e){for(const q of [opsHelper78,chosen])if(q){q.goal=null;q.repath=0}opsHelper78=chosen}
 }
 function displayOps78(){
- routeHUD84();if(!enabledOps78()){if(puzzleHud83)puzzleHud83.style.display='none';if(opsHud78)opsHud78.style.display='none';return}
+ routeHUD84();if(!enabledOps78()){hudOpsNext96=hudAlertText96='';if(puzzleHud83)puzzleHud83.style.display='none';if(opsHud78)opsHud78.style.display='none';return}
  const now=performance.now();if(now<nextOpsHud78&&opsHud78?.style.display==='block')return;nextOpsHud78=now+200;puzzlePanel83();
  const v=net?.entered?netState.ops78:viewOps78(facility78),e=v.e;
  if(!opsHud78){opsHud78=document.createElement('div');$('opsDock95').append(opsHud78)}
- let alert='',label='시설 경보',status='',kind='hudOps95';
+ let alert='',label='시설 경보',status='',kind='hudOps95';hudOpsNext96='';
  if(e){
   const warning=elapsed<e.start,remaining=Math.max(0,Math.ceil((warning?e.start:e.end)-elapsed)),ring=rings[e.f].n;
   label=ring+'링 · '+OP_LABEL78[e.kind];status=(warning?'발생 ':'종료 ')+remaining+'초';kind+=' '+(warning?'hudAlert95':'hudDanger95');
@@ -253,11 +253,12 @@ function displayOps78(){
  }else{status=v.next>elapsed?Math.ceil(v.next-elapsed)+'초 후':'대기';label='다음 시설 경보'}
  if(v.rewardUntil>elapsed&&mode!=='hunter')alert+=hudRow95('감염체 위치 공유',Math.ceil(v.rewardUntil-elapsed)+'초',rings[m.f]?.n+'링');
  alert+='<div class="hudPillLine95 hudExtra95">'+hudPills95(['복구 '+v.repaired,'미복구 '+v.missed])+'</div>';
- let body=hudSection95(label,alert,status,kind);
+ hudAlertText96=e||v.next>elapsed?label+' · '+status:'';
+ let body='<div class="opsPage96">'+hudSection95(label,alert,status,kind)+(mode!=='hunter'?accessHud79():'')+'</div>';
  if(mode!=='hunter'){
-  body+=accessHud79()+puzzleOverview83();
+  body+='<div class="authPage96">'+puzzleOverview83();
   const counts=rings.map(r=>r.spots.reduce((n,s)=>n+Number(!!s.item&&(tools.includes(s.item)&&!unlocked.has(s.item)||matchMats79().includes(s.item)&&!arenaDelivered.has(s.item)||accessKey79(s.item)>=0)),0));
-  body+='<div class="hudExtra95">'+hudSection95('미회수 목표','<div class="hudPillLine95">'+hudPills95(counts.map((n,i)=>rings[i].n+'링 '+n))+'</div>',counts.reduce((a,b)=>a+b,0)+'개')+'</div>';
+  body+='<div class="hudExtra95">'+hudSection95('미회수 목표','<div class="hudPillLine95">'+hudPills95(counts.map((n,i)=>rings[i].n+'링 '+n))+'</div>',counts.reduce((a,b)=>a+b,0)+'개')+'</div></div>';
  }
  hudSet95(opsHud78,body);opsHud78.style.display='block';
 }
@@ -754,12 +755,43 @@ function jobHud81(){
  const team=squad.filter(q=>q.job81).map(q=>hudRow95(net?.entered?q.name:'AI '+q.id,q.life<=0?(q.respawn>0?'부활 대기':'사망'):q.escaped?'탈출':'',jobNames81(q))).join('');
  hudSet95($('jobOwn81'),hudSection95('내 직업',own));hudSet95($('jobTeam81'),team?'<div class="hudExtra95">'+hudSection95('팀 직업',team,'','hudTeam95')+'</div>':'');
 }
-let hudDetails95=false;
+let hudDetails95=false,hudPage96=0,hudOpsNext96='',hudRouteNext96='',hudAlertText96='',hudResize96;
+const HUD_PAGES96=['임무 · 승리 조건','시설 경보 · 보안','시설 인증 · 미회수 목표','직업 · 팀원','조작법'];
+function hudPages96(){
+ const pages=[0];if(p.life>0&&opsHud78?.style.display==='block'){pages.push(1);if(mode!=='hunter')pages.push(2)}
+ if(!$('jobHud81').hidden)pages.push(3);pages.push(4);return pages
+}
+function hudFit96(){const el=$('detail96');if(!el.hidden)el.style.setProperty('--detailScale96',Math.min(1,(innerHeight-24)/Math.max(1,el.offsetHeight),(innerWidth-20)/Math.max(1,el.offsetWidth)))}
+function hudPageSet96(page){
+ const pages=hudPages96();hudPage96=pages.includes(page)?page:0;
+ if($('detail96').dataset.page!==String(hudPage96))$('detail96').dataset.page=String(hudPage96);hudText95($('detailTitle96'),HUD_PAGES96[hudPage96]);hudText95($('detailIndex96'),(pages.indexOf(hudPage96)+1)+' / '+pages.length)
+}
+function hudDetailShow96(open){
+ hudDetails95=open;$('detail96').hidden=!open;document.body.classList.toggle('hudDetailed95',open);
+ hudSet95($('hudToggle95'),'<kbd>Tab</kbd> '+(open?'닫기':'임무'));
+ if(open){hudPageSet96(0);hudFit96();if(!hudResize96&&typeof ResizeObserver==='function'){hudResize96=new ResizeObserver(hudFit96);hudResize96.observe($('detail96'))}}
+}
 function hudDetailKey95(e){
  if(!running||$('overlay').style.display==='flex'||storyCutV35||storyModalV35)return false;
- if(e.code==='Tab'){e.preventDefault();if(!e.repeat){hudDetails95=!hudDetails95;document.body.classList.toggle('hudDetailed95',hudDetails95);hudSet95($('hudToggle95'),'<kbd>Tab</kbd> '+(hudDetails95?'간략 보기 · PgUp/PgDn':'임무 상세'));if(!hudDetails95)$('missionRail95').scrollTop=0;}return true}
- if(e.code==='PageUp'||e.code==='PageDown'){e.preventDefault();$('missionRail95').scrollTop+=(e.code==='PageDown'?1:-1)*Math.max(70,$('missionRail95').clientHeight*.65);return true}return false
+ if(e.code==='Tab'){e.preventDefault();if(!e.repeat)hudDetailShow96(!hudDetails95);return true}
+ if(hudDetails95&&['ArrowLeft','ArrowRight','PageUp','PageDown'].includes(e.code)){e.preventDefault();if(!e.repeat){const pages=hudPages96(),i=pages.indexOf(hudPage96),d=e.code==='ArrowLeft'||e.code==='PageUp'?-1:1;hudPageSet96(pages[(Math.max(0,i)+d+pages.length)%pages.length]);hudFit96()}return true}
+ return false
 }
+function hudCompact96(){
+ let summary='',goal='',alert='';
+ if(p.life>0&&isArena()){
+  summary='잠금 '+unlocked.size+'/4 · 재료 '+arenaDelivered.size+'/'+matchMats79().length;
+  if(mode!=='hunter')goal=m.stun===Infinity?'D링 도킹 탈출':hudOpsNext96||hudRouteNext96;
+ }else if(p.life>0&&stActive()){
+  summary=stText('기록 ','Records ')+campaignV35.records.length+'/52 · '+stText('작업 ','Operations ')+campaignV35.operations.length+'/64';
+  const q=storyTargetV35;if(q)goal=String.fromCharCode(65+q.task.f)+'링 '+(labels[q.task.room]||q.task.room)+' · '+stText(q.task.ko,q.task.en);
+  else goal=hudRouteNext96;
+ }
+ if(p.life>0&&(mode==='arena'||mode==='hunter'||mode==='story'))alert=hudAlertText96;
+ hudText95($('hudQuick96'),summary);hudText95($('hudGoal96'),goal);hudText95($('hudAlert96'),alert);
+ if(hudDetails95)hudPageSet96(hudPage96)
+}
+window.addEventListener('resize',()=>{if(hudDetails95)hudFit96()});
 let hudControlKey95='';
 function hudControls95(){
  const key=mode+'|'+(p.life<=0?(p.respawn>0?'wait':'dead'):'alive')+'|'+!!net?.entered;if(key===hudControlKey95)return;hudControlKey95=key;
@@ -768,6 +800,7 @@ function hudControls95(){
  hudSet95($('keys'),hudKeys95(main)+(extra.length?'<div class="hudExtra95">'+hudKeys95(extra)+'</div>':''));
 }
 function ui(){
+ if(hudDetails95&&(!running||$('overlay').style.display==='flex'||storyCutV35||storyModalV35))hudDetailShow96(false);
  display60();panel59();jobHud81();hudControls95();
  const t=pursuit59?Math.floor(elapsed):mode==='story'?Math.floor(campaignV35?.seconds||0):isArena()?Math.max(0,Math.ceil(600-elapsed)):600;
  hudText95($('clock'),mode==='lab'?'INSPECT':mode==='free'?'FREE':String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0'));
@@ -778,7 +811,7 @@ function ui(){
   hudSet95($('stage'),hudPills95([wait?'첫 번째 사망':'두 번째 사망']));
   hudSet95($('objective'),hudSection95(wait?'의무실 부활':'관전 모드',hudSub95(wait?'5초 후 한 번만 부활합니다.':'1 자유 비행 · 2 감염체 · 3 생존자'),wait?Math.ceil(p.respawn)+'초':''));
   for(const a of [opsHud78,routeHud84,puzzleHud83])if(a)a.style.display='none';
-  hudSet95($('storyObjective'),'');hudSet95($('hint'),'');hudText95($('log'),'');$('damage').style.opacity=0;$('stamina').style.width='0%';hudText95($('stamValue95'),'—');hudSet95($('slots'),'');$('body82').hidden=true;return;
+  hudSet95($('storyObjective'),'');hudSet95($('hint'),'');hudText95($('log'),'');$('damage').style.opacity=0;$('stamina').style.width='0%';hudText95($('stamValue95'),'—');hudSet95($('slots'),'');$('body82').hidden=true;hudOpsNext96=hudRouteNext96=hudAlertText96='';hudCompact96();return;
  }
  const status=$('body82');if(status){const visible=mode!=='hunter'&&(mode==='story'||mode==='arena');status.hidden=!visible;if(visible){hudText95(status,bodyStatus82(p));status.style.color=p.down59?'#ff837a':p.inj59?'#ffc27c':'#a5dbcc'}}
  hudText95($('lookstatus'),lookStatus?lookStatus+' · ':'');
@@ -802,7 +835,7 @@ function ui(){
  hudSet95($('slots'),Array.from({length:3},(_,i)=>'<div class="slot'+(i===selected?' selected95':'')+'"><kbd>'+(i+1)+'</kbd><b>'+h95(itemNames[inv[i]]||'비어 있음')+'</b></div>').join(''));
  let hint='',hintColor='';
  let t0=target(),l=nearestLift(p);hint=scare?'':cabState?(cabState.phase==='inside'?'E · 캐비닛에서 나오기':'캐비닛 이동 중'):mode==='hunter'?'E · 공격 / SPACE 점프 · T 특수 능력':liftRide?(liftRide.t<LIFT_CLOSE?'승강기 · 문 닫힘':liftRide.arrived?'승강기 · 문 열림':`${rings[liftRide.from].n} → ${rings[liftRide.to].n} RING · ${liftRide.to>liftRide.from?'하강':'상승'} ${Math.round(liftProgress()*100)}%`):hidden?'E · 캐비닛에서 나오기':liftInsideV33(rings[p.f],p,l)?'Q / Z · 승강기 층 이동':t0?t0.type==='spot'?`E · ${t0.ref.kind==='cabinet'?'캐비닛 조사 / 은신':t0.ref.kind==='floor'?'V · 아이템 획득':'E · '+['아래','가운데','위'][t0.slot??0]+' 서랍 '+(drawerIsOpenV34(t0.ref,t0.slot??0)?'닫기':'열기')}`:t0.type==='door'?(t0.ref.open?'E · 버튼을 눌러 문 닫기':'E · 버튼을 눌러 문 열기'):t0.type==='vault'?'E · 잠금장치 해제':t0.type==='craft'?'E · 백신 제작':'E · 도킹 탈출':'';if(t0?.type==='spot'&&t0.ref.kind==='floor'&&!cabState&&!liftRide&&!scare&&mode!=='hunter')hint='V · '+itemNames[t0.ref.item];if(t0?.type==='spot'&&t0.ref.kind==='cabinet'&&t0.ref.item&&!cabState&&!liftRide&&!scare&&mode!=='hunter')hint='V · '+itemNames[t0.ref.item];
- displayOps78();if(performance.now()-(perfV28.mapAt||0)>100){perfV28.mapAt=performance.now();drawMap();}
+ displayOps78();hudCompact96();if(performance.now()-(perfV28.mapAt||0)>100){perfV28.mapAt=performance.now();drawMap();}
  let ft=target();$('cross').style.color=ft?'#ffda30':'';if(ft&&!scare&&!cabState&&!liftRide&&mode!=='hunter'){let name=ft.type==='crate34'?'E · 상자 떨어뜨리기':ft.type==='prop'?(ft.seat!==undefined?'E · '+PROP_EGGS_V33[ft.ref.k][0]+' 앉기':'E · '+PROP_EGGS_V33[ft.ref.k][0]+' 조사'):ft.type==='spot'?(ft.ref.kind==='scanner92'?(ft.ref.searched?'스캔 완료':'E · 보급품 스캔 / 경보 발생'):ft.item||ft.ref.kind==='floor'?'V · '+(itemNames[ft.ref.item]||'아이템'):ft.ref.kind==='drawer'?(ft.ref.r?.kind==='cafeteria'?((ft.ref.item&&drawerIsOpenV34(ft.ref,ft.ref.itemSlot||0)?'V · 아이템 획득 / ':'')+'E · 서랍 개폐'):'E · 서랍 개폐'):ft.ref.item?'V · '+itemNames[ft.ref.item]:'E · 캐비닛 은신'):ft.type==='door'?(ft.ref.sealed79?'E · 보안문 / '+ACCESS_NAMES79[ft.ref.access79-1]:'E · 문 '+(ft.ref.open?'닫기':'열기')):ft.type==='vault'?'E · 잠금 해제':ft.type==='craft'?'E · 백신 제작':'E · 탈출';hint='상호작용 | '+name;hintColor='#ffda30';}else hintColor='';if(p.seat&&!scare){hint='착석 · E / SPACE 기립';hintColor='#d8d8c4';}if(mode==='hunter'&&p.stun>0&&plazaInside91(rings[p.f],p.x)&&!scare){hint='경직 · '+p.stun.toFixed(1)+'s';hintColor='#ffad75';}if(p.slideHop>.12&&!scare&&!liftRide&&!cabState&&!ft){hint='SLIDE HOP · 가속';hintColor='#9ce8f6';}
  const storyNear=stActive()&&!storyCutV35&&!storyModalV35&&!scare&&!liftRide&&!medWake?storyCandidateV35():null;
  const h=$('hint');hudSet95(h,storyNear?hudKey95('E',stText(storyNear.task.ko,storyNear.task.en)):mode==='hunter'&&hint==='E · 공격 / SPACE 점프 · T 특수 능력'?hudKeys95([['E','공격'],['SPACE','점프'],['T','특수 능력']]):hudPrompt95(hint));h.style.color=hintColor;
@@ -911,7 +944,7 @@ function arenaTick(dt){if(!running||scare)return;hunterCD=Math.max(0,hunterCD-dt
 }
 
 function frame(now){let raw=Math.max(0,(now-last)/1000),dt=Math.min(.15,raw);last=now;if(started){const simStart67=performance.now();syncLiftWallsV33();for(let left=dt;left>0;){let step=Math.min(left,.025);update(step);left-=step;}const simElapsed67=performance.now()-simStart67;perfV28.sim67=perfV28.sim67==null?simElapsed67:perfV28.sim67*.9+simElapsed67*.1;perfV28.frames++;perfV28.draws=0;perfV28.triangles=0;perfStepV28(perfV28,raw,running&&!scare&&!medWake&&!document.hidden,now);renderSpectator94();flushEV34();if(now-perfV28.hudAt>=33||scare||medWake){ui();storyHudV35();perfV28.hudAt=now;}perfPanelV28(now);}if(typeof titleFrame89==="function")titleFrame89(now);requestAnimationFrame(frame);}requestAnimationFrame(frame);
-function pause(){if(puzzleHud83)puzzleHud83.style.display='none';stop60();if(net?.entered){if(net.kind==='story')storyVoiceStopV35();if(netState?.status!=='playing')return;keys={};releaseLook();$('overlay').style.display='flex';$('title').textContent='ONLINE · 메뉴';$('description').textContent='온라인 경기는 일시정지되지 않습니다. CONTINUE로 복귀하세요.';$('resume').style.display='block';return;}if(!started||dead||won)return;running=false;if(stActive())document.body.classList.add('story-paused');storyVoiceStopV35();storySaveV35();releaseLook();keys={};$('overlay').style.display='flex';$('title').textContent='일시정지';$('description').textContent='CONTINUE를 선택하면 게임으로 돌아갑니다.';$('resume').style.display='block';} $('story').onclick=()=>reset('story');$('pursuit59').onclick=()=>startChase59();$('arena').onclick=()=>reset('arena');$('hunter').onclick=()=>reset('hunter');$('free').onclick=()=>reset('free');function previewDeck(f){if(net)return netSay('먼저 방에서 나가세요.');reset('free');p.f=f;p.x=f===1?17.5:43.5;p.y=6.5;p.a=f===1?-.65:.22;pitch=0;if(f===3){const view=crateTestViewV34(rings[3],(x,y)=>solid(3,x,y,false));if(view){p.x=view.x;p.y=view.y;p.a=view.a;pitch=view.pitch;}}probeKey='';probeFace=0;probeReady=false;say(f===1?'2층 연구시설 · 분기 통로 탐색':'지하 물류창고 · 적재 선반의 종이 상자를 조준하고 E키');} function previewPlaza91(hunter){if(net)return netSay('먼저 방에서 나가세요.');reset(hunter?'hunter':'free');const r=rings[1];p.f=1;p.x=r.plaza91.x0+9.5;p.y=3.50;p.a=Math.PI/2;pitch=-.12;if(hunter){hunterPreview61=true;stage=2;p.stam=STAMINA_MAX92;}probeKey='';probeFace=0;probeReady=false;say(hunter?'RESEARCH PLAZA · 난간 SPACE 슈퍼점프 · 난간 계속 전진: 자연 낙하 · [ ] 단계 전환':'RESEARCH PLAZA · E 서랍 조사 / V 획득 · 양쪽 계단으로 1~4층 이동');}
+function pause(){if(hudDetails95)hudDetailShow96(false);if(puzzleHud83)puzzleHud83.style.display='none';stop60();if(net?.entered){if(net.kind==='story')storyVoiceStopV35();if(netState?.status!=='playing')return;keys={};releaseLook();$('overlay').style.display='flex';$('title').textContent='ONLINE · 메뉴';$('description').textContent='온라인 경기는 일시정지되지 않습니다. CONTINUE로 복귀하세요.';$('resume').style.display='block';return;}if(!started||dead||won)return;running=false;if(stActive())document.body.classList.add('story-paused');storyVoiceStopV35();storySaveV35();releaseLook();keys={};$('overlay').style.display='flex';$('title').textContent='일시정지';$('description').textContent='CONTINUE를 선택하면 게임으로 돌아갑니다.';$('resume').style.display='block';} $('story').onclick=()=>reset('story');$('pursuit59').onclick=()=>startChase59();$('arena').onclick=()=>reset('arena');$('hunter').onclick=()=>reset('hunter');$('free').onclick=()=>reset('free');function previewDeck(f){if(net)return netSay('먼저 방에서 나가세요.');reset('free');p.f=f;p.x=f===1?17.5:43.5;p.y=6.5;p.a=f===1?-.65:.22;pitch=0;if(f===3){const view=crateTestViewV34(rings[3],(x,y)=>solid(3,x,y,false));if(view){p.x=view.x;p.y=view.y;p.a=view.a;pitch=view.pitch;}}probeKey='';probeFace=0;probeReady=false;say(f===1?'2층 연구시설 · 분기 통로 탐색':'지하 물류창고 · 적재 선반의 종이 상자를 조준하고 E키');} function previewPlaza91(hunter){if(net)return netSay('먼저 방에서 나가세요.');reset(hunter?'hunter':'free');const r=rings[1];p.f=1;p.x=r.plaza91.x0+9.5;p.y=3.50;p.a=Math.PI/2;pitch=-.12;if(hunter){hunterPreview61=true;stage=2;p.stam=STAMINA_MAX92;}probeKey='';probeFace=0;probeReady=false;say(hunter?'RESEARCH PLAZA · 난간 SPACE 슈퍼점프 · 난간 계속 전진: 자연 낙하 · [ ] 단계 전환':'RESEARCH PLAZA · E 서랍 조사 / V 획득 · 양쪽 계단으로 1~4층 이동');}
 $('plazatest').onclick=()=>previewPlaza91(false);$('plazahunter').onclick=()=>previewPlaza91(true);$('researchtest').onclick=()=>previewDeck(1);$('warehousetest').onclick=()=>previewDeck(3);$('lab').onclick=()=>{reset('lab');if(new URLSearchParams(location.search).get('stage')==='5'){stage=4;say('S5 원본 GLB · 6족 관절');}};$('windowtest').onclick=()=>{reset('free');p.x=plazaShift91(rings[0],121.5);p.y=6.5;p.a=Math.PI/2;say('창문 밖 풍경 테스트 · 마우스로 양쪽 창문을 확인하세요.');};$('lifttest').onclick=()=>{reset('free');p.x=rings[0].lifts[0];p.y=6.5;p.a=0;say('Q 키: B RING 하강 · 도착 후 Z 키: A RING 상승');};$('resume').onclick=()=>{if(net&&netState?.status!=='playing')return;running=true;document.body.classList.remove('story-paused');$('overlay').style.display='none';capture();if(storySubtitleV35)storySpeakV35(storySubtitleV35.line);};cv.addEventListener('pointerdown',e=>{if(running){lastMouse=[e.clientX,e.clientY];lookEnabled=true;try{cv.setPointerCapture(e.pointerId);}catch(_){} }});cv.onclick=()=>{if(running)capture();};cv.addEventListener('pointerleave',()=>{lastMouse=null;});document.addEventListener('mousemove',e=>{if(!running||!lookEnabled||scare||medWake||cabState&&cabState.phase!=='inside')return;if(document.pointerLockElement===cv){mouseLook(e.movementX,e.movementY);return;}if(e.target!==cv){lastMouse=null;return;}if(lastMouse)mouseLook(e.clientX-lastMouse[0],e.clientY-lastMouse[1]);lastMouse=[e.clientX,e.clientY];});document.addEventListener('pointerlockerror',()=>{lookStatus='대체 마우스 모드';lastMouse=null;});document.addEventListener('pointerlockchange',()=>{let locked=document.pointerLockElement===cv;lookStatus=locked?'마우스 잠금':'대체 마우스 모드';cv.style.cursor=locked?'none':'crosshair';lastMouse=null;if(wasLocked&&!locked&&started&&running)pause();wasLocked=locked;});window.addEventListener('blur',()=>{keys={};if(running)pause();});document.addEventListener('keydown',e=>{if(['INPUT','SELECT','TEXTAREA'].includes(e.target?.tagName))return;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();if(running&&mode==='arena'&&p.life<=0&&['BracketLeft','BracketRight'].includes(e.code)){if(!e.repeat)watchIndex61+=e.code==='BracketLeft'?-1:1;return}
 if(running&&mode==='hunter'&&!net&&!liftRide&&!p.hold61&&['F6','BracketLeft','BracketRight'].includes(e.code)){
  e.preventDefault();if(e.repeat)return;
