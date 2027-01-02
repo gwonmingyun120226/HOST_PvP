@@ -72,7 +72,7 @@ function wound59(q,enemy,stage,w){
  q.front61=rear?-1:1;q.impact61=.48;q.side61=Math.sin(Math.atan2(enemy.y-q.y,w.delta(enemy.x,q.x,w.rings[q.f].size))-(q.a??q.heading??0));
  enemy.strike61=.52;
  const collapse=q.life===1||stage===4;
- q.life=1;q.hazardInj98='';q.inj59=collapse?3:rear?2:1;q.stain82=Math.max(q.stain82||0,q.inj59);
+ q.life=1;q.hazardInj98='';q.inj59=collapse?3:rear?2:1;q.stain82=Math.max(q.stain82||0,q.inj59);q.blood99??=100;q.bleed99=Math.max(q.bleed99||0,[0,.65,1.05,1.55][q.inj59]);q.rest99=0;
  q.seat=null;q.progress59=0;q.action59='';q.haul59=false;q.carried59=false;
  if(collapse){
   q.grip61=2.5;q.resist61=q.help61=q.last61=0;q.captor61=enemy;enemy.hold61=2.5;
@@ -85,7 +85,7 @@ function speed59(q){
  if(q.hold61>0||q.grip61>0||q.drag59>0||q.carried59||q.action59)return 0;
  if(q.down59)return .19;
  if(q.haul59)return .51;
- return q.inj59===1?.72:q.inj59?.86:1;
+ return (q.inj59===1?.72:q.inj59?.86:1)*(1-.20*Math.max(0,60-(q.blood99??100))/60);
 }
 // Keep the standing capsule and its first step clear of the entire door sweep.
 function liftLanding591(q,w,force=false){
@@ -123,7 +123,7 @@ function medical59(team,w,dt,input,expired,revived){
    if(!a.grip61){
     a.captor61=null;a.drag59=0;
     if(freed&&!(helper&&input(helper)?.haul&&!input(helper)?.aid)){
-     a.down59=0;a.inj59=2;a.immune=4;h.stun=Math.max(h.stun||0,.85);
+     a.down59=0;a.inj59=2;a.immune=4;treatBody99(a,'revive');h.stun=Math.max(h.stun||0,.85);
      liftLanding591(a,w);revived(a,'escape');
     }else if(!freed)h.roar61=1.25;
    }
@@ -163,7 +163,7 @@ function medical59(team,w,dt,input,expired,revived){
    if(a.progress59>=1){
     if(kind==='self')a.used59=true;
     target.down59=target.drag59=0;target.life=kind==='revive'?1:2;
-    target.inj59=kind==='revive'?2:0;target.immune=4;if(kind==="revive"){resetHopV34(target);liftLanding591(target,w)}revived(target,kind);
+    target.inj59=kind==='revive'?2:0;target.immune=4;treatBody99(target,kind);if(kind==="revive"){resetHopV34(target);liftLanding591(target,w)}revived(target,kind);
     a.progress59=0;kind='';
    }
   }else a.progress59=0;
@@ -178,11 +178,12 @@ const BLOOD_TTL82=120,BLOOD_CAP82=80;
 function injuryVision82(q){
  if(!q||q.life<=0||q.escaped||q.wake>0)return 0;
  if(q.down59>0)return Math.min(.97,.64+.31*(1-Math.min(20,q.down59)/20)+(q.grip61>0?.05:0));
- return q.inj59===1?.20:q.inj59===2?.43:q.inj59===3?.64:0;
+ return Math.max(q.inj59===1?.20:q.inj59===2?.43:q.inj59===3?.64:0,Math.max(0,75-(q.blood99??100))*.009);
 }
 function bodyStatus82(q){
  if(!q||q.life<=0)return '사망';
- return q.down59>0?'위급 · 구조 필요':q.inj59&&q.hazardInj98?(q.hazardInj98==='air'?'저산소 손상 · 치료 필요':'열·연기 손상 · 치료 필요'):q.inj59===1?'다리 부상 · 출혈':q.inj59===2?'상체 부상 · 출혈':q.inj59===3?'중상 · 출혈':'정상';
+ const base=q.down59>0?'위급 · 구조 필요':q.inj59&&q.hazardInj98?(q.hazardInj98==='air'?'저산소 손상 · 치료 필요':'열·연기 손상 · 치료 필요'):q.inj59===1?'다리 부상 · 출혈':q.inj59===2?'상체 부상 · 출혈':q.inj59===3?'중상 · 출혈':'정상';
+ if(q.blood99===undefined||q.blood99>=100&&q.breath99<=.62||q.blood99>=100&&!q.breath99)return base;return (q.bleed99===0?base.replace('출혈','지혈'):base)+' · 혈액 '+Math.round(q.blood99)+'%'+(q.breath99>.62?' · 숨가쁨':'');
 }
 function bloodState82(){return {seq:0,marks:[]}}
 function trimBlood82(s,t){while(s.marks.length&&(s.marks.length>BLOOD_CAP82||t-s.marks[0][6]>BLOOD_TTL82))s.marks.shift()}
@@ -201,11 +202,11 @@ function bloodHit82(s,w,q,h,t){
 function tickBlood82(s,w,team,t){
  trimBlood82(s,t);
  for(const q of team){
-  if(!q.inj59||q.hazardInj98||q.life<=0||q.out||q.escaped||q.hidden||q.cab||q.lift||q.wake>0||q.respawn>0||(q.jumpZ||0)>.09){q.trace82=null;continue}
+  if(!q.inj59||q.bleed99===0||safeRoom97(w.roomAt?.(q),4)||q.hazardInj98||q.life<=0||q.out||q.escaped||q.hidden||q.cab||q.lift||q.wake>0||q.respawn>0||(q.jumpZ||0)>.09){q.trace82=null;continue}
   const r=w.rings[q.f];if(!r)continue;
   let last=q.trace82;if(!last||last.f!==q.f){q.trace82={f:q.f,x:q.x,y:q.y,t,side:1,kind:-1};continue}
   const dx=w.delta(q.x,last.x,r.size),dy=q.y-last.y,d=Math.hypot(dx,dy),age=t-last.t,down=q.down59>0;
-  if(age<(down?.38:q.inj59===2?.48:.65))continue;
+  if(age<(down?.38:q.inj59===2?.48:.65)*(q.run99?.7:q.low99?1.6:1))continue;
   const moving=d>(down?.25:.52),pool=down&&!q.carried59&&!moving&&age>1.4&&last.kind!==3;
   if(!moving&&!pool&&!(age>3.2&&last.kind!==0&&last.kind!==3))continue;
   const a=moving?Math.atan2(dy,dx):(q.a??q.heading??0),side=-last.side,kind=down?(q.carried59?0:3):moving&&side>0?1:0;
@@ -228,7 +229,7 @@ function death94(q){
 }
 function respawn94(q,dt,spawn){
  if(!(q.respawn>0))return false;
- q.respawn=Math.max(0,q.respawn-dt);if(q.respawn<1e-6){q.respawn=0;q.life=2;q.inj59=q.stain82=0;q.hazardInj98='';q.trace82=null;q.used59=false;q.immune=3;q.stam=STAMINA_MAX92;q.out=false;spawn(q)}
+ q.respawn=Math.max(0,q.respawn-dt);if(q.respawn<1e-6){q.respawn=0;q.life=2;q.inj59=q.stain82=0;q.hazardInj98='';q.trace82=null;q.used59=false;resetBody99(q);q.immune=3;q.stam=STAMINA_MAX92;q.out=false;spawn(q)}
  return true
 }
 function public59(q){
@@ -378,7 +379,7 @@ function tickOps78(s,w,team,t,dt,held,notify=()=>{}){
  if(s.progress>=1)completeOps98(s,team,t,notify);
 }
 function viewOps78(s){return s?{e:s.current,progress:Math.min(100,Math.round(s.progress*100)),workers:s.workers,repaired:s.repaired,missed:s.missed,rewardUntil:s.rewardUntil,next:s.plan[s.i]?.warning??0}:null}
-function staminaOps78(e,t,f,run,dt,q){return (run?-(activeOps78(e,t,f,'cool')?21:16)*(hasJob81(q,SCOUT81)?.75:1):(activeOps78(e,t,f,'cool')?10:18))*dt}
+function staminaOps78(e,t,f,run,dt,q){const loss=Math.max(0,75-(q?.blood99??100))/75;return (run?-(activeOps78(e,t,f,'cool')?21:16)*(hasJob81(q,SCOUT81)?.75:1)*(1+loss*.65):(activeOps78(e,t,f,'cool')?10:18)*(1-loss*.55))*dt}
 function speedOps78(e,t,f){return activeOps78(e,t,f,'cool')?.84:1}
 if(typeof module==='object'&&module.exports)Object.assign(module.exports,{OPS_NAMES98,rng78,loot78,createOps78,station78,activeOps78,scanOps78,nearOps78,readyOps78,tickOps78,viewOps78,staminaOps78,speedOps78,remoteOps98,opsWorkRate98,completeOps98,liftDisabled98,availableLift98,syncDisaster98,hazardAt98,exposureTick98});
 
@@ -563,3 +564,27 @@ function doorPose97(a,rot){
  return {x:shake*Math.cos(rot),z:dir*(Math.abs(shake)*.36+.13*fall),y:.055*fall,pitch:dir*(Math.cos(rot)<0?-1:1)*(fall*1.52+Math.sin(t*37)*.018*(1-fall))}
 }
 if(typeof module==='object'&&module.exports)Object.assign(module.exports,{DOOR_BREAK97,safeRoom97,safeAt97,breakableDoor97,breachCancel97,tickDoorBreach97,doorPose97});
+
+function resetBody99(q){Object.assign(q,{blood99:100,bleed99:0,breath99:0,heat99:.14,rest99:0,breathAt99:0,move99:false,run99:false,low99:false})}
+function treatBody99(q,kind){q.blood99=Math.min(100,Math.max(q.blood99??100,kind==='revive'?45:65)+(kind==='revive'?0:20));q.bleed99=kind==='revive'?.18:0;q.rest99=0;q.hazardInj98='';q.trace82=null}
+function viewBody99(q){return [Math.round(q.blood99??100),Math.round((q.bleed99||0)*100),Math.round((q.breath99||0)*100),Math.round((q.heat99??.14)*100),Math.round((q.rest99||0)*10)]}
+function bodyFrom99(v){return {blood99:v?.[0]??100,bleed99:(v?.[1]||0)/100,breath99:(v?.[2]||0)/100,heat99:(v?.[3]??14)/100,rest99:(v?.[4]||0)/10}}
+function stepNoise99(q,run,low){return footGain81(q)*(low?.24:run?1.12:1)*(q.inj59===1?1.32:1)*(1+.25*(q.breath99||0))}
+function bodyTick99(w,team,dt,t,notify=()=>{},concealed=()=>false){
+ dt=Math.min(.15,Math.max(0,dt));
+ for(const q of team){
+  if(q.life<=0||q.out||q.escaped||q.wake>0||q.respawn>0)continue;
+  q.blood99??=100;q.bleed99??=0;q.breath99??=0;q.heat99??=.14;
+  const room=w.roomAt?.(q),safe=safeRoom97(room,4),quiet=concealed(q)||q.hidden||q.lift||q.cab||q.seat,walk=!quiet&&!!q.move99,run=walk&&q.run99,low=q.low99;
+  const exert=run?1:walk?low?.15:.4:0;
+  const stress=Math.min(1,exert*.82+Math.max(0,65-q.blood99)/90+(q.hazard98||0)*.28);
+  q.breath99+=(stress-q.breath99)*Math.min(1,dt*(stress>q.breath99?1.3:.48));
+  const heat=Math.min(1,.14+exert*.75+q.breath99*.22+(q.hazard98||0)*.2);
+  q.heat99+=(heat-q.heat99)*Math.min(1,dt*(heat>q.heat99?.38:.16));
+  if(safe&&!walk&&!q.down59){q.rest99=Math.min(12,(q.rest99||0)+dt);if(q.rest99>=3&&q.bleed99>0){q.bleed99=0;q.trace82=null;notify(q,'bandage')}if(room.kind==='medbay'&&q.rest99>=8&&q.inj59){q.inj59=0;q.hazardInj98='';q.life=2;q.trace82=null;notify(q,'restore')}if(!q.bleed99)q.blood99=Math.min(100,q.blood99+dt*(room.kind==='medbay'?3.2:.65))}
+  else q.rest99=0;
+  if(!safe&&!q.down59&&q.bleed99>0){q.blood99=Math.max(0,q.blood99-dt*q.bleed99*(run?1.8:walk?low?.62:1.15:.72));if(q.blood99<=25){q.life=1;q.inj59=3;q.down59=20;q.drag59=q.grip61=0;q.action59='';q.seat=null;resetHopV34(q);notify(q,'collapse')}}
+  if(!safe&&!quiet&&!q.down59&&q.breath99>.60&&t>=(q.breathAt99||0)){q.breathAt99=t+(run?1.4:2.4);notify(q,q.hazard98>.6?'cough':'breath')}
+ }
+}
+if(typeof module==='object'&&module.exports)Object.assign(module.exports,{resetBody99,treatBody99,viewBody99,bodyFrom99,stepNoise99,bodyTick99});

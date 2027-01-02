@@ -12,13 +12,13 @@ function dx80(w,r,x,a){return r.complex?x-a:w.delta(x,a,r.size)}
 function distance80(w,r,a,b){return Math.hypot(dx80(w,r,a.x,b.x),a.y-b.y)}
 function sound51(h,f,x,y,type,to,gain=1){
  if(!h||h.f!==f||h.stun===Infinity)return;
- const radius={step:5.3,run:14,door:12,cab:10,crate:22,lift:19}[type];if(!radius)return;
+ const radius={step:5.3,run:14,door:12,cab:10,crate:22,lift:19,breath:7,cough:10,land:12}[type];if(!radius)return;
  const events=h.noises51??=[];if(events.length>=12)events.shift();
  events.push({f,x,y,type,radius:radius*gain,to});
 }
 function hearing51(r,h,q,w,gain=1){
  const dx=dx80(w,r,q.x,h.x),dy=q.y-h.y,d=Math.hypot(dx,dy),radius=q.radius*gain;
- if(d>radius||q.f!==h.f)return 0;
+ if(d>radius||q.f!==h.f||safeTrack99(w,q))return 0;
  let strength=radius,last=0;
  for(let u=.18;u<d;u+=.3){
   const x=w.wrap(h.x+dx*u/d,r.size),y=h.y+dy*u/d,cell=r.grid[Math.floor(y)]?.[Math.floor(x)],material=cell===4?4:cell===1||cell===3?1:0;
@@ -30,7 +30,7 @@ function hearing51(r,h,q,w,gain=1){
 }
 function validPrey80(q,f){return q&&q.f===f&&q.life>0&&!q.hidden&&!q.cab&&!q.lift&&!q.escaped&&!q.out&&!q.down59&&!q.wake&&!q.respawn}
 const huntStair94=typeof module==='object'&&module.exports?require('./research-plaza.js').plazaStairGoal94:plazaStairGoal94;
-function hunt51(h,stage,w,targets,dt,dark){
+function hunt51(h,stage,w,targets,dt,dark,blood=null,clock=0){
  const st=Math.max(0,Math.min(4,stage|0)),f=h.f,r=w.rings[f],n=r.size,[sight,retention,ear,patrol,search,roam,interval]=PROFILE80[st];
  const b=h.brain51??={floor:f,time:0,next:0,stage:st,routes:new Map(),observed:new Map(),visits:Array(w.rings.length).fill(-100),idle:0};
  b.time+=Math.min(30,Math.max(0,dt));const t=b.time;
@@ -74,7 +74,7 @@ function hunt51(h,stage,w,targets,dt,dark){
  }
  for(const q of h.noises51||[]){const v=hearing51(r,h,q,w,ear);if(v>loud){loud=v;heard=q}}h.noises51=[];
  for(const q of targets){
-  if(!validPrey80(q,f))continue;const range=distance(q);if(range>34)continue;
+  if(!validPrey80(q,f)||safeTrack99(w,q))continue;const range=distance(q);if(range>34)continue;
   const bearing=Math.atan2(q.y-h.y,dx(q.x))-(h.heading??h.a??0),beam=q.light51&&Math.cos(Math.atan2(h.y-q.y,-dx(q.x))-(q.a??q.heading??0))>.75;
   const brightness=dark?(st>=3?.42:.28):.78+.22*Math.cos(q.x*Math.PI/2.5)**2,reach=sight*brightness*(q.low51?.64:1)+(beam?12:q.light51?4:0);
   if(range>reach||range>2.1&&Math.cos(bearing)<.33-st*.14||!line(h,q))continue;
@@ -100,7 +100,7 @@ function hunt51(h,stage,w,targets,dt,dark){
  // The open atrium exposes nearby movement on neighboring galleries.
  if(r.plaza91&&h.x>=r.plaza91.x0&&h.x<r.plaza91.x1){
   let other=null,best=Infinity;
-  for(const q of targets){const z=w.rings[q.f]?.plaza91;if(q.f===f||!z||!validPrey80(q,q.f)||q.x<z.x0||q.x>=z.x1)continue;
+  for(const q of targets){const z=w.rings[q.f]?.plaza91;if(q.f===f||!z||!validPrey80(q,q.f)||safeTrack99(w,q)||q.x<z.x0||q.x>=z.x1)continue;
    const x=r.plaza91.x0+q.x-z.x0,d=Math.hypot(x-h.x,q.y-h.y,(q.f-f)*3.25);
    if(d<=sight*(dark?.65:1.25)&&d<best){best=d;other={q,x}}
   }
@@ -110,6 +110,10 @@ function hunt51(h,stage,w,targets,dt,dark){
  if(heard&&(!(b.memory?.kind==='sight'&&t-(b.last?.time??-100)<.8)||between(b.memory,heard)<2.5||heard.type==='lift')){
   b.memory={x:heard.x,y:heard.y,kind:heard.type,until:t+[5,7,8,10,11][st],search:0};b.idle=t;b.arrived=0;b.tactic=b.travel=b.way=null;
   if(heard.type==='lift'&&Number.isInteger(heard.to)&&Math.abs(heard.to-f)===1&&w.rings[heard.to])b.travel={x:heard.x,y:6.5,to:heard.to,until:t+28};
+ }
+ if(!heard&&!(b.memory?.kind==='sight'&&t-(b.last?.time??-100)<1.8)){
+  const e=traceEvidence99(h,st,w,targets,blood,clock,b.trailSeq99||0);
+  if(e&&(!b.memory||b.memory.until<=t||b.memory.kind!=='sight'||distance(b.memory)<2)){b.memory={x:e.x,y:e.y,kind:e.kind,until:t+Math.min(9,4+st),search:0};b.idle=t;b.arrived=0;b.tactic=b.travel=b.way=null;if(e.seq)b.trailSeq99=e.seq}
  }
  if(b.travel&&t<b.travel.until)return plan('transfer',b.travel,Math.max(.82,patrol),.12,'',b.travel.to);
  b.travel=null;
@@ -197,3 +201,28 @@ function huntWaypoint80(h,w,goal,dt){
  nav.active=true;return nav.path[0];
 }
 if(typeof module==='object'&&module.exports)module.exports={sound51,hearing51,hunt51,validPrey80,huntRoute80,huntWaypoint80,HUNT_SPEED80,HUNT_RANGE80,HUNT_WIND80,distance80,segment80};
+
+const trackSafeRoom99=typeof module==='object'&&module.exports?require('./movement.js').safeRoom97:safeRoom97;
+function safeTrack99(w,q){return !!w.roomAt&&trackSafeRoom99(w.roomAt(q),4)}
+function traceEvidence99(h,st,w,targets,blood,t,after=0){
+ const r=w.rings[h.f];if(!r)return null;let best=null;
+ const test=(q,kind,age,score,seq=0)=>{const d=distance80(w,r,h,q);if(d<.65||!w.clearLine(h.f,h.x,h.y,q.x,q.y)||safeTrack99(w,q))return;score-=d*.045;if(!best||score>best.score)best={kind,x:q.x,y:q.y,age,score,seq}};
+ for(const a of blood?.marks||[]){const age=t-a[6];if(a[0]<=after||a[1]!==h.f||age<0||age>[14,22,35,48,65][st])continue;const q={f:a[1],x:a[2],y:a[3]};if(distance80(w,r,h,q)>[5,8,11,14,17][st])continue;test(q,'blood',age,1.2-age*.009+a[7]*.5,a[0])}
+ if(st>=2)for(const q of targets){const heat=q.heat99||0;if(!validPrey80(q,h.f)||heat<[0,0,.55,.42,.28][st]||distance80(w,r,h,q)>[0,0,8,12,16][st]*(.6+.4*heat))continue;test(q,'heat',0,heat+.4)}
+ return best
+}
+function humanTrack99(h,st,w,targets,blood,t,enabled=true){
+ if(!h||!enabled||h.stun>0||h.lift){if(h){h.track99=null;h.noises51=[]}return}
+ if(h.track99&&(t>h.track99.until||h.track99.f!==h.f))h.track99=null;
+ if(t<(h.trackAt99||0))return;h.trackAt99=t+.25;
+ const r=w.rings[h.f];if(!r)return;
+ let best=null,rank=0;
+ for(const q of h.noises51||[]){const score=hearing51(r,h,q,w,PROFILE80[st][2]);if(score>rank){rank=score;best={...q,kind:q.type==='breath'||q.type==='cough'?'breath':'sound',age:0}}}
+ h.noises51=[];
+ const e=traceEvidence99(h,st,w,targets,blood,t,h.trackSeq99||0);if(!best&&e)best=e;
+ if(!best)return;
+ const grid=st>=3?2:3,x=Math.floor(best.x/grid)*grid+grid/2,y=Math.max(.5,Math.min(12.5,Math.floor(best.y/grid)*grid+grid/2));
+ h.track99={kind:best.kind,f:h.f,x:r.complex?Math.min(r.size-.5,x):w.wrap(x,r.size),y,until:t+3,age:Math.round(best.age||0)};
+ if(best.seq)h.trackSeq99=best.seq;
+}
+if(typeof module==='object'&&module.exports)Object.assign(module.exports,{humanTrack99,traceEvidence99});
