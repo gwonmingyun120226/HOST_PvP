@@ -72,7 +72,7 @@ function wound59(q,enemy,stage,w){
  q.front61=rear?-1:1;q.impact61=.48;q.side61=Math.sin(Math.atan2(enemy.y-q.y,w.delta(enemy.x,q.x,w.rings[q.f].size))-(q.a??q.heading??0));
  enemy.strike61=.52;
  const collapse=q.life===1||stage===4;
- q.life=1;q.inj59=collapse?3:rear?2:1;q.stain82=Math.max(q.stain82||0,q.inj59);
+ q.life=1;q.hazardInj98='';q.inj59=collapse?3:rear?2:1;q.stain82=Math.max(q.stain82||0,q.inj59);
  q.seat=null;q.progress59=0;q.action59='';q.haul59=false;q.carried59=false;
  if(collapse){
   q.grip61=2.5;q.resist61=q.help61=q.last61=0;q.captor61=enemy;enemy.hold61=2.5;
@@ -182,7 +182,7 @@ function injuryVision82(q){
 }
 function bodyStatus82(q){
  if(!q||q.life<=0)return '사망';
- return q.down59>0?'위급 · 구조 필요':q.inj59===1?'다리 부상 · 출혈':q.inj59===2?'상체 부상 · 출혈':q.inj59===3?'중상 · 출혈':'정상';
+ return q.down59>0?'위급 · 구조 필요':q.inj59&&q.hazardInj98?(q.hazardInj98==='air'?'저산소 손상 · 치료 필요':'열·연기 손상 · 치료 필요'):q.inj59===1?'다리 부상 · 출혈':q.inj59===2?'상체 부상 · 출혈':q.inj59===3?'중상 · 출혈':'정상';
 }
 function bloodState82(){return {seq:0,marks:[]}}
 function trimBlood82(s,t){while(s.marks.length&&(s.marks.length>BLOOD_CAP82||t-s.marks[0][6]>BLOOD_TTL82))s.marks.shift()}
@@ -201,7 +201,7 @@ function bloodHit82(s,w,q,h,t){
 function tickBlood82(s,w,team,t){
  trimBlood82(s,t);
  for(const q of team){
-  if(!q.inj59||q.life<=0||q.out||q.escaped||q.hidden||q.cab||q.lift||q.wake>0||q.respawn>0||(q.jumpZ||0)>.09){q.trace82=null;continue}
+  if(!q.inj59||q.hazardInj98||q.life<=0||q.out||q.escaped||q.hidden||q.cab||q.lift||q.wake>0||q.respawn>0||(q.jumpZ||0)>.09){q.trace82=null;continue}
   const r=w.rings[q.f];if(!r)continue;
   let last=q.trace82;if(!last||last.f!==q.f){q.trace82={f:q.f,x:q.x,y:q.y,t,side:1,kind:-1};continue}
   const dx=w.delta(q.x,last.x,r.size),dy=q.y-last.y,d=Math.hypot(dx,dy),age=t-last.t,down=q.down59>0;
@@ -228,7 +228,7 @@ function death94(q){
 }
 function respawn94(q,dt,spawn){
  if(!(q.respawn>0))return false;
- q.respawn=Math.max(0,q.respawn-dt);if(q.respawn<1e-6){q.respawn=0;q.life=2;q.inj59=q.stain82=0;q.trace82=null;q.used59=false;q.immune=3;q.stam=STAMINA_MAX92;q.out=false;spawn(q)}
+ q.respawn=Math.max(0,q.respawn-dt);if(q.respawn<1e-6){q.respawn=0;q.life=2;q.inj59=q.stain82=0;q.hazardInj98='';q.trace82=null;q.used59=false;q.immune=3;q.stam=STAMINA_MAX92;q.out=false;spawn(q)}
  return true
 }
 function public59(q){
@@ -292,7 +292,7 @@ function loot78(w,random){
  exposed.forEach((s,i)=>{const old=moved[i];if(old){s.item=old.item;old.item=null;s.itemSlot=Math.floor(random()*3)}});
 }
 function station78(w,f,kind,random,override=null,avoid=[]){
- const r=w.rings[f],preferred=override||(kind==='power'?['power','server','comms','control']:kind==='cool'?['cooling','cold','workshop','lab']:['control','comms','server','office']);
+ const r=w.rings[f],preferred=override||(kind==='power'?['power','server','comms','control']:kind==='cool'?['cooling','cold','workshop','lab']:kind==='fire'?['workshop','power','storage','lab']:kind==='air'?['decon','cooling','lab','cold']:kind==='lock'?['office','lab','locker','storage']:['control','comms','server','office']);
  const rooms=shuffle78(r.rooms.filter(a=>a.kind!=='hall'&&preferred.includes(a.kind)),random);
  const reach=new Set(),queue=[];
  const pass=(x,y)=>[0,4].includes(r.grid[y]?.[x])&&(r.grid[y][x]===4||!w.solid(f,x+.5,y+.5,false));
@@ -304,14 +304,15 @@ function station78(w,f,kind,random,override=null,avoid=[]){
  for(let x=5.5;x<r.size-1;x++)if(clear(x))return {x,y:6.5,room:'corridor'};
  return null;
 }
-function createOps78(w,seed=Math.floor(Math.random()*4294967296)){
- const random=rng78(seed);loot78(w,random);
- const floors=shuffle78([0,1,2,3],random),kinds=shuffle78(['power','cool','scan'],random),plan=[];
- let warning=32+Math.floor(random()*9);
- for(let i=0;i<5;i++){
-  const f=floors[i%4],kind=kinds[i%3],site=station78(w,f,kind,random),start=warning+14;
-  if(site)plan.push({id:i+1,f,kind,...site,warning,start,end:start+(kind==='power'?30:43)});
-  warning+=105+Math.floor(random()*12);
+const OPS_NAMES98={power:'분전망 정전',fire:'전기 화재',air:'산소 누출',lock:'긴급 격벽 폐쇄',cool:'냉각계통 이상',scan:'보안 센서 과부하'};
+function createOps78(w,seed=Math.floor(Math.random()*4294967296),story=false,offset=0){
+ const random=rng78(seed);if(!story)loot78(w,random);
+ const floors=shuffle78([0,1,2,3],random),kinds=shuffle78(['power','fire','air','lock'],random).concat(shuffle78(['cool','scan'],random)),plan=[];
+ let warning=offset+(story?20:30)+Math.floor(random()*9);
+ for(let i=0;i<kinds.length;i++){
+  const f=floors[i%4],kind=kinds[i],site=station78(w,f,kind,random),start=warning+14;
+  if(site)plan.push({id:i+1,f,kind,...site,warning,start,end:start+({power:36,fire:42,air:42,lock:38,cool:43,scan:43}[kind]),...(kind==='power'?{lift:Math.floor(random()*2)}:{})});
+  warning+=86+Math.floor(random()*9);
  }
  return {plan,i:0,current:null,progress:0,workers:0,repaired:0,missed:0,rewardUntil:0,started:false,pulse:-1};
 }
@@ -319,6 +320,47 @@ function activeOps78(e,t,f,kind){return !!(e&&e.kind===kind&&e.f===f&&t>=e.start
 function scanOps78(e,t,f){return activeOps78(e,t,f,'scan')&&(t-e.start)%12<3}
 function nearOps78(e,w,q){return !!(e&&q&&q.f===e.f&&w.dist(q.x,q.y,e.x,e.y,w.rings[e.f].size)<1.35&&w.clearLine(e.f,q.x,q.y,e.x,e.y))}
 function readyOps78(q){return ready60(q)&&!(q.stun>0)&&!(q.grip61>0)&&!(q.jumpZ>.12)&&!q.carried59}
+function remoteOps98(e,w,q){return !!(e&&(e.kind==='power'||e.kind==='lock')&&q?.f===0&&w.roomAt?.(q)?.kind==='control')}
+function opsWorkRate98(e,w,q){return nearOps78(e,w,q)?repairRate81(q):remoteOps98(e,w,q)?repairRate81(q)*.55:0}
+function completeOps98(s,team,t,notify=()=>{}){
+ if(!s?.current||t<s.current.start||t>=s.current.end)return false;
+ const e=s.current;s.repaired++;s.i++;s.current=null;s.progress=s.workers=0;s.rewardUntil=t+20;
+ for(const q of team)if(q.life>0&&!q.escaped&&Number.isFinite(q.stam))q.stam=Math.min(STAMINA_MAX92,q.stam+20);
+ notify('repaired',e,team);return true
+}
+function liftDisabled98(e,t,f,to,ix){return !!(e?.kind==='power'&&t>=e.start&&t<e.end&&e.lift===ix&&(e.f===f||e.f===to))}
+function availableLift98(w,q,to,e,t){
+ const r=w.rings[q.f];return r.lifts.map((x,i)=>({x,i,d:w.dist(q.x,q.y,x,6.5,r.size)})).filter(l=>!liftDisabled98(e,t,q.f,to,l.i)).sort((a,b)=>a.d-b.d)[0]
+}
+function syncDisaster98(w,e,t,actors=[]){
+ let changed=false;const active=e?.kind==='lock'&&t>=e.start&&t<e.end;
+ for(let f=0;f<w.rings.length;f++){
+  const r=w.rings[f],id=active&&f===e.f?e.id:0;
+  if((r.disaster98||0)===id)continue;
+  if(r.disaster98)for(const a of r.rooms)if(a.lock98){a.lock98=false;if(!a.broken&&!a.sealed79){a.open=!!a.wasOpen98;r.grid[a.doorY][a.doorX]=a.open?0:4}delete a.wasOpen98;changed=true}
+  r.disaster98=id;
+  if(!id)continue;
+  const candidates=r.rooms.filter(a=>!a.safe&&!a.broken&&!a.sealed79&&!a.access79&&!heavy60(r,a)&&['office','locker','lab','workshop','storage'].includes(a.kind)&&!actors.some(q=>q&&q.life!==0&&!q.escaped&&q.f===f&&(w.roomAt(q)===a||w.dist(q.x,q.y,a.doorX+.5,a.doorY+.5,r.size)<1.4))).sort((a,b)=>Math.abs(a.doorX+.5-e.x)-Math.abs(b.doorX+.5-e.x)).slice(0,3);
+  e.locked=[];
+  for(const a of candidates){a.wasOpen98=a.open;a.lock98=true;a.open=false;r.grid[a.doorY][a.doorX]=4;e.locked.push(r.rooms.indexOf(a));changed=true}
+ }
+ return changed
+}
+function hazardAt98(e,t,w,q){
+ if(!q||!e||q.f!==e.f||q.life<=0||q.escaped||q.lift||q.wake||q.respawn||safeRoom97(w.roomAt?.(q),4)||t<e.start||t>=e.end)return 0;
+ return e.kind==='air'?1:e.kind==='fire'?Math.max(0,Math.min(1,(9-w.dist(q.x,q.y,e.x,e.y,w.rings[q.f].size))/3)):0
+}
+function exposureTick98(w,e,t,team,dt,notify=()=>{},skip=()=>false){
+ dt=Math.max(0,Math.min(.15,dt));
+ for(const q of team){
+  if(!q)continue;const h=skip(q)?0:hazardAt98(e,t,w,q);
+  if(!h){q.hazard98=Math.max(0,(q.hazard98||0)-dt*.32);continue}
+  if(q.exposureEvent98!==e.id){q.exposureEvent98=e.id;q.hazard98=0;q.exposureHurt98=false}
+  q.hazard98=Math.min(1,(q.hazard98||0)+dt*h/(e.kind==='fire'?9:16));
+  if(Number.isFinite(q.stam))q.stam=Math.max(0,q.stam-dt*h*(e.kind==='fire'?24:22));
+  if(q.hazard98>=1&&!q.exposureHurt98){q.exposureHurt98=true;if(q.life>1){q.life=1;q.inj59=2;q.hazardInj98=e.kind;notify(q,e)}}
+ }
+}
 function tickOps78(s,w,team,t,dt,held,notify=()=>{}){
  if(!s)return;
  if(!s.current){const e=s.plan[s.i];if(!e||t<e.warning)return;s.current=e;s.progress=s.workers=0;s.started=false;s.pulse=-1;notify('warning',e,team)}
@@ -331,17 +373,14 @@ function tickOps78(s,w,team,t,dt,held,notify=()=>{}){
   if(p!==s.pulse){s.pulse=p;notify('scan',e,team)}
  }
  let n=0,bonus=0;
- for(const q of team)if(q.f===e.f&&held(q)&&readyOps78(q)&&nearOps78(e,w,q)){n++;bonus+=repairRate81(q)-1}
+ for(const q of team)if(held(q)&&readyOps78(q)){const v=opsWorkRate98(e,w,q);if(v>0){n++;bonus+=v-1}}
  s.workers=n;s.progress=Math.max(0,s.progress+Math.min(.15,Math.max(0,dt))*(n?Math.min(2.4,1+(n-1)*.85+bonus)/5:-.28));
- if(s.progress>=1){s.repaired++;s.i++;s.current=null;s.progress=s.workers=0;s.rewardUntil=t+20;
-  for(const q of team)if(q.life>0&&!q.escaped&&Number.isFinite(q.stam))q.stam=Math.min(STAMINA_MAX92,q.stam+20);
-  notify('repaired',e,team);
- }
+ if(s.progress>=1)completeOps98(s,team,t,notify);
 }
 function viewOps78(s){return s?{e:s.current,progress:Math.min(100,Math.round(s.progress*100)),workers:s.workers,repaired:s.repaired,missed:s.missed,rewardUntil:s.rewardUntil,next:s.plan[s.i]?.warning??0}:null}
 function staminaOps78(e,t,f,run,dt,q){return (run?-(activeOps78(e,t,f,'cool')?21:16)*(hasJob81(q,SCOUT81)?.75:1):(activeOps78(e,t,f,'cool')?10:18))*dt}
 function speedOps78(e,t,f){return activeOps78(e,t,f,'cool')?.84:1}
-if(typeof module==='object'&&module.exports)Object.assign(module.exports,{rng78,loot78,createOps78,station78,activeOps78,scanOps78,nearOps78,readyOps78,tickOps78,viewOps78,staminaOps78,speedOps78});
+if(typeof module==='object'&&module.exports)Object.assign(module.exports,{OPS_NAMES98,rng78,loot78,createOps78,station78,activeOps78,scanOps78,nearOps78,readyOps78,tickOps78,viewOps78,staminaOps78,speedOps78,remoteOps98,opsWorkRate98,completeOps98,liftDisabled98,availableLift98,syncDisaster98,hazardAt98,exposureTick98});
 
 // V79: real two-key interlock chain; clearance is permanent and shared by the survivor team.
 const ACCESS_KEYS79=['maint79','research79'],ACCESS_NAMES79=['정비실 열쇠','연구동 암호키'],MATS79=['capsule','cure','stab','catalyst79'];
