@@ -29,6 +29,7 @@ function hearing51(r,h,q,w,gain=1){
  return Math.max(0,strength-d);
 }
 function validPrey80(q,f){return q&&q.f===f&&q.life>0&&!q.hidden&&!q.cab&&!q.lift&&!q.escaped&&!q.out&&!q.down59&&!q.wake&&!q.respawn}
+const huntSense100=typeof module==='object'&&module.exports?require('./movement.js').evoSense100:evoSense100;
 const huntStair94=typeof module==='object'&&module.exports?require('./research-plaza.js').plazaStairGoal94:plazaStairGoal94;
 function hunt51(h,stage,w,targets,dt,dark,blood=null,clock=0){
  const st=Math.max(0,Math.min(4,stage|0)),f=h.f,r=w.rings[f],n=r.size,[sight,retention,ear,patrol,search,roam,interval]=PROFILE80[st];
@@ -72,7 +73,7 @@ function hunt51(h,stage,w,targets,dt,dark,blood=null,clock=0){
   for(const a of r.rooms||[]){if(a.sealed79||Math.abs(dx80(w,r,a.doorX+.5,q.x))>3.8||Math.abs(a.doorY+.5-q.y)>2.8)continue;for(const off of [-.9,.9]){const p=point(a.doorX+.5,a.doorY+.5+off,true);if(!p||!line(h,p)||distance(p)<.45)continue;const rank=between(q,p)+distance(p)*.22;if(rank<cost){best=p;cost=rank}}}
   return best||point(q.x,q.y,true);
  }
- for(const q of h.noises51||[]){const v=hearing51(r,h,q,w,ear);if(v>loud){loud=v;heard=q}}h.noises51=[];
+ for(const q of h.noises51||[]){const v=hearing51(r,h,q,w,ear*huntSense100(h,clock));if(v>loud){loud=v;heard=q}}h.noises51=[];
  for(const q of targets){
   if(!validPrey80(q,f)||safeTrack99(w,q))continue;const range=distance(q);if(range>34)continue;
   const bearing=Math.atan2(q.y-h.y,dx(q.x))-(h.heading??h.a??0),beam=q.light51&&Math.cos(Math.atan2(h.y-q.y,-dx(q.x))-(q.a??q.heading??0))>.75;
@@ -205,10 +206,10 @@ if(typeof module==='object'&&module.exports)module.exports={sound51,hearing51,hu
 const trackSafeRoom99=typeof module==='object'&&module.exports?require('./movement.js').safeRoom97:safeRoom97;
 function safeTrack99(w,q){return !!w.roomAt&&trackSafeRoom99(w.roomAt(q),4)}
 function traceEvidence99(h,st,w,targets,blood,t,after=0){
- const r=w.rings[h.f];if(!r)return null;let best=null;
+ const r=w.rings[h.f];if(!r)return null;let best=null;const sense=huntSense100(h,t);
  const test=(q,kind,age,score,seq=0)=>{const d=distance80(w,r,h,q);if(d<.65||!w.clearLine(h.f,h.x,h.y,q.x,q.y)||safeTrack99(w,q))return;score-=d*.045;if(!best||score>best.score)best={kind,x:q.x,y:q.y,age,score,seq}};
- for(const a of blood?.marks||[]){const age=t-a[6];if(a[0]<=after||a[1]!==h.f||age<0||age>[14,22,35,48,65][st])continue;const q={f:a[1],x:a[2],y:a[3]};if(distance80(w,r,h,q)>[5,8,11,14,17][st])continue;test(q,'blood',age,1.2-age*.009+a[7]*.5,a[0])}
- if(st>=2)for(const q of targets){const heat=q.heat99||0;if(!validPrey80(q,h.f)||heat<[0,0,.55,.42,.28][st]||distance80(w,r,h,q)>[0,0,8,12,16][st]*(.6+.4*heat))continue;test(q,'heat',0,heat+.4)}
+ for(const a of blood?.marks||[]){const age=t-a[6];if(a[0]<=after||a[1]!==h.f||age<0||age>[14,22,35,48,65][st]*sense)continue;const q={f:a[1],x:a[2],y:a[3]};if(distance80(w,r,h,q)>[5,8,11,14,17][st]*sense)continue;test(q,'blood',age,1.2-age*.009+a[7]*.5,a[0])}
+ if(st>=2)for(const q of targets){const heat=q.heat99||0;if(!validPrey80(q,h.f)||heat<[0,0,.55,.42,.28][st]||distance80(w,r,h,q)>[0,0,8,12,16][st]*(.6+.4*heat)*sense)continue;test(q,'heat',0,heat+.4)}
  return best
 }
 function humanTrack99(h,st,w,targets,blood,t,enabled=true){
@@ -217,7 +218,7 @@ function humanTrack99(h,st,w,targets,blood,t,enabled=true){
  if(t<(h.trackAt99||0))return;h.trackAt99=t+.25;
  const r=w.rings[h.f];if(!r)return;
  let best=null,rank=0;
- for(const q of h.noises51||[]){const score=hearing51(r,h,q,w,PROFILE80[st][2]);if(score>rank){rank=score;best={...q,kind:q.type==='breath'||q.type==='cough'?'breath':'sound',age:0}}}
+ for(const q of h.noises51||[]){const score=hearing51(r,h,q,w,PROFILE80[st][2]*huntSense100(h,t));if(score>rank){rank=score;best={...q,kind:q.type==='breath'||q.type==='cough'?'breath':'sound',age:0}}}
  h.noises51=[];
  const e=traceEvidence99(h,st,w,targets,blood,t,h.trackSeq99||0);if(!best&&e)best=e;
  if(!best)return;

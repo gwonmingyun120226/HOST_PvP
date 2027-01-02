@@ -329,9 +329,9 @@ function completeOps98(s,team,t,notify=()=>{}){
  for(const q of team)if(q.life>0&&!q.escaped&&Number.isFinite(q.stam))q.stam=Math.min(STAMINA_MAX92,q.stam+20);
  notify('repaired',e,team);return true
 }
-function liftDisabled98(e,t,f,to,ix){return !!(e?.kind==='power'&&t>=e.start&&t<e.end&&e.lift===ix&&(e.f===f||e.f===to))}
-function availableLift98(w,q,to,e,t){
- const r=w.rings[q.f];return r.lifts.map((x,i)=>({x,i,d:w.dist(q.x,q.y,x,6.5,r.size)})).filter(l=>!liftDisabled98(e,t,q.f,to,l.i)).sort((a,b)=>a.d-b.d)[0]
+function liftDisabled98(e,t,f,to,ix,g=null){if(e?.kind==='power'&&t>=e.start&&t<e.end&&(e.f===f||e.f===to))return e.lift===ix;return ix===1&&(powerLow100(g,f)||powerLow100(g,to))}
+function availableLift98(w,q,to,e,t,g=null){
+ const r=w.rings[q.f];return r.lifts.map((x,i)=>({x,i,d:w.dist(q.x,q.y,x,6.5,r.size)})).filter(l=>!liftDisabled98(e,t,q.f,to,l.i,g)).sort((a,b)=>a.d-b.d)[0]
 }
 function syncDisaster98(w,e,t,actors=[]){
  let changed=false;const active=e?.kind==='lock'&&t>=e.start&&t<e.end;
@@ -341,7 +341,7 @@ function syncDisaster98(w,e,t,actors=[]){
   if(r.disaster98)for(const a of r.rooms)if(a.lock98){a.lock98=false;if(!a.broken&&!a.sealed79){a.open=!!a.wasOpen98;r.grid[a.doorY][a.doorX]=a.open?0:4}delete a.wasOpen98;changed=true}
   r.disaster98=id;
   if(!id)continue;
-  const candidates=r.rooms.filter(a=>!a.safe&&!a.broken&&!a.sealed79&&!a.access79&&!heavy60(r,a)&&['office','locker','lab','workshop','storage'].includes(a.kind)&&!actors.some(q=>q&&q.life!==0&&!q.escaped&&q.f===f&&(w.roomAt(q)===a||w.dist(q.x,q.y,a.doorX+.5,a.doorY+.5,r.size)<1.4))).sort((a,b)=>Math.abs(a.doorX+.5-e.x)-Math.abs(b.doorX+.5-e.x)).slice(0,3);
+  const candidates=r.rooms.filter(a=>!a.safe&&!a.security100&&!a.broken&&!a.sealed79&&!a.access79&&!heavy60(r,a)&&['office','locker','lab','workshop','storage'].includes(a.kind)&&!actors.some(q=>q&&q.life!==0&&!q.escaped&&q.f===f&&(w.roomAt(q)===a||w.dist(q.x,q.y,a.doorX+.5,a.doorY+.5,r.size)<1.4))).sort((a,b)=>Math.abs(a.doorX+.5-e.x)-Math.abs(b.doorX+.5-e.x)).slice(0,3);
   e.locked=[];
   for(const a of candidates){a.wasOpen98=a.open;a.lock98=true;a.open=false;r.grid[a.doorY][a.doorX]=4;e.locked.push(r.rooms.indexOf(a));changed=true}
  }
@@ -588,3 +588,72 @@ function bodyTick99(w,team,dt,t,notify=()=>{},concealed=()=>false){
  }
 }
 if(typeof module==='object'&&module.exports)Object.assign(module.exports,{resetBody99,treatBody99,viewBody99,bodyFrom99,stepNoise99,bodyTick99});
+
+const EVO_NAMES100=['','추적형','돌격형','교란형'];
+function createFacility100(w,puzzles=[],routes=[]){
+ const avoid=[...(puzzles||[]).flatMap(e=>[e.log,e.console]),...(routes||[]).flatMap(e=>e.nodes||[])].filter(q=>q&&Number.isFinite(q.x+q.y));
+ return {floor:w.rings.map((r,f)=>{const q=station78(w,f,'power',rng78(100+f),null,avoid)||station78(w,f,'power',rng78(100+f));return {x:q?.x??r.lifts[0],y:q?.y??6.5,p:85,sec:0,ready:0,work:0,fault:0,locked:[],on:false}}),alarm:null};
+}
+function powerLow100(s,f){return !!s?.floor?.[f]&&s.floor[f].p<25}
+function control100(w,q){return !!q&&q.f===0&&w.roomAt?.(q)?.kind==='control'}
+function nearGrid100(s,w,q){const g=s?.floor?.[q.f];return !!g&&w.dist(q.x,q.y,g.x,g.y,w.rings[q.f].size)<1.65&&w.clearLine(q.f,q.x,q.y,g.x,g.y)}
+function gridTarget100(s,w,q){return control100(w,q)?Math.max(0,Math.min(3,q.gridFloor100|0)):nearGrid100(s,w,q)?q.f:-1}
+function viewFacility100(s,hunter=false){return s?{floor:s.floor.map(g=>({x:g.x,y:g.y,p:Math.floor(g.p),sec:g.sec,ready:g.ready,work:Math.floor(g.work*100),fault:g.fault})),alarm:hunter?null:s.alarm}:null}
+function gridAct100(s,w,q,t,cmd,notify=()=>{}){
+ if(!s||!readyOps78(q))return '시설 단말 이용 불가';
+ if(cmd==='select'){if(!control100(w,q))return '관제실에서 9 · 원격 층 선택';q.gridFloor100=((q.gridFloor100|0)+1)%4;return '원격 제어 · '+(q.gridFloor100+1)+'F'}
+ const f=gridTarget100(s,w,q),g=s.floor[f];if(!g)return '전력 단말 또는 관제실에 접근하세요.';
+ if(cmd!=='lock')return '';
+ if(g.sec>t){g.sec=0;notify(q,'release',f);return '보안 봉쇄 해제'}
+ if(g.ready>t)return '보안 재충전 · '+Math.ceil(g.ready-t)+'초';
+ if(g.p<40||g.fault>t)return '전력 부족 · 7 길게 복구';
+ g.p-=12;g.sec=t+16;g.ready=t+30;notify(q,'lock',f);return (f+1)+'F · 16초 보안 봉쇄'
+}
+function syncSecurity100(w,s,t,actors,enabled=true){
+ let changed=false;
+ for(let f=0;f<w.rings.length;f++){const r=w.rings[f],g=s.floor[f],on=enabled&&g.sec>t&&g.p>=25&&g.fault<=t;
+  if(on===g.on)continue;g.on=on;
+  if(!on){g.sec=0;for(const i of g.locked){const a=r.rooms[i];a.security100=false;if(!a.broken&&!a.lock98&&!a.sealed79){a.open=!!a.secWas100;r.grid[a.doorY][a.doorX]=a.open?0:4}delete a.secWas100;changed=true}g.locked=[];continue}
+  const candidates=r.rooms.filter(a=>!a.safe&&!safeRoom97(a,4)&&!a.broken&&!a.sealed79&&!a.access79&&!a.lock98&&!heavy60(r,a)&&['office','locker','lab','workshop','storage'].includes(a.kind)&&!actors.some(q=>q&&q.life!==0&&!q.out&&!q.escaped&&q.f===f&&(w.roomAt?.(q)===a||w.dist(q.x,q.y,a.doorX+.5,a.doorY+.5,r.size)<1.5))).sort((a,b)=>Math.abs(w.delta(a.doorX+.5,g.x,r.size))-Math.abs(w.delta(b.doorX+.5,g.x,r.size))).slice(0,3);
+  for(const a of candidates){a.secWas100=a.open;a.security100=true;a.open=false;r.grid[a.doorY][a.doorX]=4;g.locked.push(r.rooms.indexOf(a));changed=true}
+ }
+ return changed
+}
+function facilityTick100(s,w,team,h,t,dt,e,held,notify=()=>{},enabled=true,concealed=()=>false){
+ if(!s)return false;dt=Math.max(0,Math.min(.15,dt));
+ if(s.alarm&&s.alarm.until<=t)s.alarm=null;
+ if(!enabled){s.alarm=null;return syncSecurity100(w,s,t,[...team,h],false)}
+ const rates=[0,0,0,0];
+ for(const q of team)if(!concealed(q)&&readyOps78(q)&&held(q)){const f=gridTarget100(s,w,q);if(f>=0)rates[f]+=repairRate81(q)*(control100(w,q)?.65:1)}
+ for(let f=0;f<s.floor.length;f++){
+  const g=s.floor[f],old=g.p,active=g.sec>t&&g.fault<=t&&g.p>=25;
+  g.p=Math.max(0,g.p-dt*(.075+(active?1.15:0)+(activeOps78(e,t,f,'power')?1.8:0)+(g.fault>t?.72:0)));
+  if(rates[f]&&(g.p<99||g.fault>t)){g.work=Math.min(1,g.work+dt*Math.min(2.4,rates[f])/4);if(g.work>=1){g.work=0;g.p=Math.min(100,g.p+45);g.fault=0;notify(null,'restore',f)}}
+  else g.work=Math.max(0,g.work-dt*.35);
+  if(g.p<25||g.fault>t)g.sec=0;
+  if(old>=25&&g.p<25)notify(null,'low',f);
+  if(g.sec>t&&t>=(g.scanAt||0)){g.scanAt=t+1.2;if(h&&h.f===f&&h.life!==0&&!h.lift&&!h.hidden&&!h.plazaMotion91&&!safeRoom97(w.roomAt?.(h),4)&&w.dist(h.x,h.y,g.x,g.y,w.rings[f].size)<14&&w.clearLine(f,g.x,g.y,h.x,h.y)){const x=Math.min(w.rings[f].size-.5,Math.floor(h.x/3)*3+1.5),y=Math.max(.5,Math.min(12.5,Math.floor(h.y/3)*3+1.5));if(!s.alarm||s.alarm.f!==f)notify(null,'detect',f);s.alarm={f,x,y,until:t+3.2}}}
+ }
+ return syncSecurity100(w,s,t,[...team,h])
+}
+function chooseEvo100(h,stage,n){if(!h||stage<1||h.evo100||!Number.isInteger(n)||n<1||n>3)return false;h.evo100=n;return true}
+function evoSense100(h,t){return h?.evo100===1?(h.evoPulse100>t?1.65:1.24):1}
+function evoSpeed100(h,t){return h?.evo100===2?(h.evoRush100>t?1.62:1.09):1}
+function useEvo100(s,w,h,stage,t,notify=()=>{}){
+ if(!h||stage<1||!h.evo100)return 'S2부터 진화 분기 선택';
+ if(h.life===0||h.stun>0||h.lift||h.hidden||h.hold61>0||h.plazaMotion91)return '능력 사용 불가';
+ if(h.evoCd100>t)return '분기 능력 · '+Math.ceil(h.evoCd100-t)+'초';
+ if(h.evo100===1){h.evoPulse100=t+8;h.evoCd100=t+20;return '추적 집중 · 8초 감지 강화'}
+ if(h.evo100===2){h.evoRush100=t+1.5;h.evoCd100=t+16;return '돌격 폭주 · 1.5초'}
+ const g=s?.floor?.[h.f];if(!g||!nearGrid100(s,w,h)||safeRoom97(w.roomAt?.(h),4))return '전력 단말 가까이 접근하세요';
+ if(g.fault>t)return '이미 전력 교란 중';
+ g.p=Math.max(0,g.p-42);g.fault=t+18;g.sec=0;h.evoCd100=t+28;notify(h,'sabotage',h.f);return '전력 교란 · 18초 / 보안 해제'
+}
+function autoEvo100(s,w,h,stage,t,notify=()=>{},tell=()=>{}){
+ if(!h||stage<1||h.stun>0||h.lift||h.hold61>0||h.plazaMotion91)return;
+ if(!h.evo100){const memory=h.brain51?.memory?.kind,n=memory==='blood'||memory==='breath'?1:1+Math.floor(Math.random()*3);chooseEvo100(h,stage,n);tell('감염체 진화 · '+EVO_NAMES100[n])}
+ if(t<(h.evoCd100||0))return;
+ const target=h.brain51?.plan?.target,d=target&&target.f===h.f?w.dist(h.x,h.y,target.x,target.y,w.rings[h.f].size):0;
+ if(h.evo100===1&&h.brain51?.memory&&!target||h.evo100===2&&d>3&&d<10||h.evo100===3&&s?.floor[h.f]?.p>35&&nearGrid100(s,w,h)){const msg=useEvo100(s,w,h,stage,t,notify);if(h.evoCd100>t)tell(msg)}
+}
+if(typeof module==='object'&&module.exports)Object.assign(module.exports,{EVO_NAMES100,createFacility100,powerLow100,control100,nearGrid100,gridTarget100,viewFacility100,gridAct100,syncSecurity100,facilityTick100,chooseEvo100,evoSense100,evoSpeed100,useEvo100,autoEvo100});
